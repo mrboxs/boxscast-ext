@@ -3,7 +3,7 @@ import { joinRoom } from '../shared/connection'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { NowPlaying } from './components/overlay/NowPlaying'
 import './components/overlay/overlay.css'
-import { displayLifetime } from '../shared/playback'
+import { createOverlayState } from './overlay-state'
 import { defaults } from '../shared/appearance'
 import type { Track } from '../shared/protocol'
 
@@ -14,53 +14,17 @@ export default function App() {
 		const id = /^\/overlay\/([a-f0-9-]{36})$/.exec(location.pathname)?.[1]
 		const token = location.hash.slice(1)
 		if (!id || token.length !== 72) return
-		let expiry: ReturnType<typeof setTimeout>
-		let paused: { id: string; since: number } | undefined
+		const overlay = createOverlayState(setTrack, setAppearance)
 		const socket = joinRoom({
 			origin: location.origin,
 			id,
 			token,
 			role: 'viewer',
-			message(event) {
-				if (event.type !== 'playback') return
-				const next = event.track
-				const now = Date.now()
-				clearTimeout(expiry)
-				if (!next || next.playing) paused = undefined
-				else if (paused?.id !== next.id) {
-					paused = { id: next.id, since: now - (event.ageMs ?? 0) }
-				}
-				if (!next) {
-					setTrack(null)
-					return
-				}
-				// Split legacy snapshots at the boundary. The renderer only sees metadata.
-				const { appearance: settings = defaults, ...metadata } = next
-				setAppearance(settings)
-				const timeout = displayLifetime(
-					metadata,
-					paused ? now - paused.since : (event.ageMs ?? 0),
-					settings.hideAfter
-				)
-				if (timeout === null) {
-					setTrack(metadata)
-					return
-				}
-				if (timeout <= 0) {
-					setTrack(null)
-					return
-				}
-				setTrack({ ...metadata, updatedAt: now })
-				expiry = setTimeout(() => setTrack(null), timeout)
-			},
-			disconnected() {
-				paused = undefined
-				clearTimeout(expiry)
-				setTrack(null)
-			},
+			message: overlay.message,
+			disconnected: overlay.reset,
 		})
 		return () => {
-			clearTimeout(expiry)
+			overlay.dispose()
 			socket.close()
 		}
 	}, [])

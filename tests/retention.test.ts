@@ -7,19 +7,25 @@ vi.mock('void/ws/server', () => ({ getRoom: vi.fn() }))
 const actions = room.actions
 if (!actions) throw new Error('Missing room actions')
 
-function fixture(deadline: number | undefined, role?: string) {
+function fixture(
+	deadline: number | undefined,
+	role?: string,
+	expiresAt?: number
+) {
 	const deleteAll = vi.fn()
 	const context = {
 		storage: { get: () => Promise.resolve(deadline), deleteAll },
-		room: { getConnections: () => (role ? [{ state: { role } }] : []) },
+		room: {
+			getConnections: () => (role ? [{ state: { role, expiresAt } }] : []),
+		},
 	} as unknown as Parameters<NonNullable<typeof room.actions>['expire']>[0]
 	return { context, deleteAll }
 }
 
-it.each(['publisher', 'viewer'])(
+it.each(['publisher', 'viewer', 'editor'])(
 	'keeps a connected %s past the deadline',
 	async (role) => {
-		const { context, deleteAll } = fixture(100, role)
+		const { context, deleteAll } = fixture(100, role, 120)
 		expect(await actions.expire(context, 101)).toBe(101 + retentionMs)
 		expect(deleteAll).not.toHaveBeenCalled()
 	}

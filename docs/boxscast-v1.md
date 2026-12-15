@@ -162,7 +162,7 @@ See the [audit, implementation contracts and local regression run](trans-0.md).
 - [x] Move pause visibility out of publishing while preserving timing, automatic accent and animations.
 - [x] Test validation, pause deadlines, progress and all existing themes.
 
-The renderer now receives track metadata and appearance separately. The [V1 schema](../shared/config.ts) validates configuration documents. Until room configuration is available, the extension still saves appearance locally and the [wire adapter](../shared/protocol.ts) carries it in legacy snapshots. The room preserves pause age across edits and seeks. Hiding a paused track only affects display.
+The renderer now receives track metadata and appearance separately. The [V1 schema](../shared/config.ts) validates configuration documents. Until extension migration, the extension still saves appearance locally and the [wire adapter](../shared/protocol.ts) carries it in legacy snapshots. The room preserves pause age across edits and seeks. Hiding a paused track only affects display.
 
 All five static themes match the TRANS-0 visual baseline. Live desktop checks remain part of TRANS-6.
 
@@ -170,9 +170,15 @@ All five static themes match the TRANS-0 visual baseline. Live desktop checks re
 
 #### TRANS-2 — Room configuration
 
-- [ ] Implement initialization, validation, persistence, revisions and authorized configuration operations.
-- [ ] Add snapshots, change notifications, reconnect handling, rate limits and cleanup.
-- [ ] Test concurrent edits, storage failures, inactive rooms and restarts.
+- [x] Implement initialization, validation, persistence, revisions and authorized configuration operations.
+- [x] Add snapshots, change notifications, reconnect handling, rate limits and cleanup.
+- [x] Test concurrent edits, storage failures, inactive rooms and restarts.
+
+[Room storage](../server/room-config.ts) holds one validated V1 document. Revision 0 is virtual. Until the first save, a legacy publisher's appearance can temporarily supply the preview and overlay settings. Saving defaults creates a real revision. After that, legacy playback cannot overwrite saved preferences.
+
+Protocol 2 viewers receive a configuration snapshot before playback on every connection. Editors submit a request ID and base revision. A transaction checks the active session and revision before saving. The writer receives a matching acknowledgement, conflict or storage error. Other subscribers receive committed updates. Existing OBS URLs continue to work.
+
+Only server-side code can issue a 30-second, single-use ticket for a stored editor session. Browser pairing and session creation remain in TRANS-3. The extension still uses local preferences. Tests seed synthetic editor sessions without exposing a public write endpoint.
 
 #### TRANS-3 — Dashboard pairing
 

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { overlayConfig } from './config'
+import { overlayConfig, configUpdate, savedConfig } from './config'
 
 const track = z.object({
 	id: z.string().max(128),
@@ -21,7 +21,7 @@ export const playback = z.object({
 	track: track.nullable(),
 })
 
-// Keep the existing wire format until rooms negotiate separate config messages.
+// Unversioned clients still embed appearance in playback.
 export const legacyTrack = track.extend({
 	appearance: overlayConfig.shape.appearance.optional(),
 })
@@ -29,14 +29,42 @@ export type LegacyTrack = z.infer<typeof legacyTrack>
 const legacyPlayback = playback.extend({ track: legacyTrack.nullable() })
 
 export const clientMessage = z.discriminatedUnion('type', [
-	z.object({ type: z.literal('auth'), token: z.string().length(72) }),
+	z.object({
+		type: z.literal('auth'),
+		token: z.string().length(72),
+		protocol: z.literal(2).optional(),
+	}),
 	legacyPlayback.extend({ sequence: z.number().int().positive() }),
+	configUpdate,
 	z.object({ type: z.literal('rotate') }),
 ])
 
+const snapshot = savedConfig.extend({
+	revision: z.number().int().nonnegative(),
+	updatedAt: savedConfig.shape.updatedAt.nullable(),
+})
+const requestId = configUpdate.shape.requestId
+
 export const serverMessage = z.discriminatedUnion('type', [
-	z.object({ type: z.literal('ready'), role: z.enum(['viewer', 'publisher']) }),
-	legacyPlayback.extend({ ageMs: z.number().nonnegative().optional() }),
+	z.object({
+		type: z.literal('ready'),
+		role: z.enum(['viewer', 'publisher', 'editor']),
+		protocol: z.literal(2).optional(),
+	}),
+	snapshot.extend({ type: z.literal('config.snapshot') }),
+	savedConfig.extend({ type: z.literal('config.updated') }),
+	snapshot.extend({ type: z.literal('config.conflict'), requestId }),
+	z.object({
+		type: z.literal('config.saved'),
+		requestId,
+		revision: savedConfig.shape.revision,
+	}),
+	z.object({ type: z.literal('config.error'), requestId }),
+	z.object({ type: z.literal('publisher.status'), connected: z.boolean() }),
+	legacyPlayback.extend({
+		ageMs: z.number().nonnegative().optional(),
+		pausedForMs: z.number().nonnegative().optional(),
+	}),
 	z.object({ type: z.literal('rotated'), viewerToken: z.string() }),
 ])
 export type ServerMessage = z.infer<typeof serverMessage>

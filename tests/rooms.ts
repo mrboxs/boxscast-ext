@@ -27,7 +27,7 @@ async function create() {
 
 const clients = new Set<WebSocket>()
 const signal = AbortSignal.timeout(45000)
-async function join(id: string, token?: string) {
+async function join(id: string, token?: string, protocol?: 2) {
 	const socket = new WebSocket(origin.replace(/^http/, 'ws') + '/rooms/' + id)
 	clients.add(socket)
 	const events = on(socket, 'message', { signal })
@@ -36,7 +36,7 @@ async function join(id: string, token?: string) {
 	function send(data: unknown) {
 		socket.send(JSON.stringify(data))
 	}
-	if (token) send({ type: 'auth', token })
+	if (token) send({ type: 'auth', token, protocol })
 	return {
 		send,
 		close: () => socket.close(),
@@ -94,6 +94,19 @@ try {
 	// A paused seek and appearance edit must not restart the hide delay.
 	assert(snapshot.ageMs !== undefined)
 	const pausedSince = snapshot.track.updatedAt - snapshot.ageMs
+	const modern = await join(a.id, a.viewerToken, 2)
+	assert.deepEqual(await modern.next(), {
+		type: 'ready',
+		role: 'viewer',
+		protocol: 2,
+	})
+	const config = await modern.next()
+	assert(config.type === 'config.snapshot' && config.revision === 0)
+	assert.deepEqual(config.config.appearance, track.appearance)
+	const metadata = await modern.next()
+	assert(
+		metadata.type === 'playback' && metadata.track && !metadata.track.appearance
+	)
 	publisher.send({ ...update, track: null })
 	publisher.send({
 		...update,
@@ -105,6 +118,23 @@ try {
 	assert.deepEqual(next.track.appearance, defaults)
 	assert(next.ageMs !== undefined)
 	assert.equal(next.track.updatedAt - next.ageMs, pausedSince)
+	const edited = await modern.next()
+	assert(edited.type === 'config.snapshot')
+	assert.deepEqual(edited.config.appearance, defaults)
+	const seekPaused = await modern.next()
+	assert(
+		seekPaused.type === 'playback' &&
+			seekPaused.track &&
+			seekPaused.pausedForMs !== undefined
+	)
+	assert.equal(seekPaused.track.updatedAt - seekPaused.pausedForMs, pausedSince)
+	modern.send({
+		type: 'config.update',
+		requestId: 'denied',
+		baseRevision: 0,
+		config: edited.config,
+	})
+	await modern.expectClose(4403)
 	const late = await join(a.id, a.viewerToken)
 	await late.next()
 	const paused = await late.next()
