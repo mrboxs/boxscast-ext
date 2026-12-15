@@ -109,13 +109,28 @@ function snapshot(
 
 type RoomSource = { room: Room; storage: DurableObjectStorage }
 
-// Editor sessions can expire without a socket close. Schedule from the last
-// active session's expiry and recompute if a tab disconnects early.
-async function updateRetention(
-	{ room, storage }: RoomSource,
-	id: string,
-	closingId?: string
-) {
+// Legacy rooms may have no cleanup index entry. Finish the cross-room RPC
+// before admitting a socket or computing a deadline from the current peers.
+async function ensureIndexed(storage: DurableObjectStorage, id: string) {
+	if ((await storage.get('expiresAt')) !== undefined) return
+	// Concurrent first joins and RPC retries must target the same index key.
+	const firstCheck = await storage.transaction(async (tx) => {
+		const existing = await tx.get<number>('firstCheck')
+		if (existing !== undefined) return existing
+		const at = Date.now() + retentionMs
+		await tx.put('firstCheck', at)
+		return at
+	})
+	await registerRoom(id, firstCheck)
+	await storage.transaction(async (tx) => {
+		if ((await tx.get('expiresAt')) === undefined) {
+			await tx.put('expiresAt', firstCheck)
+		}
+	})
+}
+
+// Socket admission and deadline calculation must not be separated by an await.
+function retentionDeadline(room: Room, closingId?: string) {
 	let lastActive = Date.now()
 	for (const client of room.getConnections()) {
 		if (client.id === closingId) continue
@@ -124,11 +139,15 @@ async function updateRetention(
 		if (state.role !== 'editor') return
 		lastActive = Math.max(lastActive, state.expiresAt)
 	}
-	const expiresAt = lastActive + retentionMs
-	if ((await storage.get('expiresAt')) === undefined) {
-		await registerRoom(id, expiresAt)
-	}
-	await storage.put('expiresAt', expiresAt)
+	return lastActive + retentionMs
+}
+
+async function updateRetention(
+	{ room, storage }: RoomSource,
+	closingId?: string
+) {
+	const deadline = retentionDeadline(room, closingId)
+	if (deadline !== undefined) await storage.put('expiresAt', deadline)
 }
 
 async function* subscribers({ room, storage }: RoomSource) {
@@ -235,7 +254,9 @@ export default defineRoom({
 		async expire({ storage, room }, now: number): Promise<number | null> {
 			const expiresAt = await storage.get<number>('expiresAt')
 			if (expiresAt === undefined) return null
-			if (expiresAt > now) return expiresAt
+			// An early editor disconnect can shorten the deadline to 90 days
+			// from disconnect. Keep the next check early enough without re-enqueuing.
+			if (expiresAt > now) return Math.min(expiresAt, now + retentionMs)
 			if (
 				[...room.getConnections()].some((client) =>
 					activePeer(client.state, now)
@@ -297,15 +318,28 @@ export default defineRoom({
 				if (hash === keys.viewer) {
 					subscriber = { role: 'viewer', protocol }
 				} else {
-					const session =
-						protocol === 2 ? await consumeEditorTicket(storage, hash) : null
-					if (!session) return connection.close(4401, 'Invalid session')
-					subscriber = {
-						role: 'editor',
-						protocol,
-						...session,
-						count: 0,
-						windowStart: Date.now(),
+					try {
+						const session =
+							protocol === 2 ? await consumeEditorTicket(storage, hash) : null
+						if (!session) return connection.close(4401, 'Invalid session')
+						await ensureIndexed(storage, ctx.params.id)
+						if (
+							!(await activeSessions(storage)).some(
+								(s) => s.digest === session.sessionDigest
+							)
+						) {
+							return connection.close(4401, 'Editor session expired')
+						}
+						subscriber = {
+							role: 'editor',
+							protocol,
+							...session,
+							count: 0,
+							windowStart: Date.now(),
+						}
+					} catch {
+						// The auth timer has already been cleared. Free the pending slot.
+						return connection.close(1011, 'Editor unavailable')
 					}
 				}
 				const config = await readConfig(storage).catch(() => null)
@@ -333,7 +367,7 @@ export default defineRoom({
 					subscriber.savedAppearance = config.config.appearance
 				}
 				connection.setState(subscriber)
-				if (role === 'editor') await updateRetention(ctx, ctx.params.id)
+				if (role === 'editor') await updateRetention(ctx)
 				await connection.send({
 					type: 'ready',
 					role: subscriber.role,
@@ -488,6 +522,8 @@ export default defineRoom({
 			await publish(ctx, null)
 			await presence(ctx, false, !!state.track?.appearance)
 		}
-		await updateRetention(ctx, params.id, connection.id)
+		if (retentionDeadline(ctx.room, connection.id) === undefined) return
+		await ensureIndexed(ctx.storage, params.id)
+		await updateRetention(ctx, connection.id)
 	},
 })

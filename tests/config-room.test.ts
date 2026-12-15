@@ -9,10 +9,18 @@ import {
 	type ServerMessage,
 } from '../shared/protocol'
 
-vi.mock('void/ws/server', () => ({ getRoom: vi.fn() }))
+const schedule = vi.hoisted(() =>
+	vi.fn<(id: string, at: number) => Promise<void>>()
+)
+vi.mock('void/ws/server', () => ({
+	getRoom: () => ({ actions: { schedule } }),
+}))
 
 type Context = Parameters<NonNullable<typeof route.onMessage>>[0]
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+	vi.useRealTimers()
+	schedule.mockReset()
+})
 
 const edit = {
 	type: 'config.update',
@@ -86,12 +94,20 @@ async function fixture() {
 			route.onMessage?.(context, clientMessage.parse(value))
 		await route.onConnect?.(context)
 		await send({ type: 'auth', token: credential, protocol })
-		return { send, messages, close }
+		return {
+			send,
+			messages,
+			close,
+			disconnect: () => {
+				close()
+				return route.onClose?.(context)
+			},
+		}
 	}
-	const ticket = async () => {
+	const ticket = async (sessionDigest = session) => {
 		const value: unknown = await route.actions?.editorTicket(
 			{ storage } as unknown as Context,
-			session
+			sessionDigest
 		)
 		if (typeof value !== 'string') throw new Error('Expected editor ticket')
 		return value
@@ -102,6 +118,7 @@ async function fixture() {
 				{ room, storage } as unknown as Context,
 				Date.now()
 			),
+		session,
 		records,
 		storage,
 		clients,
@@ -197,6 +214,86 @@ it('rejects ticket replay, unauthorized writes and revoked sessions', async () =
 	await editor.send(edit)
 	expect(editor.close).toHaveBeenCalledWith(4401, 'Editor session expired')
 	expect(f.records.has('overlayConfig')).toBe(false)
+})
+
+it('releases the pending slot on registration failure and accepts a fresh ticket', async () => {
+	const f = await fixture()
+	f.records.delete('expiresAt')
+	schedule.mockRejectedValueOnce(new Error('Index unavailable'))
+	const failed = await f.editor()
+	expect(failed.close).toHaveBeenCalledWith(1011, 'Editor unavailable')
+	expect(f.clients.size).toBe(0)
+	expect((await f.editor()).messages[0]).toMatchObject({
+		type: 'ready',
+		role: 'editor',
+	})
+})
+
+it('keeps one early check across repeated editor reconnects', async () => {
+	vi.useFakeTimers()
+	const f = await fixture()
+	f.records.delete('expiresAt')
+	const check = Date.now() + retentionMs
+	for (let i = 0; i < 5; i++) {
+		const editor = await f.editor()
+		expect(await f.expire()).toBe(Date.now() + retentionMs)
+		vi.advanceTimersByTime(1000)
+		await editor.disconnect()
+		expect(f.records.get('expiresAt')).toBe(Date.now() + retentionMs)
+	}
+	expect(schedule).toHaveBeenCalledExactlyOnceWith('test', check)
+})
+
+it('rechecks connected editors after a delayed first registration', async () => {
+	vi.useFakeTimers()
+	const f = await fixture()
+	f.records.delete('expiresAt')
+	const longer = await digest(token())
+	const expiry = Date.now() + 120000
+	f.records.set('editorSessions', [
+		{ digest: f.session, expiresAt: Date.now() + 60000 },
+		{ digest: longer, expiresAt: expiry },
+	])
+	schedule.mockImplementationOnce(async () => {
+		vi.advanceTimersByTime(50)
+		const second = await f.connect(await f.ticket(longer), 2)
+		await second.send(edit)
+	})
+	await f.editor()
+	expect(new Set(schedule.mock.calls.map(([, at]) => at)).size).toBe(1)
+	vi.setSystemTime(expiry + retentionMs - 1)
+	expect(await f.expire()).toBe(expiry + retentionMs)
+	expect(f.records.get('overlayConfig')).toMatchObject({ revision: 1 })
+})
+
+it('finishes first registration before sending the editor a live snapshot', async () => {
+	const f = await fixture()
+	f.records.delete('expiresAt')
+	schedule.mockImplementationOnce(async () => {
+		const publisher = await f.connect(f.publisher)
+		await publisher.send({
+			type: 'playback',
+			sequence: 1,
+			track: {
+				id: 'live',
+				artist: 'A',
+				title: 'Now',
+				playing: true,
+				positionMs: 0,
+				durationMs: 90000,
+				updatedAt: 0,
+			},
+		})
+	})
+	const editor = await f.editor()
+	expect(editor.messages.map((m) => m.type)).toEqual([
+		'ready',
+		'config.snapshot',
+		'publisher.status',
+		'playback',
+	])
+	expect(editor.messages[2]).toMatchObject({ connected: true })
+	expect(editor.messages[3]).toMatchObject({ track: { id: 'live' } })
 })
 
 it('retains a recent save for 90 days after the last connected editor expires', async () => {
