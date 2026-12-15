@@ -165,8 +165,11 @@ export default defineRoom({
 			if (hash !== keys.publisher) {
 				return connection.close(4401, 'Invalid session')
 			}
+			let replacedPaused = false
 			for (const client of room.getConnections()) {
-				if (peer(client.state)?.role === 'publisher') {
+				const previous = peer(client.state)
+				if (previous?.role === 'publisher') {
+					replacedPaused = previous.track?.playing === false
 					client.setState(null)
 					client.close(4409, 'Publisher replaced')
 				}
@@ -178,6 +181,8 @@ export default defineRoom({
 				count: 0,
 				windowStart: Date.now(),
 			})
+			// Reset the viewer's pause clock even if the new publisher sends the same track.
+			if (replacedPaused) await publish(room, null)
 			return connection.send({ type: 'ready', role: 'publisher' })
 		}
 		if (state?.role !== 'publisher' || event.type === 'auth') {

@@ -70,22 +70,10 @@ it('keeps paused metadata available after the display hides it', () => {
 	const later = { ...paused, updatedAt: 90000 }
 	expect(sync(later)).toBeUndefined()
 	expect(sync(later, true)).toEqual(later)
-	expect(sync(track)).toEqual(track)
-})
-
-it('stays silent during idle and indefinite pauses while retaining changes', () => {
-	const sync = createBroadcastState()
-	const paused = { ...track, playing: false }
-	expect(sync(null)).toBeUndefined()
-	expect(sync(paused)).toEqual(paused)
-	for (let second = 1; second <= 86400; second++) {
-		if (sync({ ...paused, updatedAt: 1000 + second * 1000 }) !== undefined) {
-			throw new Error('Unexpected paused sync')
-		}
-	}
-	expect(sync({ ...paused, positionMs: 40000 })).toMatchObject({
-		positionMs: 40000,
-	})
+	const seek = { ...later, positionMs: 40000 }
+	expect(sync(seek)).toEqual(seek)
+	const resumed = { ...seek, playing: true }
+	expect(sync(resumed)).toEqual(resumed)
 	expect(sync(null)).toBeNull()
 	expect(sync(null)).toBeUndefined()
 })

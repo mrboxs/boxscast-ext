@@ -130,6 +130,7 @@ try {
 	await replacement.next()
 	await publisher.expectClose(4409)
 	replacement.send(update)
+	assert.deepEqual(await live.next(), { type: 'playback', track: null })
 	const fresh = await live.next()
 	assert(fresh.type === 'playback' && fresh.track?.title === 'Test')
 	replacement.close()
