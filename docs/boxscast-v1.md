@@ -113,14 +113,16 @@ A connected publisher requests a short-lived pairing credential when the user op
 
 Proposed messages extend the [existing protocol](../shared/protocol.ts). See the [TRANS-0 contracts](trans-0.md#trans-1-and-trans-2-contracts) for version negotiation and conflicts.
 
-| Message             | Direction                            | Purpose                                                    |
-| ------------------- | ------------------------------------ | ---------------------------------------------------------- |
-| `auth`, `ready`     | Client ↔ room                        | Authenticate and establish role                            |
-| `playback`          | Publisher → room → editor and viewer | Deliver current track or clear state                       |
-| `config.snapshot`   | Room → editor and viewer             | Load configuration and revision on connection or reconnect |
-| `config.update`     | Editor → room                        | Submit a validated change against a known revision         |
-| `config.updated`    | Room → editor and viewer             | Acknowledge and distribute the persisted revision          |
-| `rotate`, `rotated` | Editor ↔ room                        | Revoke the old viewer URL and issue a replacement          |
+| Message                           | Direction                            | Purpose                                                       |
+| --------------------------------- | ------------------------------------ | ------------------------------------------------------------- |
+| `auth`, `ready`                   | Client ↔ room                        | Authenticate and establish role                               |
+| `publisher.status`                | Room → editor                        | Report publisher presence independently of track availability |
+| `playback`                        | Publisher → room → editor and viewer | Deliver current track or clear state                          |
+| `config.snapshot`                 | Room → editor and viewer             | Load configuration and revision on connection or reconnect    |
+| `config.update`                   | Editor → room                        | Submit a validated change against a known revision            |
+| `config.updated`                  | Room → editor and viewer             | Distribute the persisted revision                             |
+| `config.saved`, `config.conflict` | Room → writing editor                | Acknowledge or reject a specific save by request ID           |
+| `rotate`, `rotated`               | Editor ↔ room                        | Revoke the old viewer URL and issue a replacement             |
 
 - Send playback and configuration snapshots independently, including configuration when no track is active.
 - Debounce rapid color changes, validate writes server-side and enforce rate limits. Persist before acknowledging or broadcasting the new revision.

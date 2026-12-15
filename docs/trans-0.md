@@ -22,15 +22,17 @@ Keep the [V1 document shape](boxscast-v1.md#data-contracts). Validate schema ver
 
 Use the existing Void room and its storage. A missing document yields defaults at revision 0 without creating a record. A saved default is a real document at revision 1 or higher. Only a successful write increments the revision. Server time supplies updatedAt.
 
-| Message         | Contract                                                                                                                                           |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| auth            | Existing token plus optional protocol version. Omission means legacy. Explicit version 2 opts into separate messages. Reject unsupported versions. |
-| ready           | Return role and negotiated version. A V1 client must detect an older server before sending new messages.                                           |
-| config.snapshot | Send revision, config and updatedAt (null for revision 0) before first playback, including idle rooms and reconnects.                              |
-| playback        | Publisher sends sequence and nullable metadata only. Subscribers receive projected track, ageMs and pausedForMs when paused.                       |
-| config.update   | Editor submits baseRevision and the full validated config. Serialize compare-and-write in a storage transaction.                                   |
-| config.updated  | Deliver the committed snapshot to all current editors and viewers, including the writer. Ignore older revisions on receipt.                        |
-| config.conflict | Return the current snapshot to the stale writer. Preserve local edits for explicit retry or discard.                                               |
+| Message          | Contract                                                                                                                                           |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| auth             | Existing token plus optional protocol version. Omission means legacy. Explicit version 2 opts into separate messages. Reject unsupported versions. |
+| ready            | Return role and negotiated version. A V1 client must detect an older server before sending new messages.                                           |
+| config.snapshot  | Send revision, config and updatedAt (null for revision 0) before first playback, including idle rooms and reconnects.                              |
+| publisher.status | Send connected to editors on join, reconnect and publisher presence changes. A null track alone can mean unsupported content.                      |
+| playback         | Publisher sends sequence and nullable metadata only. Subscribers receive projected track, ageMs and pausedForMs when paused.                       |
+| config.update    | Editor submits requestId, baseRevision and the full validated config. Serialize compare-and-write in a storage transaction.                        |
+| config.updated   | Broadcast committed snapshots to subscribers. Ignore stale revisions. Broadcasts never acknowledge a pending write.                                |
+| config.saved     | Reply only to the writer with requestId and committed revision. Only a matching acknowledgement completes the pending save.                        |
+| config.conflict  | Return requestId and the current snapshot to the stale writer. Preserve local edits for explicit retry or discard.                                 |
 
 Allow one save in flight per editor, coalesce color changes for 150 ms and retain later edits while awaiting acknowledgement. After interruption, read the current revision before retrying. Never replay a stale write blindly. A configuration change while idle must leave OBS empty.
 
@@ -59,11 +61,11 @@ Keep the current viewer digest for socket validation. Store a separate encrypted
 
 ## Migration, compatibility and rollback
 
-1. Ship dual-read support first. Keep old messages unchanged for clients without protocol negotiation. Serve legacy appearance from incoming playback until the room is migrated. A new publisher encountering a legacy server stays in compatibility mode or requests an upgrade before migration.
-2. Deploy the dashboard and access endpoints before removing extension controls. On first upgraded connection, import the credential and any valid locally saved appearance via a dedicated publisher migration operation. Initialize configuration only if absent, including when an editor races the import. Record migration completion separately from revision. Acknowledge idempotent retries.
-3. Keep legacy settings and credentials locally through the rollback window. After migration, ignore embedded appearance writes. Adapt saved appearance onto legacy viewer snapshots, including re-emitting the current track on edits without resetting its age. Legacy publishers can still clear a paused track early. Require the upgraded publisher for full pause behavior and editor-only rotation. Reject legacy rotation on migrated rooms.
+1. Ship dual-read support first. Keep old messages unchanged for clients without protocol negotiation. Use embedded appearance only while no saved configuration exists. The first saved revision takes precedence immediately, even during migration. A new publisher encountering a legacy server stays in compatibility mode or requests an upgrade before migration.
+2. Deploy the dashboard and access endpoints before removing extension controls. On first upgraded connection, import the credential and any valid locally saved appearance via a dedicated publisher migration operation. Initialize configuration only if absent, including when an editor races the import. Switch Copy and Reset to dashboard actions before enabling editor resets for that room. Record migration completion separately from revision. Acknowledge idempotent retries.
+3. Keep legacy settings and credentials locally through the rollback window. Re-emit the current track with saved appearance to legacy viewers on edits. For paused legacy snapshots set ageMs to pausedForMs, including after seeks and reloads. For playing tracks preserve snapshot age. Legacy publishers can still clear a paused track early. Require the upgraded publisher for full pause behavior and editor-only rotation. Reject legacy rotation on migrated rooms.
 4. Keep the adapter for the V1 release and at least one subsequent compatible release. Test old and new publisher/viewer combinations, stale local data, partially completed imports, explicit defaults, revocation and reconnects before retiring it.
-5. Roll back the UI and publisher to the last compatible build first. Keep the dual-read room service and existing keys. Disable new imports and writes during recovery. Preserve revisions and encrypted credentials. Verify existing viewer URLs, playback and configuration before resuming writes. A Phase 5C-only server cannot provide dashboard access or restore a rotated token from a digest.
+5. Roll back only to builds that retain dashboard URL actions. Older extensions can copy revoked tokens from local storage after a reset. Keep the dual-read room service and existing keys. Disable new imports and writes during recovery. Preserve revisions and encrypted credentials. Verify existing viewer URLs, playback and configuration before resuming writes. A Phase 5C-only server cannot provide dashboard access or restore a rotated token from a digest.
 
 ## Local regression run
 
