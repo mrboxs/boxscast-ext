@@ -109,6 +109,28 @@ function snapshot(
 
 type RoomSource = { room: Room; storage: DurableObjectStorage }
 
+// Editor sessions can expire without a socket close. Schedule from the last
+// active session's expiry and recompute if a tab disconnects early.
+async function updateRetention(
+	{ room, storage }: RoomSource,
+	id: string,
+	closingId?: string
+) {
+	let lastActive = Date.now()
+	for (const client of room.getConnections()) {
+		if (client.id === closingId) continue
+		const state = peer(client.state)
+		if (!state) continue
+		if (state.role !== 'editor') return
+		lastActive = Math.max(lastActive, state.expiresAt)
+	}
+	const expiresAt = lastActive + retentionMs
+	if ((await storage.get('expiresAt')) === undefined) {
+		await registerRoom(id, expiresAt)
+	}
+	await storage.put('expiresAt', expiresAt)
+}
+
 async function* subscribers({ room, storage }: RoomSource) {
 	let sessions: Awaited<ReturnType<typeof activeSessions>> | undefined
 	for (const client of room.getConnections()) {
@@ -172,7 +194,11 @@ async function broadcastConfig(
 		state.savedAppearance = update.config.appearance
 		client.setState(state)
 		if (state.protocol === 2) await client.send(update)
-		else if (current?.track) {
+		else if (
+			current?.track &&
+			(!current.track.playing ||
+				positionAt(current.track, Date.now()) < current.track.durationMs)
+		) {
 			await client.send(snapshot(state, current.track, current.pausedSince))
 		}
 	}
@@ -307,6 +333,7 @@ export default defineRoom({
 					subscriber.savedAppearance = config.config.appearance
 				}
 				connection.setState(subscriber)
+				if (role === 'editor') await updateRetention(ctx, ctx.params.id)
 				await connection.send({
 					type: 'ready',
 					role: subscriber.role,
@@ -453,7 +480,7 @@ export default defineRoom({
 		)
 	},
 	async onClose(ctx) {
-		const { connection, room, storage, params } = ctx
+		const { connection, params } = ctx
 		clearDeadline(connection.id)
 		const state = peer(connection.state)
 		if (!activePeer(state, Date.now())) return
@@ -461,19 +488,6 @@ export default defineRoom({
 			await publish(ctx, null)
 			await presence(ctx, false, !!state.track?.appearance)
 		}
-		if (
-			[...room.getConnections()].some(
-				(client) =>
-					client.id !== connection.id && activePeer(client.state, Date.now())
-			)
-		) {
-			return
-		}
-		const expiresAt = Date.now() + retentionMs
-		// Existing rooms join the index on their first authenticated disconnect.
-		if ((await storage.get('expiresAt')) === undefined) {
-			await registerRoom(params.id, expiresAt)
-		}
-		await storage.put('expiresAt', expiresAt)
+		await updateRetention(ctx, params.id, connection.id)
 	},
 })

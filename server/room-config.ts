@@ -18,12 +18,18 @@ export async function readConfig(storage: Pick<DurableObjectStorage, 'get'>) {
 type Session = {
 	digest: string
 	expiresAt: number
-	ticket?: { hash: string; expiresAt: number }
+	tickets?: Array<{ hash: string; expiresAt: number }>
 }
 
 export async function activeSessions(tx: Pick<DurableObjectStorage, 'get'>) {
 	const records = await tx.get<Array<Session>>('editorSessions')
-	return (records ?? []).filter((s) => s.expiresAt > Date.now())
+	const now = Date.now()
+	return (records ?? [])
+		.filter((s) => s.expiresAt > now)
+		.map((s) => ({
+			...s,
+			tickets: (s.tickets ?? []).filter((t) => t.expiresAt > now),
+		}))
 }
 
 export async function issueEditorTicket(
@@ -36,7 +42,8 @@ export async function issueEditorTicket(
 		const active = await activeSessions(tx)
 		const session = active.find((s) => s.digest === sessionDigest)
 		if (!session) return null
-		session.ticket = { hash, expiresAt: Date.now() + 30000 }
+		if (session.tickets.length >= 8) return null
+		session.tickets.push({ hash, expiresAt: Date.now() + 30000 })
 		await tx.put('editorSessions', active)
 		return ticket
 	})
@@ -48,9 +55,9 @@ export function consumeEditorTicket(
 ) {
 	return storage.transaction(async (tx) => {
 		const active = await activeSessions(tx)
-		const session = active.find((s) => s.ticket?.hash === hash)
-		if (!session?.ticket || session.ticket.expiresAt <= Date.now()) return null
-		delete session.ticket
+		const session = active.find((s) => s.tickets.some((t) => t.hash === hash))
+		if (!session) return null
+		session.tickets = session.tickets.filter((t) => t.hash !== hash)
 		await tx.put('editorSessions', active)
 		return { sessionDigest: session.digest, expiresAt: session.expiresAt }
 	})

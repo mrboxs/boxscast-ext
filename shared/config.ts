@@ -14,8 +14,6 @@ export const savedConfig = z.strictObject({
 	config: overlayConfig,
 })
 
-export type SavedConfig = z.infer<typeof savedConfig>
-
 export const configUpdate = z.strictObject({
 	type: z.literal('config.update'),
 	requestId: z.string().min(1).max(64),

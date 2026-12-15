@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vite-plus/test'
 import route from '../routes/rooms/[id].ws'
+import { retentionMs } from '../server/retention'
 import { digest, token } from '../server/credentials'
 import { defaults } from '../shared/appearance'
 import {
@@ -31,10 +32,12 @@ async function fixture() {
 			'keys',
 			{ viewer: await digest(viewer), publisher: await digest(publisher) },
 		],
+		['expiresAt', Date.now() + 61000],
 		['editorSessions', [{ digest: session, expiresAt: Date.now() + 60000 }]],
 	])
 	let tail = Promise.resolve()
 	const storage = {
+		deleteAll: () => Promise.resolve(records.clear()),
 		get: (key: string) => Promise.resolve(structuredClone(records.get(key))),
 		put: vi.fn((key: string, value: unknown) => {
 			records.set(key, structuredClone(value))
@@ -73,7 +76,12 @@ async function fixture() {
 			close,
 		}
 		clients.set(connection.id, connection)
-		const context = { room, connection, storage } as unknown as Context
+		const context = {
+			room,
+			connection,
+			storage,
+			params: { id: 'test' },
+		} as unknown as Context
 		const send = (value: unknown) =>
 			route.onMessage?.(context, clientMessage.parse(value))
 		await route.onConnect?.(context)
@@ -89,6 +97,11 @@ async function fixture() {
 		return value
 	}
 	return {
+		expire: () =>
+			route.actions?.expire(
+				{ room, storage } as unknown as Context,
+				Date.now()
+			),
 		records,
 		storage,
 		clients,
@@ -165,8 +178,12 @@ it('never acknowledges or broadcasts failed writes and refuses to overwrite unkn
 
 it('rejects ticket replay, unauthorized writes and revoked sessions', async () => {
 	const f = await fixture()
-	const grant = await f.ticket()
+	const [grant, other] = await Promise.all([f.ticket(), f.ticket()])
 	const editor = await f.connect(grant, 2)
+	expect(editor.messages[0]).toMatchObject({ role: 'editor' })
+	expect((await f.connect(other, 2)).messages[0]).toMatchObject({
+		role: 'editor',
+	})
 	expect((await f.connect(grant, 2)).close).toHaveBeenCalledWith(
 		4401,
 		'Invalid session'
@@ -182,7 +199,23 @@ it('rejects ticket replay, unauthorized writes and revoked sessions', async () =
 	expect(f.records.has('overlayConfig')).toBe(false)
 })
 
+it('retains a recent save for 90 days after the last connected editor expires', async () => {
+	vi.useFakeTimers()
+	const f = await fixture()
+	const editor = await f.editor()
+	vi.advanceTimersByTime(59000)
+	await editor.send(edit)
+	const deadline = Date.now() + 1000 + retentionMs
+	vi.advanceTimersByTime(2000)
+	expect(await f.expire()).toBe(deadline)
+	expect(f.records.get('overlayConfig')).toMatchObject({ revision: 1 })
+	vi.setSystemTime(deadline)
+	expect(await f.expire()).toBeNull()
+	expect(f.records.has('overlayConfig')).toBe(false)
+})
+
 it('keeps saved appearance authoritative for legacy playback and late viewers', async () => {
+	vi.useFakeTimers()
 	const f = await fixture()
 	const publisher = await f.connect(f.publisher)
 	const viewer = await f.connect(f.viewer)
@@ -217,6 +250,13 @@ it('keeps saved appearance authoritative for legacy playback and late viewers', 
 		expect.any(Number)
 	)
 	expect(editor.messages.at(-1)).not.toHaveProperty('track.appearance')
+	const playing = { ...track, playing: true, positionMs: 89000 }
+	const update = { type: 'playback', track: playing, sequence: 3 }
+	await publisher.send(update)
+	vi.advanceTimersByTime(3000)
+	const count = viewer.messages.length
+	await editor.send({ ...edit, baseRevision: 1 })
+	expect(viewer.messages).toHaveLength(count)
 })
 
 it('bounds editor writes and rejects invalid protocol versions and config documents', async () => {

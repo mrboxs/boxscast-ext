@@ -22,10 +22,10 @@ function fixture(
 	return { context, deleteAll }
 }
 
-it.each(['publisher', 'viewer'])(
+it.each(['publisher', 'viewer', 'editor'])(
 	'keeps a connected %s past the deadline',
 	async (role) => {
-		const { context, deleteAll } = fixture(100, role)
+		const { context, deleteAll } = fixture(100, role, 120)
 		expect(await actions.expire(context, 101)).toBe(101 + retentionMs)
 		expect(deleteAll).not.toHaveBeenCalled()
 	}
@@ -43,11 +43,4 @@ it('leaves unindexed rooms alone and retires already cleared entries', async () 
 	const { context, deleteAll } = fixture(undefined)
 	expect(await actions.expire(context, 200)).toBeNull()
 	expect(deleteAll).not.toHaveBeenCalled()
-})
-
-it('counts only unexpired editor connections toward room retention', async () => {
-	const { context, deleteAll } = fixture(100, 'editor', 120)
-	expect(await actions.expire(context, 101)).toBe(101 + retentionMs)
-	expect(await actions.expire(context, 120)).toBeNull()
-	expect(deleteAll).toHaveBeenCalledOnce()
 })
