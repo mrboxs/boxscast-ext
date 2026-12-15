@@ -1,4 +1,4 @@
-import { defaults } from './appearance'
+import type { Appearance } from './appearance'
 import type { Track } from './protocol'
 
 export function positionAt(track: Track, now: number) {
@@ -20,32 +20,36 @@ export function shouldPublish(last: Track | null, next: Track | null) {
 	)
 }
 
-// Keep the pause clock across reconnects and preference edits. Once hidden,
-// publish a single clear so late viewers also receive an empty snapshot.
 export function createBroadcastState() {
-	let paused: { id: string; since: number } | undefined
 	let last: Track | null = null
-	return (track: Track | null, hideAfter: number, force = false) => {
-		if (!track || track.playing) paused = undefined
-		else {
-			if (paused?.id !== track.id) {
-				paused = { id: track.id, since: track.updatedAt }
-			}
-			if (hideAfter > 0 && track.updatedAt - paused.since >= hideAfter * 1000) {
-				track = null
-			}
-		}
+	return (track: Track | null, force = false) => {
 		if (!force && !shouldPublish(last, track)) return undefined
 		last = track
 		return track
 	}
 }
 
+// Room receipt time is independent of publisher and viewer clocks.
+export function pauseStart(
+	previous: Track | null,
+	next: Track | null,
+	since?: number
+) {
+	if (!next || next.playing) return undefined
+	if (previous?.id === next.id && !previous.playing) {
+		return since ?? previous.updatedAt
+	}
+	return next.updatedAt
+}
+
 // A refreshed viewer inherits the snapshot's age without comparing device clocks.
-export function displayLifetime(track: Track, ageMs: number) {
+export function displayLifetime(
+	track: Track,
+	ageMs: number,
+	hideAfter: Appearance['hideAfter']
+) {
 	if (!track.playing) {
-		const delay = (track.appearance ?? defaults).hideAfter
-		return delay === 0 ? null : delay * 1000 - ageMs
+		return hideAfter === 0 ? null : hideAfter * 1000 - ageMs
 	}
 	return Math.min(65000 - ageMs, track.durationMs - track.positionMs + 1500)
 }

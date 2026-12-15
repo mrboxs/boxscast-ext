@@ -4,9 +4,11 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { NowPlaying } from './components/overlay/NowPlaying'
 import './components/overlay/overlay.css'
 import { displayLifetime } from '../shared/playback'
+import { defaults } from '../shared/appearance'
 import type { Track } from '../shared/protocol'
 
 export default function App() {
+	const [appearance, setAppearance] = useState(defaults)
 	const [track, setTrack] = useState<Track | null>(null)
 	useEffect(() => {
 		const id = /^\/overlay\/([a-f0-9-]{36})$/.exec(location.pathname)?.[1]
@@ -32,19 +34,23 @@ export default function App() {
 					setTrack(null)
 					return
 				}
+				// Split legacy snapshots at the boundary. The renderer only sees metadata.
+				const { appearance: settings = defaults, ...metadata } = next
+				setAppearance(settings)
 				const timeout = displayLifetime(
-					next,
-					paused ? now - paused.since : (event.ageMs ?? 0)
+					metadata,
+					paused ? now - paused.since : (event.ageMs ?? 0),
+					settings.hideAfter
 				)
 				if (timeout === null) {
-					setTrack(next)
+					setTrack(metadata)
 					return
 				}
 				if (timeout <= 0) {
 					setTrack(null)
 					return
 				}
-				setTrack({ ...next, updatedAt: now })
+				setTrack({ ...metadata, updatedAt: now })
 				expiry = setTimeout(() => setTrack(null), timeout)
 			},
 			disconnected() {
@@ -72,7 +78,7 @@ export default function App() {
 								exit={{ opacity: 0, y: -6 }}
 								transition={{ duration: 0.24, ease: 'easeOut' }}
 							>
-								<NowPlaying track={track} />
+								<NowPlaying track={track} appearance={appearance} />
 							</motion.div>
 						)}
 					</AnimatePresence>

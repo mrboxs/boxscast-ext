@@ -5,10 +5,10 @@ import {
 	clientMessage,
 	serverMessage,
 	type ServerMessage,
-	type Track,
+	type LegacyTrack,
 } from '../../shared/protocol'
 import { dueKey, registerRoom, retentionMs } from '../../server/retention'
-import { positionAt } from '../../shared/playback'
+import { pauseStart, positionAt } from '../../shared/playback'
 
 const maxViewers = 8
 const maxPending = 4
@@ -25,7 +25,8 @@ type Keys = { publisher: string; viewer: string; rotatedAt?: number }
 type Peer =
 	| {
 			role: 'publisher'
-			track: Track | null
+			track: LegacyTrack | null
+			pausedSince?: number
 			sequence: number
 			windowStart: number
 			count: number
@@ -36,11 +37,14 @@ function peer(state: unknown) {
 	return state as Peer | null | undefined
 }
 
-function snapshot(track: Track | null) {
+function snapshot(track: LegacyTrack | null, pausedSince?: number) {
 	const now = Date.now()
 	return {
 		type: 'playback' as const,
-		ageMs: track ? Math.max(0, now - track.updatedAt) : undefined,
+		// Legacy viewers use ageMs for the pause deadline, even after a seek.
+		ageMs: track
+			? Math.max(0, now - (pausedSince ?? track.updatedAt))
+			: undefined,
 		track: track && {
 			...track,
 			positionMs: positionAt(track, now),
@@ -51,9 +55,10 @@ function snapshot(track: Track | null) {
 
 async function publish(
 	room: RoomController<ServerMessage>,
-	track: Track | null
+	track: LegacyTrack | null,
+	pausedSince?: number
 ) {
-	const event = snapshot(track)
+	const event = snapshot(track, pausedSince)
 	for (const client of room.getConnections()) {
 		if (peer(client.state)?.role === 'viewer') await client.send(event)
 	}
@@ -152,7 +157,7 @@ export default defineRoom({
 				for (const client of room.getConnections()) {
 					const current = peer(client.state)
 					if (current?.role === 'publisher') {
-						return connection.send(snapshot(current.track))
+						return connection.send(snapshot(current.track, current.pausedSince))
 					}
 				}
 				return connection.send(snapshot(null))
@@ -212,8 +217,14 @@ export default defineRoom({
 			return
 		}
 		const track = event.track && { ...event.track, updatedAt: now }
-		connection.setState({ ...state, track, sequence: event.sequence })
-		await publish(room, track)
+		const pausedSince = pauseStart(state.track, track, state.pausedSince)
+		connection.setState({
+			...state,
+			track,
+			pausedSince,
+			sequence: event.sequence,
+		})
+		await publish(room, track, pausedSince)
 	},
 	async onClose({ connection, room, storage, params }) {
 		clearDeadline(connection.id)

@@ -91,15 +91,29 @@ try {
 	assert(snapshot.type === 'playback' && snapshot.track?.title === 'Test')
 	assert.equal(snapshot.track.artworkId, track.artworkId)
 	assert.deepEqual(snapshot.track.appearance, track.appearance)
+	// A paused seek and appearance edit must not restart the hide delay.
+	assert(snapshot.ageMs !== undefined)
+	const pausedSince = snapshot.track.updatedAt - snapshot.ageMs
 	publisher.send({ ...update, track: null })
 	publisher.send({
 		...update,
 		sequence: 2,
-		track: { ...track, title: 'Next', appearance: defaults },
+		track: { ...track, title: 'Next', positionMs: 42000, appearance: defaults },
 	})
 	const next = await viewer.next()
 	assert(next.type === 'playback' && next.track?.title === 'Next')
 	assert.deepEqual(next.track.appearance, defaults)
+	assert(next.ageMs !== undefined)
+	assert.equal(next.track.updatedAt - next.ageMs, pausedSince)
+	const late = await join(a.id, a.viewerToken)
+	await late.next()
+	const paused = await late.next()
+	assert(
+		paused.type === 'playback' && paused.track && paused.ageMs !== undefined
+	)
+	assert.equal(paused.track.updatedAt - paused.ageMs, pausedSince)
+	assert.equal(paused.track.positionMs, 42000)
+	late.close()
 	viewer.send(update)
 	await viewer.expectClose(4403)
 	const old = await join(a.id, a.viewerToken)

@@ -3,6 +3,7 @@ import { expect, it } from 'vite-plus/test'
 import {
 	createBroadcastState,
 	displayLifetime,
+	pauseStart,
 	positionAt,
 	shouldPublish,
 } from '../shared/playback'
@@ -47,7 +48,10 @@ it('rejects invalid durations and removes unrelated metadata', () => {
 			.success
 	).toBe(false)
 	expect(
-		playback.parse({ type: 'playback', track: { ...track, extra: true } }).track
+		playback.parse({
+			type: 'playback',
+			track: { ...track, appearance: defaults, extra: true },
+		}).track
 	).toEqual(track)
 })
 
@@ -58,85 +62,64 @@ it('publishes artwork arriving after the initial track snapshot', () => {
 	expect(playback.safeParse({ type: 'playback', track }).success).toBe(true)
 })
 
-it('clears hidden pauses once and keeps them hidden on reconnect', () => {
+it('keeps paused metadata available after the display hides it', () => {
 	const sync = createBroadcastState()
 	const paused = { ...track, playing: false }
-	expect(sync(track, 5)).toEqual(track)
-	expect(sync(paused, 5)).toEqual(paused)
-	expect(sync({ ...paused, updatedAt: 5999 }, 5)).toBeUndefined()
-	expect(sync({ ...paused, updatedAt: 6000 }, 5)).toBeNull()
-	expect(sync({ ...paused, updatedAt: 80000 }, 5)).toBeUndefined()
-	expect(sync({ ...paused, updatedAt: 90000 }, 5, true)).toBeNull()
-	expect(sync({ ...paused, updatedAt: 100000 }, 0, true)).toMatchObject({
-		playing: false,
-	})
-	expect(sync({ ...track, updatedAt: 101000 }, 5)).toMatchObject({
-		playing: true,
-	})
+	expect(sync(track)).toEqual(track)
+	expect(sync(paused)).toEqual(paused)
+	const later = { ...paused, updatedAt: 90000 }
+	expect(sync(later)).toBeUndefined()
+	expect(sync(later, true)).toEqual(later)
+	expect(sync(track)).toEqual(track)
 })
 
 it('stays silent during idle and indefinite pauses while retaining changes', () => {
 	const sync = createBroadcastState()
 	const paused = { ...track, playing: false }
-	expect(sync(null, 0)).toBeUndefined()
-	expect(sync(paused, 0)).toEqual(paused)
+	expect(sync(null)).toBeUndefined()
+	expect(sync(paused)).toEqual(paused)
 	for (let second = 1; second <= 86400; second++) {
-		if (sync({ ...paused, updatedAt: 1000 + second * 1000 }, 0) !== undefined) {
+		if (sync({ ...paused, updatedAt: 1000 + second * 1000 }) !== undefined) {
 			throw new Error('Unexpected paused sync')
 		}
 	}
-	expect(sync({ ...paused, positionMs: 40000 }, 0)).toMatchObject({
+	expect(sync({ ...paused, positionMs: 40000 })).toMatchObject({
 		positionMs: 40000,
 	})
-	expect(sync(null, 0)).toBeNull()
-	expect(sync(null, 0)).toBeUndefined()
+	expect(sync(null)).toBeNull()
+	expect(sync(null)).toBeUndefined()
 })
 
-it('keeps the original expiry when OBS reloads or reconnects', () => {
-	expect(displayLifetime(track, 64000)).toBe(1000)
-	expect(displayLifetime(track, 66000)).toBeLessThan(0)
-	expect(displayLifetime({ ...track, positionMs: 119000 }, 0)).toBe(2500)
-	const paused = { ...track, playing: false }
-	expect(displayLifetime(paused, 4000)).toBe(1000)
-	expect(
-		displayLifetime(
-			{ ...paused, appearance: { ...defaults, hideAfter: 0 } },
-			90000
-		)
-	).toBeNull()
+it('expires stale playback and caps the lifetime at the projected end', () => {
+	expect(displayLifetime(track, 64000, 5)).toBe(1000)
+	expect(displayLifetime(track, 66000, 0)).toBeLessThan(0)
+	expect(displayLifetime({ ...track, positionMs: 119000 }, 0, 5)).toBe(2500)
 })
 
 it.each([5, 10, 30] as const)(
-	'keeps the %i second pause deadline across forced appearance updates',
+	'keeps the %i second deadline across paused seeks and delay changes',
 	(hideAfter) => {
-		const sync = createBroadcastState()
-		const paused = {
-			...track,
-			playing: false,
-			appearance: { ...defaults, hideAfter },
-		}
+		const paused = { ...track, playing: false }
+		const start = pauseStart(track, paused)
+		expect(start).toBe(1000)
 		const elapsed = hideAfter * 1000 - 1
-		expect(sync(paused, hideAfter)).toEqual(paused)
-		const edited = {
+		const seek = {
 			...paused,
+			positionMs: 45000,
 			updatedAt: paused.updatedAt + elapsed,
-			appearance: { ...paused.appearance, progress: false },
 		}
-		expect(sync(edited, hideAfter, true)).toEqual(edited)
-		expect(displayLifetime(edited, elapsed)).toBe(1)
-		expect(
-			sync({ ...edited, updatedAt: edited.updatedAt + 1 }, hideAfter)
-		).toBeNull()
-		expect(displayLifetime(edited, elapsed + 1)).toBe(0)
+		expect(pauseStart(paused, seek, start)).toBe(start)
+		expect(displayLifetime(seek, elapsed, hideAfter)).toBe(1)
+		expect(displayLifetime(seek, elapsed + 1, hideAfter)).toBe(0)
+		expect(displayLifetime(seek, elapsed + 1, 0)).toBeNull()
 	}
 )
 
-it('starts a new pause deadline when the paused track changes', () => {
-	const sync = createBroadcastState()
+it('resets the pause clock on resume, clear and track change', () => {
 	const paused = { ...track, playing: false }
-	sync(paused, 5)
-	const next = { ...paused, id: 'spotify:track:2', updatedAt: 5900 }
-	expect(sync(next, 5)).toEqual(next)
-	expect(sync({ ...next, updatedAt: 6000 }, 5)).toBeUndefined()
-	expect(sync({ ...next, updatedAt: 10900 }, 5)).toBeNull()
+	expect(pauseStart(paused, track, 500)).toBeUndefined()
+	expect(pauseStart(paused, null, 500)).toBeUndefined()
+	expect(pauseStart(paused, { ...paused, id: 'spotify:track:2' }, 500)).toBe(
+		1000
+	)
 })

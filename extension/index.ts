@@ -72,9 +72,9 @@ function start() {
 	let request: AbortController | undefined
 	const sync = (force = false) => {
 		if (status !== 'Connected') return
-		const track = nextUpdate(readTrack(player), appearance.hideAfter, force)
+		const track = nextUpdate(readTrack(player), force)
 		if (track !== undefined) {
-			socket?.publish(track && { ...track, appearance })
+			socket?.publish(track, appearance)
 		}
 	}
 

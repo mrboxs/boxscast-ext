@@ -158,11 +158,13 @@ See the [audit, implementation contracts and local regression run](trans-0.md).
 
 #### TRANS-1 — Separate playback and configuration
 
-- [ ] Introduce schema V1 and independent renderer inputs, with a temporary compatibility adapter where needed.
-- [ ] Move pause visibility out of publishing while preserving timing, automatic accent and animations.
-- [ ] Test validation, pause deadlines, progress and all existing themes.
+- [x] Introduce schema V1 and independent renderer inputs, with a temporary compatibility adapter where needed.
+- [x] Move pause visibility out of publishing while preserving timing, automatic accent and animations.
+- [x] Test validation, pause deadlines, progress and all existing themes.
 
-**Exit when** the existing overlay renders independent playback and configuration with no visual regressions.
+The renderer now receives track metadata and appearance separately. The [V1 schema](../shared/config.ts) validates configuration documents. Until room configuration is available, the extension still saves appearance locally and the [wire adapter](../shared/protocol.ts) carries it in legacy snapshots. The room preserves pause age across edits and seeks. Hiding a paused track only affects display.
+
+All five static themes match the TRANS-0 visual baseline. Live desktop checks remain part of TRANS-6.
 
 ### T2 — Persistence and access
 

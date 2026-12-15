@@ -10,7 +10,7 @@ Broadcasting starts off. Opening Overlay settings reads the current track in Spo
 
 When you turn on Broadcast now playing, the extension creates or reuses a room. It sends the Spotify track and artwork identifiers, title, artists, duration, playback position, play or pause state, timestamp and overlay settings. This lets connected viewers show the same track and appearance. The service receives updates even if OBS is closed.
 
-Boxscast sends changes and periodic corrections while music plays. It stops periodic updates when paused. A track can remain visible while paused if you choose Never. Ads, local files and podcast episodes clear the overlay. Boxscast does not send audio, local file paths, Spotify login credentials or Spotify access tokens.
+Boxscast sends changes and periodic corrections while music plays. It stops periodic updates when paused. The hide delay controls visibility in the overlay. Connected viewers can still receive paused track metadata after the overlay hides it. Choosing Never keeps the paused track visible. Ads, local files and podcast episodes clear the overlay. Boxscast does not send audio, local file paths, Spotify login credentials or Spotify access tokens.
 
 ## Who can see your data
 
