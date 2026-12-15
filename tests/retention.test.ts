@@ -1,0 +1,40 @@
+import { expect, it, vi } from 'vite-plus/test'
+import room from '../routes/rooms/[id].ws'
+import { retentionMs } from '../server/retention'
+
+vi.mock('void/ws/server', () => ({ getRoom: vi.fn() }))
+
+const actions = room.actions
+if (!actions) throw new Error('Missing room actions')
+
+function fixture(deadline: number | undefined, role?: string) {
+	const deleteAll = vi.fn()
+	const context = {
+		storage: { get: () => Promise.resolve(deadline), deleteAll },
+		room: { getConnections: () => (role ? [{ state: { role } }] : []) },
+	} as unknown as Parameters<NonNullable<typeof room.actions>['expire']>[0]
+	return { context, deleteAll }
+}
+
+it.each(['publisher', 'viewer'])(
+	'keeps a connected %s past the deadline',
+	async (role) => {
+		const { context, deleteAll } = fixture(100, role)
+		expect(await actions.expire(context, 101)).toBe(101 + retentionMs)
+		expect(deleteAll).not.toHaveBeenCalled()
+	}
+)
+
+it('rechecks the current deadline before deleting an unused room', async () => {
+	const { context, deleteAll } = fixture(200)
+	expect(await actions.expire(context, 100)).toBe(200)
+	expect(deleteAll).not.toHaveBeenCalled()
+	expect(await actions.expire(context, 200)).toBeNull()
+	expect(deleteAll).toHaveBeenCalledOnce()
+})
+
+it('leaves unindexed rooms alone and retires already cleared entries', async () => {
+	const { context, deleteAll } = fixture(undefined)
+	expect(await actions.expire(context, 200)).toBeNull()
+	expect(deleteAll).not.toHaveBeenCalled()
+})

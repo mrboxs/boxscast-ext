@@ -32,6 +32,7 @@ for (let t = 0; t < hours * 3600000; t += 1000) {
 
 const days = 30
 const sockets = 2
+const checksPerDay = 24 * 4
 const incoming = updates + sockets
 const million = 1_000_000
 function overage(usage: number, included: number, rate: number) {
@@ -41,18 +42,19 @@ process.stdout.write(
 	`${hours} h/day, ${updates} playback updates, ${activeMs} ms/event\n`
 )
 for (const rooms of [100, 1000, 10000]) {
-	// One room initialization per month. One publisher and viewer per day.
-	const daily = rooms * (sockets + incoming / 20)
-	const requests = days * daily + rooms
-	const events = days * (incoming + sockets * 2) + 1
-	const duration = rooms * ((events * activeMs) / 1000 + days * 2) * 0.125
+	// First month only. Initialization and scheduling each use one RPC.
+	const daily = rooms * (sockets + incoming / 20) + checksPerDay
+	const requests = days * daily + rooms * 2
+	const events =
+		rooms * (days * (incoming + sockets * 2) + 2) + days * checksPerDay
+	const duration = ((events * activeMs) / 1000 + rooms * days * 2) * 0.125
 	const usd =
 		5 + overage(requests, million, 0.15) + overage(duration, 400000, 12.5)
 	process.stdout.write(
 		JSON.stringify({
 			rooms,
 			dailyRequests: Math.round(daily),
-			firstDayRequests: Math.round(daily + rooms),
+			firstDayRequests: Math.round(daily + rooms * 2),
 			monthlyRequests: Math.round(requests),
 			monthlyGBSeconds: Math.ceil(duration),
 			paidUSD: usd.toFixed(2),

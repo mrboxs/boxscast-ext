@@ -7,7 +7,7 @@ type Options = {
 	token: string
 	role: 'publisher' | 'viewer'
 	message: (event: ServerMessage) => void
-	disconnected: (terminal: boolean) => void
+	disconnected: (terminal: boolean, expired: boolean) => void
 }
 
 export function joinRoom(options: Options) {
@@ -40,12 +40,12 @@ export function joinRoom(options: Options) {
 			}
 			if (ready) options.message(event)
 		})
-		client.on('close', ({ code }) => {
+		client.on('close', ({ code, reason }) => {
 			if (stopped) return
 			clearTimeout(timer)
 			ready = false
 			stopped = code === 4401 || code === 4403 || code === 4409 || code === 1007
-			options.disconnected(stopped)
+			options.disconnected(stopped, code === 4401 && reason === 'Room expired')
 			if (!stopped) {
 				const delay =
 					Math.min(30000, 1000 * 2 ** attempts++) + Math.random() * 500

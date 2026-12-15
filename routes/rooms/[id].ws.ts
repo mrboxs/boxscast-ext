@@ -7,6 +7,7 @@ import {
 	type ServerMessage,
 	type Track,
 } from '../../shared/protocol'
+import { dueKey, registerRoom, retentionMs } from '../../server/retention'
 import { positionAt } from '../../shared/playback'
 
 const maxViewers = 8
@@ -60,9 +61,45 @@ async function publish(
 export default defineRoom({
 	messages: { client: clientMessage, server: serverMessage },
 	actions: {
-		async initialize({ storage }, publisher: string, viewer: string) {
+		async schedule({ storage }, id: string, at: number) {
+			await storage.put(dueKey(id, at), id)
+		},
+		async due({ storage }, now: number) {
+			const entries = await storage.list<string>({
+				prefix: 'due:',
+				end: dueKey('', now + 1),
+				limit: 40,
+			})
+			return [...entries]
+		},
+		async finish(
+			{ storage },
+			checked: Array<{ key: string; id: string; next: number | null }>
+		) {
+			await storage.transaction(async (txn) => {
+				for (const { id, next } of checked) {
+					if (next !== null) await txn.put(dueKey(id, next), id)
+				}
+				await txn.delete(checked.map((item) => item.key))
+			})
+		},
+		async expire({ storage, room }, now: number): Promise<number | null> {
+			const expiresAt = await storage.get<number>('expiresAt')
+			if (expiresAt === undefined) return null
+			if (expiresAt > now) return expiresAt
+			if (
+				[...room.getConnections()].some((client) => peer(client.state)?.role)
+			) {
+				return now + retentionMs
+			}
+			await storage.deleteAll()
+			return null
+		},
+		async initialize({ storage, params }, publisher: string, viewer: string) {
 			if (await storage.get('keys')) throw new Error('Room already exists')
-			await storage.put('keys', { publisher, viewer })
+			const expiresAt = Date.now() + retentionMs
+			await registerRoom(params.id, expiresAt)
+			await storage.put({ keys: { publisher, viewer }, expiresAt })
 		},
 	},
 	async onBeforeConnect({ request, params, env }) {
@@ -98,7 +135,8 @@ export default defineRoom({
 			connection.setState(null)
 			const hash = await digest(event.token)
 			const keys = await storage.get<Keys>('keys')
-			if (!keys || !room.getConnection(connection.id)) {
+			if (!keys) return connection.close(4401, 'Room expired')
+			if (!room.getConnection(connection.id)) {
 				return connection.close(4401, 'Invalid session')
 			}
 			if (hash === keys.viewer) {
@@ -176,8 +214,23 @@ export default defineRoom({
 		connection.setState({ ...state, track, sequence: event.sequence })
 		await publish(room, track)
 	},
-	async onClose({ connection, room }) {
+	async onClose({ connection, room, storage, params }) {
 		clearDeadline(connection.id)
-		if (peer(connection.state)?.role === 'publisher') await publish(room, null)
+		const role = peer(connection.state)?.role
+		if (!role) return
+		if (role === 'publisher') await publish(room, null)
+		if (
+			[...room.getConnections()].some(
+				(client) => client.id !== connection.id && peer(client.state)?.role
+			)
+		) {
+			return
+		}
+		const expiresAt = Date.now() + retentionMs
+		// Existing rooms join the index on their first authenticated disconnect.
+		if ((await storage.get('expiresAt')) === undefined) {
+			await registerRoom(params.id, expiresAt)
+		}
+		await storage.put('expiresAt', expiresAt)
 	},
 })

@@ -1,5 +1,9 @@
 import { expect, it } from 'vite-plus/test'
-import { positionAt, shouldPublish } from '../shared/playback'
+import {
+	createBroadcastState,
+	positionAt,
+	shouldPublish,
+} from '../shared/playback'
 import { playback } from '../shared/protocol'
 
 const track = {
@@ -50,4 +54,38 @@ it('publishes artwork arriving after the initial track snapshot', () => {
 		true
 	)
 	expect(playback.safeParse({ type: 'playback', track }).success).toBe(true)
+})
+
+it('clears hidden pauses once and keeps them hidden on reconnect', () => {
+	const sync = createBroadcastState()
+	const paused = { ...track, playing: false }
+	expect(sync(track, 5)).toEqual(track)
+	expect(sync(paused, 5)).toEqual(paused)
+	expect(sync({ ...paused, updatedAt: 5999 }, 5)).toBeUndefined()
+	expect(sync({ ...paused, updatedAt: 6000 }, 5)).toBeNull()
+	expect(sync({ ...paused, updatedAt: 80000 }, 5)).toBeUndefined()
+	expect(sync({ ...paused, updatedAt: 90000 }, 5, true)).toBeNull()
+	expect(sync({ ...paused, updatedAt: 100000 }, 0, true)).toMatchObject({
+		playing: false,
+	})
+	expect(sync({ ...track, updatedAt: 101000 }, 5)).toMatchObject({
+		playing: true,
+	})
+})
+
+it('stays silent during idle and indefinite pauses while retaining changes', () => {
+	const sync = createBroadcastState()
+	const paused = { ...track, playing: false }
+	expect(sync(null, 0)).toBeUndefined()
+	expect(sync(paused, 0)).toEqual(paused)
+	for (let second = 1; second <= 86400; second++) {
+		if (sync({ ...paused, updatedAt: 1000 + second * 1000 }, 0) !== undefined) {
+			throw new Error('Unexpected paused sync')
+		}
+	}
+	expect(sync({ ...paused, positionMs: 40000 }, 0)).toMatchObject({
+		positionMs: 40000,
+	})
+	expect(sync(null, 0)).toBeNull()
+	expect(sync(null, 0)).toBeUndefined()
 })

@@ -5,7 +5,7 @@ import { artworkId } from './artwork'
 import type { Track } from '../shared/protocol'
 import { joinRoom } from '../shared/connection'
 import { getSession, key, origin, save, type Session } from './session'
-import { shouldPublish } from '../shared/playback'
+import { createBroadcastState } from '../shared/playback'
 
 // Spotify can load or clear the player before a track is available.
 type Player = Pick<
@@ -68,14 +68,13 @@ function start() {
 	let refresh: (() => void) | undefined
 	let pending: ReturnType<typeof setTimeout> | undefined
 	const preview = () => readTrack(player)
-	let last: Track | null = null
+	const nextUpdate = createBroadcastState()
 	let generation = 0
 	const sync = (force = false) => {
 		if (status !== 'Connected') return
-		const track = readTrack(player)
-		if (force || shouldPublish(last, track)) {
+		const track = nextUpdate(readTrack(player), appearance.hideAfter, force)
+		if (track !== undefined) {
 			socket?.publish(track && { ...track, appearance })
-			last = track
 		}
 	}
 
@@ -116,7 +115,7 @@ function start() {
 						notify('Boxscast URL reset. Copy the new URL into OBS.')
 					}
 				},
-				disconnected(terminal) {
+				disconnected(terminal, expired) {
 					rotating = false
 					if (!terminal) {
 						status = 'Reconnecting'
@@ -124,6 +123,15 @@ function start() {
 						return
 					}
 					setEnabled(false, true)
+					if (expired && session?.id === active.id) {
+						localStorage.removeItem(key)
+						session = undefined
+						notify(
+							'Boxscast room expired. Enable broadcasting again and copy the new URL into OBS.',
+							true
+						)
+						return
+					}
 					notify(
 						'Boxscast session ended. Enable broadcasting to reconnect.',
 						true
@@ -186,8 +194,8 @@ function start() {
 		)
 	})
 	new Menu.SubMenu('Boxscast', [settings, toggle, copy]).register()
-	player.addEventListener('songchange', () => sync(true))
-	player.addEventListener('onplaypause', () => sync(true))
+	player.addEventListener('songchange', () => sync())
+	player.addEventListener('onplaypause', () => sync())
 	player.addEventListener('onprogress', () => sync())
 	setInterval(() => sync(), 1000)
 	if (localStorage.getItem(key + ':enabled') === 'true') void broadcast()

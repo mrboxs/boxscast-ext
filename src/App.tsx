@@ -31,10 +31,12 @@ export default function App() {
 					return
 				}
 				const delay = (next.appearance ?? defaults).hideAfter
+				if (paused && !delay) {
+					setTrack(next)
+					return
+				}
 				const timeout = paused
-					? delay
-						? paused.since + delay * 1000 - now
-						: 65000
+					? paused.since + delay * 1000 - now
 					: next.durationMs - next.positionMs + 1500
 				if (timeout <= 0) {
 					setTrack(null)
