@@ -36,6 +36,7 @@ export const clientMessage = z.discriminatedUnion('type', [
 	}),
 	legacyPlayback.extend({ sequence: z.number().int().positive() }),
 	configUpdate,
+	z.object({ type: z.literal('pair'), viewerToken: z.string().length(72) }),
 	z.object({ type: z.literal('rotate') }),
 ])
 
@@ -65,6 +66,9 @@ export const serverMessage = z.discriminatedUnion('type', [
 		ageMs: z.number().nonnegative().optional(),
 		pausedForMs: z.number().nonnegative().optional(),
 	}),
+	z.object({ type: z.literal('pair.granted'), grant: z.string().length(72) }),
+	z.object({ type: z.literal('pair.error') }),
+	z.object({ type: z.literal('viewer.changed') }),
 	z.object({ type: z.literal('rotated'), viewerToken: z.string() }),
 ])
 export type ServerMessage = z.infer<typeof serverMessage>

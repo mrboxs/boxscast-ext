@@ -34,6 +34,7 @@ const appearance = {
 	hideAfter: 30,
 }
 storage.set(key + ':appearance', JSON.stringify(appearance))
+const opened: Array<string> = []
 const sockets: Array<Socket> = []
 class Socket extends EventTarget {
 	readyState = 1
@@ -78,7 +79,7 @@ async function launch() {
 	const player = new EventTarget()
 	const item = { uri: 'spotify:track:example', name: 'Signal • テスト' }
 	runInNewContext(script, {
-		window: network,
+		window: Object.assign(network, { open: (url: string) => opened.push(url) }),
 		WebSocket: Socket,
 		URL,
 		AbortController,
@@ -110,6 +111,7 @@ async function launch() {
 	assert(toggle)
 	return {
 		toggle,
+		dashboard: entries.get('Open Dashboard'),
 		network,
 		change(uri: string) {
 			item.uri = uri
@@ -149,6 +151,20 @@ for (const uri of [
 	assert.equal(first.sent.length, count + 2)
 	assert.match(first.sent[count + 1], /Signal • テスト/)
 }
+assert(app.dashboard)
+assert.deepEqual(opened, [])
+app.dashboard()
+assert.deepEqual(JSON.parse(first.sent.at(-1)!), {
+	type: 'pair',
+	viewerToken: session.viewerToken,
+})
+const grant = 'g'.repeat(72)
+first.dispatchEvent(
+	new MessageEvent('message', {
+		data: JSON.stringify({ type: 'pair.granted', grant }),
+	})
+)
+assert.deepEqual(opened, [origin + '/dashboard/' + session.id + '#' + grant])
 app.network.dispatchEvent(new Event('offline'))
 app.network.dispatchEvent(new Event('online'))
 const recovered = sockets[1]

@@ -28,7 +28,7 @@ You need Spotify Desktop with [Spicetify](https://spicetify.app/) already applie
 ## Connect OBS
 
 1. In Spotify, open **Profile → Boxscast → Overlay settings**. Preview the design before sharing playback.
-2. Turn on **Broadcast now playing**. When the status reads **Connected**, select **Copy OBS URL**.
+2. Turn on **Broadcast now playing**. When the status reads **Connected**, choose **Open Dashboard**. In the paired browser, select **Copy OBS URL**.
 3. In OBS, choose **Sources → + → Browser**. Leave **Local file** off. Paste the entire URL, including the part after `#`. Set the width to **480** and height to **120**.
 4. Play a Spotify music track. Ads, local files and podcast episodes clear the overlay.
 
@@ -46,7 +46,9 @@ You need Spotify Desktop with [Spicetify](https://spicetify.app/) already applie
 
 Choose an automatic or custom accent and toggle the album cover and progress bar. **Hide when paused** supports 5, 10 or 30 seconds. **Never** keeps a paused track visible while connected. The settings preview stays visible when paused and shows a sample if no supported track is available.
 
-Spotify saves your preferences for each server. Appearance changes reach connected viewers automatically. **Restore defaults** resets the appearance and leaves the room URL alone.
+During the V1 transition, Spotify stores local preferences for each server. Saving a theme in the dashboard makes its configuration authoritative for OBS. Further changes in the extension affect the local preview only. The full dashboard controls are planned for TRANS-4.
+
+Bookmark the dashboard after pairing to edit or manage your link with Spotify offline. Pairing expires after 30 days. To pair again, open the dashboard from the connected extension. Use **Sign out all browsers** to revoke dashboard access across devices.
 
 ## Troubleshooting
 

@@ -14,11 +14,10 @@ export type Status =
 export type Controls = {
 	status: Status
 	appearance: Appearance
-	rotating: boolean
+	pairing: boolean
 	track: () => Track | null
 	broadcast: (enable: boolean) => void
-	copy: () => Promise<void>
-	reset: () => void
+	dashboard: () => void
 	update: (appearance: Appearance) => void
 }
 const sample: Track = {
@@ -65,25 +64,17 @@ function Preview({
 export function Settings({
 	status,
 	appearance,
-	rotating,
+	pairing,
 	track,
 	broadcast,
-	copy,
-	reset,
+	dashboard,
 	update,
 }: Controls) {
-	const [confirm, setConfirm] = useState(false)
-	const [feedback, setFeedback] = useState('')
 	const connected = status === 'Connected'
 	const enabled =
 		connected || status === 'Connecting' || status === 'Reconnecting'
 	const change = (patch: Partial<Appearance>) =>
 		update({ ...appearance, ...patch })
-	useEffect(() => {
-		if (!feedback) return
-		const timer = setTimeout(() => setFeedback(''), 2400)
-		return () => clearTimeout(timer)
-	}, [feedback])
 	return (
 		<div className="settings">
 			<div className="broadcast">
@@ -99,7 +90,6 @@ export function Settings({
 					aria-checked={enabled}
 					checked={enabled}
 					onChange={() => {
-						setConfirm(false)
 						broadcast(!enabled)
 					}}
 				/>
@@ -194,53 +184,20 @@ export function Settings({
 					))}
 				</select>
 			</label>
-			{confirm && connected ? (
-				<div className="actions">
-					<span>Reset URL? Current viewers will disconnect.</span>
-					<button className="link" onClick={() => setConfirm(false)}>
-						Cancel
-					</button>
-					<button
-						className="danger"
-						onClick={() => {
-							setConfirm(false)
-							setFeedback('')
-							reset()
-						}}
-					>
-						Reset URL
-					</button>
-				</div>
-			) : (
-				<div className="actions">
-					<span>
-						{connected
-							? 'Keep the OBS URL private.'
-							: enabled
-								? 'Waiting for the server…'
-								: 'Turn on broadcasting to get an OBS URL.'}
-					</span>
-					<button
-						className="link"
-						disabled={!connected || rotating}
-						onClick={() => setConfirm(true)}
-					>
-						Reset URL
-					</button>
-					<button
-						className="primary"
-						disabled={!connected || rotating}
-						onClick={() => {
-							void copy().then(
-								() => setFeedback('Copied!'),
-								() => setFeedback('Copy failed')
-							)
-						}}
-					>
-						{rotating ? 'Resetting…' : feedback || 'Copy OBS URL'}
-					</button>
-				</div>
-			)}
+			<div className="actions">
+				<span>
+					{connected
+						? 'Manage your private OBS URL in the dashboard.'
+						: 'Turn on broadcasting to pair a browser.'}
+				</span>
+				<button
+					className="primary"
+					disabled={!connected || pairing}
+					onClick={dashboard}
+				>
+					{pairing ? 'Pairing…' : 'Open Dashboard'}
+				</button>
+			</div>
 		</div>
 	)
 }

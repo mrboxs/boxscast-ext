@@ -11,6 +11,12 @@ export default defineScheduled(async (controller) => {
 	// Only acknowledge completed checks. Failed RPCs remain due for retry.
 	const checked = await Promise.all(
 		due.map(async ([key, id]) => {
+			if (id.startsWith('editors:')) {
+				const next = await getRoom('/rooms/[id]', {
+					params: { id: id.slice(8) },
+				}).actions.expireEditors()
+				return { key, id, next }
+			}
 			const next = await getRoom('/rooms/[id]', {
 				params: { id },
 			}).actions.expire(now)

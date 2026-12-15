@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { joinRoom } from '../shared/connection'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { NowPlaying } from './components/overlay/NowPlaying'
@@ -6,8 +6,23 @@ import './components/overlay/overlay.css'
 import { createOverlayState } from './overlay-state'
 import { defaults } from '../shared/appearance'
 import type { Track } from '../shared/protocol'
+import { startPairing } from './dashboard-session'
+
+const Dashboard = lazy(() => import('./Dashboard'))
+const pairing = location.pathname.startsWith('/dashboard/')
+	? startPairing()
+	: null
 
 export default function App() {
+	if (!pairing) return <OverlayPage />
+	return (
+		<Suspense fallback={null}>
+			<Dashboard pairing={pairing} />
+		</Suspense>
+	)
+}
+
+function OverlayPage() {
 	const [appearance, setAppearance] = useState(defaults)
 	const [track, setTrack] = useState<Track | null>(null)
 	useEffect(() => {
@@ -55,7 +70,7 @@ export default function App() {
 			<h1 className="text-xl font-semibold">Boxscast</h1>
 			<p>
 				In Spotify, open Profile → Boxscast → Overlay settings. Turn on
-				broadcasting and copy the OBS URL.
+				broadcasting, then choose Open Dashboard to copy the OBS URL.
 			</p>
 			<nav className="mt-3 flex gap-4 text-sm">
 				<a className="underline" href="/privacy">

@@ -22,17 +22,23 @@ Cloudflare hosts the default service. Boxscast uses the connecting IP address to
 
 The settings preview and OBS can request artwork directly from Spotify's image service at i.scdn.co, even with broadcasting off in the preview or with the cover hidden for color sampling. Spotify's service receives the artwork request and network information such as your IP address.
 
+## Dashboard access
+
+Open Dashboard requests a private, single-use link valid for 60 seconds while the same Spotify publisher stays connected. The dashboard removes the grant from the address bar and exchanges it for a room-specific HttpOnly cookie. Keep this link private. Paired browsers can see playback, edit settings and copy or reset the OBS URL even with Spotify closed.
+
+A browser session lasts up to 30 days. Pairing a fifth browser signs out the oldest one. The server stores hashes of grants, sessions and single-use connection tickets. Tickets expire after 30 seconds. Use Sign out or Sign out all browsers in the dashboard to revoke access. Resetting the OBS URL does not revoke browser sessions.
+
 ## Storage and retention
 
 Spotify's local storage holds the room ID, both tokens, broadcast preference and appearance settings for each server. OBS saves the full viewer URL with the source. Copying it also places it on your clipboard. Other software with access to these locations may be able to read it.
 
-The server keeps the current playback snapshot on the publisher connection. It clears that snapshot on disconnect or when the extension clears the track. Boxscast does not build a listening history. Persistent room data includes token hashes, the expiry deadline and the last URL reset time. A cleanup index stores room IDs and scheduled check times.
+The server keeps the current playback snapshot on the publisher connection. It clears that snapshot on disconnect or when the extension clears the track. Boxscast does not build a listening history. Persistent room data includes saved appearance settings, revision and timestamp, token hashes, expiry deadlines and URL reset metadata. To let authorized browsers copy the same URL later, the service also stores an encrypted copy of the viewer token with a separate server key. The original extension can supply the current token during pairing for an older room. The dashboard requests the URL on demand and does not save it in browser storage. A cleanup index stores room IDs and scheduled check times.
 
-Rooms become eligible for deletion after 90 days without an authenticated Spotify or viewer connection. An open OBS source can keep a room active. Cleanup runs every 15 minutes in batches, so deletion can take longer. Older rooms created before indexing enter the cleanup schedule on their next final authenticated disconnect. Older rooms that never reconnect can remain unindexed.
+Rooms become eligible for deletion after 90 days without an authenticated Spotify, viewer or active editor connection. An open OBS source can keep a room active. Cleanup runs every 15 minutes in batches, so deletion can take longer. Older rooms created before indexing enter the cleanup schedule on their next final authenticated disconnect. Older rooms that never reconnect can remain unindexed.
 
 ## Your controls
 
-Turn off Broadcast now playing to stop sending updates and clear connected overlays. To revoke a shared link, choose Reset URL while connected, confirm, then replace the URL in OBS. Turning off broadcasting alone keeps the link valid.
+Turn off Broadcast now playing to stop sending updates and clear connected overlays. To revoke a shared link, choose Reset URL in the paired dashboard, confirm, then replace the URL in OBS. Turning off broadcasting alone keeps the link valid.
 
 To retire a room, reset the URL, turn off broadcasting and remove the old source from OBS. Clear any saved URL copies you control. Resetting a link cannot remove a recording, screenshot or copy already made. Clearing Spotify's local storage can lose access to the room and does not immediately delete server data.
 

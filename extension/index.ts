@@ -4,7 +4,7 @@ import { readAppearance, type Appearance } from '../shared/appearance'
 import { artworkId } from './artwork'
 import type { Track } from '../shared/protocol'
 import { joinRoom } from '../shared/connection'
-import { getSession, key, origin, save, type Session } from './session'
+import { getSession, key, origin, type Session } from './session'
 import { createBroadcastState } from '../shared/playback'
 
 // Spotify can load or clear the player before a track is available.
@@ -64,7 +64,7 @@ function start() {
 	const appearanceKey = key + ':appearance'
 	let appearance = readAppearance(localStorage.getItem(appearanceKey))
 	let status: Status = 'Off'
-	let rotating = false
+	let pairing = false
 	let refresh: (() => void) | undefined
 	let pending: ReturnType<typeof setTimeout> | undefined
 	const preview = () => readTrack(player)
@@ -82,7 +82,7 @@ function start() {
 		request?.abort()
 		request = undefined
 		status = value ? 'Connecting' : failed ? 'Disconnected' : 'Off'
-		rotating = false
+		pairing = false
 		socket?.close()
 		socket = undefined
 		toggle.setState(value)
@@ -112,16 +112,25 @@ function start() {
 						refresh?.()
 						sync(true)
 					}
-					if (event.type === 'rotated') {
-						active.viewerToken = event.viewerToken
-						save(active)
-						rotating = false
+					if (
+						pairing &&
+						(event.type === 'pair.granted' || event.type === 'pair.error')
+					) {
+						pairing = false
 						refresh?.()
-						notify('Boxscast URL reset. Copy the new URL into OBS.')
+						if (event.type === 'pair.error') {
+							notify('Could not pair. Try again in a few seconds.', true)
+						} else {
+							window.open(
+								origin + '/dashboard/' + active.id + '#' + event.grant,
+								'_blank',
+								'noopener,noreferrer'
+							)
+						}
 					}
 				},
 				disconnected(terminal, expired) {
-					rotating = false
+					pairing = false
 					if (!terminal) {
 						status = 'Reconnecting'
 						refresh?.()
@@ -156,13 +165,14 @@ function start() {
 		if (value) void broadcast()
 		else setEnabled(false)
 	}
-	const copyUrl = async () => {
-		if (!session || status !== 'Connected' || !api.Platform || rotating) {
-			throw new Error('Not connected')
+	const dashboard = () => {
+		if (pairing) return
+		if (!session || !socket?.pair(session.viewerToken)) {
+			notify('Turn on broadcasting to pair this browser.', true)
+			return
 		}
-		await api.Platform.ClipboardAPI.copy(
-			origin + '/overlay/' + session.id + '#' + session.viewerToken
-		)
+		pairing = true
+		refresh?.()
 	}
 	const update = (value: Appearance) => {
 		appearance = value
@@ -174,31 +184,20 @@ function start() {
 	const openSettings = () => {
 		refresh = showSettings(modal, () => ({
 			status,
-			rotating,
+			pairing,
 			appearance,
 			track: preview,
 			broadcast: enable,
-			copy: copyUrl,
+			dashboard,
 			update,
-			reset() {
-				if (!rotating && socket?.rotate()) {
-					rotating = true
-					refresh?.()
-				}
-			},
 		}))
 	}
 	const settings = new Menu.Item('Overlay settings', false, openSettings)
 	const toggle = new Menu.Item('Broadcast now playing', false, () =>
 		enable(!toggle.isEnabled)
 	)
-	const copy = new Menu.Item('Copy OBS URL', false, () => {
-		void copyUrl().then(
-			() => notify('Boxscast URL copied'),
-			() => notify('Could not copy URL. Check the Boxscast connection.', true)
-		)
-	})
-	new Menu.SubMenu('Boxscast', [settings, toggle, copy]).register()
+	const open = new Menu.Item('Open Dashboard', false, dashboard)
+	new Menu.SubMenu('Boxscast', [settings, toggle, open]).register()
 	player.addEventListener('songchange', () => sync())
 	player.addEventListener('onplaypause', () => sync())
 	player.addEventListener('onprogress', () => sync())

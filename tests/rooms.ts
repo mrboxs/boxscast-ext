@@ -194,6 +194,110 @@ try {
 	assert.deepEqual(await idle.next(), { type: 'playback', track: null })
 	idle.close()
 	if (origin === 'http://127.0.0.1:5173') {
+		const room = await create()
+		const ownerSocket = await join(room.id, room.publisherToken)
+		await ownerSocket.next()
+		const pair = { type: 'pair', viewerToken: room.viewerToken }
+		const obs = await join(room.id, room.viewerToken)
+		await obs.next()
+		await obs.next()
+		obs.send(pair)
+		await obs.expectClose(4403)
+		ownerSocket.send(pair)
+		const issued = await ownerSocket.next()
+		assert(issued.type === 'pair.granted')
+		const grant = { action: 'pair', grant: issued.grant }
+		let cookie = ''
+		async function post(body: unknown, id = room.id, source = origin) {
+			const response = await fetch(origin + '/api/editor/' + id, {
+				method: 'POST',
+				headers: {
+					Origin: source,
+					Cookie: cookie,
+					'Content-Type': 'application/json',
+				},
+				body: JSON.stringify(body),
+			})
+			assert.equal(response.headers.get('cache-control'), 'no-store')
+			return response
+		}
+		assert.equal(
+			(await post(grant, room.id, 'https://open.spotify.com')).status,
+			403
+		)
+		assert.equal((await post(grant, b.id)).status, 401)
+		const exchange = await post(grant)
+		assert.equal(exchange.status, 200)
+		const header = exchange.headers.get('set-cookie')
+		assert(header)
+		assert(
+			header.includes('HttpOnly') &&
+				header.includes('SameSite=Strict') &&
+				header.includes('Path=/api/editor/' + room.id)
+		)
+		cookie = header.split(';')[0]
+		assert.equal((await post(grant)).status, 401)
+		assert.equal((await post({ action: 'ticket' }, b.id)).status, 401)
+		const getTicket = async () =>
+			z
+				.object({ ticket: z.string() })
+				.parse(await (await post({ action: 'ticket' })).json()).ticket
+		const credential = await getTicket()
+		await (await join(b.id, credential, 2)).expectClose(4401)
+		const editor = await join(room.id, credential, 2)
+		assert.deepEqual(await editor.next(), {
+			type: 'ready',
+			role: 'editor',
+			protocol: 2,
+		})
+		assert.equal((await editor.next()).type, 'config.snapshot')
+		assert.deepEqual(await editor.next(), {
+			type: 'publisher.status',
+			connected: true,
+		})
+		await editor.next()
+		await (await join(room.id, credential, 2)).expectClose(4401)
+		ownerSocket.close()
+		await editor.next()
+		assert.deepEqual(await editor.next(), {
+			type: 'publisher.status',
+			connected: false,
+		})
+		editor.send({
+			type: 'config.update',
+			baseRevision: 0,
+			requestId: 'offline',
+			config: { schemaVersion: 1, appearance: defaults },
+		})
+		assert.equal((await editor.next()).type, 'config.updated')
+		assert.equal((await editor.next()).type, 'config.saved')
+		const copy = async () =>
+			z
+				.object({ url: z.string() })
+				.parse(await (await post({ action: 'copy' })).json()).url
+		assert(
+			(await copy()) === origin + '/overlay/' + room.id + '#' + room.viewerToken
+		)
+		const oldViewer = await join(room.id, room.viewerToken)
+		await oldViewer.next()
+		assert.equal((await post({ action: 'reset' })).status, 400)
+		assert.equal((await post({ action: 'reset', confirm: true })).status, 200)
+		await oldViewer.expectClose(4401)
+		assert.equal((await editor.next()).type, 'viewer.changed')
+		await (await join(room.id, room.viewerToken)).expectClose(4401)
+		const newViewer = await join(room.id, new URL(await copy()).hash.slice(1))
+		assert.equal((await newViewer.next()).type, 'ready')
+		const restored = await join(room.id, await getTicket(), 2)
+		await restored.next()
+		const restoredConfig = await restored.next()
+		assert(
+			restoredConfig.type === 'config.snapshot' && restoredConfig.revision === 1
+		)
+		assert.equal((await post({ action: 'logout' })).status, 200)
+		await editor.expectClose(4401)
+		await restored.expectClose(4401)
+		assert.equal((await post({ action: 'ticket' })).status, 401)
+
 		// Exercise limits only in the local emulator.
 		const waiting = await Promise.all(
 			Array.from({ length: 4 }, () => join(b.id))
