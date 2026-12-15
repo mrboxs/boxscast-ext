@@ -9,7 +9,9 @@ Show Spotify Desktop playback in OBS using Spicetify, Void and Cloudflare Durabl
 3. In the Spotify profile menu, open **Boxscast** and enable **Broadcast now playing**. After connecting, choose **Copy OBS URL**.
 4. Add a Browser Source in OBS, paste the entire URL including the fragment after `#`, and set its size to 480 × 120. The overlay is transparent until Spotify plays a music track.
 
-Broadcasting starts disabled. Turning it on sends track ID, title, artists, duration, position, playback status and timestamp to the configured Worker. Spotify remembers the toggle across restarts. Turn it off to disconnect. Ads, local files and episodes clear the overlay.
+The overlay samples the album cover for its colors and scrolls long titles and artist names. When playback pauses it fades out after five seconds. It returns when playback resumes. A disc icon replaces missing covers.
+
+Broadcasting starts disabled. Turning it on sends track ID, Spotify artwork ID, title, artists, duration, position, playback status and timestamp to the configured Worker. OBS loads the cover directly from Spotify’s image CDN. Spotify remembers the toggle across restarts. Turn it off to disconnect. Ads, local files and episodes clear the overlay.
 
 Treat the OBS URL as private. Anyone with the link can view playback. **Reset OBS URL** disconnects current viewers and invalidates the old link. Copy the replacement into OBS. The Phase 1 URL at `/overlay/local` is retired.
 

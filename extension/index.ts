@@ -1,3 +1,4 @@
+import { artworkId } from './artwork'
 import type { Track } from '../shared/protocol'
 import { joinRoom } from '../shared/connection'
 import { getSession, key, origin, save, type Session } from './session'
@@ -13,7 +14,9 @@ type Player = Pick<
 			uri: string
 			name: string
 			artists?: Array<{ name: string }>
-			metadata?: { artist_name?: string }
+			metadata?: Record<string, string | undefined>
+			album?: { images?: Array<{ url: string }> }
+			images?: Array<{ url: string }>
 		}
 	}
 }
@@ -29,6 +32,7 @@ function readTrack(player: Player): Track | null {
 		'Unknown artist'
 	return {
 		id: item.uri,
+		artworkId: artworkId(item),
 		title: item.name.slice(0, 512),
 		artist: artist.slice(0, 512),
 		durationMs,

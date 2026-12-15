@@ -7,6 +7,10 @@ export const playback = z.object({
 			id: z.string().max(128),
 			title: z.string().max(512),
 			artist: z.string().max(512),
+			artworkId: z
+				.string()
+				.regex(/^[a-f0-9]{40}$/)
+				.optional(),
 			durationMs: z.number().positive(),
 			positionMs: z.number().nonnegative(),
 			playing: z.boolean(),

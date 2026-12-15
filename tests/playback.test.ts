@@ -44,3 +44,10 @@ it('rejects invalid durations and removes unrelated metadata', () => {
 		playback.parse({ type: 'playback', track: { ...track, extra: true } }).track
 	).toEqual(track)
 })
+
+it('publishes artwork arriving after the initial track snapshot', () => {
+	expect(shouldPublish(track, { ...track, artworkId: 'a'.repeat(40) })).toBe(
+		true
+	)
+	expect(playback.safeParse({ type: 'playback', track }).success).toBe(true)
+})

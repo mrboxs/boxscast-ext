@@ -12,6 +12,7 @@ export function shouldPublish(last: Track | null, next: Track | null) {
 		last.playing !== next.playing ||
 		last.title !== next.title ||
 		last.artist !== next.artist ||
+		last.artworkId !== next.artworkId ||
 		last.durationMs !== next.durationMs ||
 		Math.abs(positionAt(last, next.updatedAt) - next.positionMs) >= 1500 ||
 		next.updatedAt - last.updatedAt >= 30000

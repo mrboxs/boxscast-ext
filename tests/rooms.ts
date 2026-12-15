@@ -62,6 +62,7 @@ try {
 		id: 'spotify:track:example',
 		title: 'Test',
 		artist: 'Example',
+		artworkId: 'a'.repeat(40),
 		positionMs: 1000,
 		durationMs: 90000,
 		updatedAt: 0,
@@ -75,6 +76,7 @@ try {
 	assert.deepEqual(await viewer.next(), { type: 'ready', role: 'viewer' })
 	const snapshot = await viewer.next()
 	assert(snapshot.type === 'playback' && snapshot.track?.title === 'Test')
+	assert.equal(snapshot.track.artworkId, track.artworkId)
 	publisher.send({ ...update, track: null })
 	publisher.send({ ...update, sequence: 2, track: { ...track, title: 'Next' } })
 	const next = await viewer.next()
