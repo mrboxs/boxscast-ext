@@ -1,3 +1,6 @@
+import { showSettings } from './modal'
+import type { Status } from './settings'
+import { readAppearance, type Appearance } from '../shared/appearance'
 import { artworkId } from './artwork'
 import type { Track } from '../shared/protocol'
 import { joinRoom } from '../shared/connection'
@@ -50,33 +53,40 @@ function start() {
 	const player = api?.Player
 	const Menu = api?.Menu
 	const notify = api?.showNotification
-	if (!player || !Menu || !notify) {
+	const modal = api?.PopupModal
+	if (!player || !Menu || !notify || !modal) {
 		setTimeout(start, 500)
 		return
 	}
 
 	let socket: ReturnType<typeof joinRoom> | undefined
 	let session: Session | undefined
-	let enabled = false
-	let connected = false
+	const appearanceKey = key + ':appearance'
+	let appearance = readAppearance(localStorage.getItem(appearanceKey))
+	let status: Status = 'Off'
+	let rotating = false
+	let refresh: (() => void) | undefined
+	let pending: ReturnType<typeof setTimeout> | undefined
+	const preview = () => readTrack(player)
 	let last: Track | null = null
 	let generation = 0
 	const sync = (force = false) => {
-		if (!connected) return
+		if (status !== 'Connected') return
 		const track = readTrack(player)
 		if (force || shouldPublish(last, track)) {
-			socket?.publish(track)
+			socket?.publish(track && { ...track, appearance })
 			last = track
 		}
 	}
 
-	function setEnabled(value: boolean) {
+	function setEnabled(value: boolean, failed = false) {
 		generation++
-		enabled = value
-		connected = false
+		status = value ? 'Connecting' : failed ? 'Disconnected' : 'Off'
+		rotating = false
 		socket?.close()
 		socket = undefined
 		toggle.setState(value)
+		refresh?.()
 		localStorage.setItem(key + ':enabled', String(value))
 	}
 
@@ -94,56 +104,88 @@ function start() {
 				role: 'publisher',
 				message(event) {
 					if (event.type === 'ready') {
-						connected = true
+						status = 'Connected'
+						refresh?.()
 						sync(true)
 					}
 					if (event.type === 'rotated') {
 						active.viewerToken = event.viewerToken
 						save(active)
+						rotating = false
+						refresh?.()
 						notify('Boxscast URL reset. Copy the new URL into OBS.')
 					}
 				},
 				disconnected(terminal) {
-					connected = false
-					if (terminal) {
-						setEnabled(false)
-						notify(
-							'Boxscast session ended. Enable broadcasting to reconnect.',
-							true
-						)
+					rotating = false
+					if (!terminal) {
+						status = 'Reconnecting'
+						refresh?.()
+						return
 					}
+					setEnabled(false, true)
+					notify(
+						'Boxscast session ended. Enable broadcasting to reconnect.',
+						true
+					)
 				},
 			})
 		} catch {
 			if (current !== generation) return
-			setEnabled(false)
+			setEnabled(false, true)
 			notify(
 				'Could not start Boxscast. Check your connection and try again.',
 				true
 			)
 		}
 	}
-	const toggle = new Menu.Item('Broadcast now playing', false, () => {
-		if (enabled) setEnabled(false)
-		else void broadcast()
-	})
-	const copy = new Menu.Item('Copy OBS URL', false, () => {
-		if (!session || !connected || !api.Platform) {
-			notify('Enable Boxscast and wait for a connection first.', true)
-			return
+	const enable = (value: boolean) => {
+		if (value) void broadcast()
+		else setEnabled(false)
+	}
+	const copyUrl = async () => {
+		if (!session || status !== 'Connected' || !api.Platform || rotating) {
+			throw new Error('Not connected')
 		}
-		const url = origin + '/overlay/' + session.id + '#' + session.viewerToken
-		void api.Platform.ClipboardAPI.copy(url).then(
+		await api.Platform.ClipboardAPI.copy(
+			origin + '/overlay/' + session.id + '#' + session.viewerToken
+		)
+	}
+	const update = (value: Appearance) => {
+		appearance = value
+		localStorage.setItem(appearanceKey, JSON.stringify(value))
+		refresh?.()
+		clearTimeout(pending)
+		pending = setTimeout(() => sync(true), 150)
+	}
+	const openSettings = () => {
+		refresh = showSettings(modal, () => ({
+			status,
+			rotating,
+			appearance,
+			track: preview,
+			broadcast: enable,
+			copy: copyUrl,
+			update,
+			reset() {
+				if (!rotating && socket?.rotate()) {
+					rotating = true
+					refresh?.()
+				}
+			},
+		}))
+	}
+	const settings = new Menu.Item('Overlay settings', false, openSettings)
+	const toggle = new Menu.Item('Broadcast now playing', false, () =>
+		enable(!toggle.isEnabled)
+	)
+	const copy = new Menu.Item('Copy OBS URL', false, () => {
+		void copyUrl().then(
 			() => notify('Boxscast URL copied'),
-			() => notify('Could not copy URL', true)
+			() => notify('Could not copy URL. Check the Boxscast connection.', true)
 		)
 	})
-	const reset = new Menu.Item('Reset OBS URL', false, () => {
-		if (!socket?.rotate()) {
-			notify('Connect Boxscast before resetting the URL.', true)
-		}
-	})
-	new Menu.SubMenu('Boxscast', [toggle, copy, reset]).register()
+	new Menu.SubMenu('Boxscast', [settings, toggle, copy]).register()
 	player.addEventListener('songchange', () => sync(true))
 	player.addEventListener('onplaypause', () => sync(true))
 	player.addEventListener('onprogress', () => sync())

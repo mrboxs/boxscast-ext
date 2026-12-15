@@ -1,10 +1,12 @@
 import { z } from 'zod'
+import { isAppearance, type Appearance } from './appearance'
 
 export const playback = z.object({
 	type: z.literal('playback'),
 	track: z
 		.object({
 			id: z.string().max(128),
+			appearance: z.custom<Appearance>(isAppearance).optional(),
 			title: z.string().max(512),
 			artist: z.string().max(512),
 			artworkId: z

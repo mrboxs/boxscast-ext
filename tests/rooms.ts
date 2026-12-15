@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { on, once } from 'node:events'
 import { z } from 'zod'
+import { defaults } from '../shared/appearance'
 import { serverMessage } from '../shared/protocol'
 
 const origin = process.argv.at(2) ?? 'http://127.0.0.1:5173'
@@ -63,6 +64,7 @@ try {
 		title: 'Test',
 		artist: 'Example',
 		artworkId: 'a'.repeat(40),
+		appearance: { ...defaults, theme: 'Paper', hideAfter: 10 },
 		positionMs: 1000,
 		durationMs: 90000,
 		updatedAt: 0,
@@ -77,10 +79,16 @@ try {
 	const snapshot = await viewer.next()
 	assert(snapshot.type === 'playback' && snapshot.track?.title === 'Test')
 	assert.equal(snapshot.track.artworkId, track.artworkId)
+	assert.deepEqual(snapshot.track.appearance, track.appearance)
 	publisher.send({ ...update, track: null })
-	publisher.send({ ...update, sequence: 2, track: { ...track, title: 'Next' } })
+	publisher.send({
+		...update,
+		sequence: 2,
+		track: { ...track, title: 'Next', appearance: defaults },
+	})
 	const next = await viewer.next()
 	assert(next.type === 'playback' && next.track?.title === 'Next')
+	assert.deepEqual(next.track.appearance, defaults)
 	viewer.send(update)
 	await viewer.expectClose(4403)
 	const old = await join(a.id, a.viewerToken)

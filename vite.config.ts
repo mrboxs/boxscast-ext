@@ -1,6 +1,7 @@
 import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import babel from '@rolldown/plugin-babel'
 import { defineConfig, lazyPlugins } from 'vite-plus'
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import { voidPlugin } from 'void'
@@ -46,7 +47,29 @@ export default defineConfig({
 		target: 'es2022',
 		dts: false,
 		outDir: 'dist/extension',
-		deps: { onlyBundle: ['void'], alwaysBundle: [/^void\//] },
+		alias: {
+			'react-dom/client': 'preact/compat/client',
+			'react/jsx-runtime': 'preact/jsx-runtime',
+			react: 'preact/compat',
+		},
+		inputOptions: {
+			plugins: [
+				{
+					name: 'inline-extension-styles',
+					load(id) {
+						if (!id.endsWith('.css?raw')) return
+						const file = id.slice(0, -4)
+						this.addWatchFile(file)
+						return { code: readFileSync(file, 'utf8'), moduleType: 'text' }
+					},
+				},
+			],
+			transform: { jsx: { importSource: 'preact' } },
+		},
+		deps: {
+			onlyBundle: ['void', 'preact'],
+			alwaysBundle: ['react', 'react-dom/client', /^void\//, /^preact(?:\/|$)/],
+		},
 		outputOptions: { entryFileNames: 'boxscast.js', codeSplitting: false },
 	},
 	staged: {

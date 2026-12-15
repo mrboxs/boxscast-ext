@@ -1,10 +1,9 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import { motion } from 'motion/react'
+import { defaults } from '../../../shared/appearance'
 import type { Track } from '../../../shared/protocol'
 import { positionAt } from '../../../shared/playback'
 import { Marquee } from './Marquee'
 import { sampleCover } from './palette'
-import './overlay.css'
 
 function clock(ms: number) {
 	const seconds = Math.floor(ms / 1000)
@@ -34,19 +33,22 @@ function Timeline({ track }: { track: Track }) {
 
 export function NowPlaying({ track }: { track: Track }) {
 	const [cover, setCover] = useState<{ id: string; color?: string }>()
+	const settings = track.appearance ?? defaults
 	const id = track.artworkId
 	const loaded = cover && cover.id === id
 	return (
-		<motion.section
+		<section
 			className="now-playing"
+			data-theme={settings.theme}
 			aria-label={track.playing ? 'Now playing' : 'Paused'}
-			style={{ '--cover': loaded ? cover.color : undefined } as CSSProperties}
-			initial={{ opacity: 0, y: 8 }}
-			animate={{ opacity: 1, y: 0 }}
-			exit={{ opacity: 0, y: -6 }}
-			transition={{ duration: 0.24, ease: 'easeOut' }}
+			style={
+				{
+					'--cover': loaded ? cover.color : undefined,
+					'--custom': settings.accent ?? undefined,
+				} as CSSProperties
+			}
 		>
-			<div className="sleeve">
+			<div className="sleeve" hidden={!settings.artwork}>
 				{!loaded && (
 					<svg
 						aria-hidden="true"
@@ -101,8 +103,8 @@ export function NowPlaying({ track }: { track: Track }) {
 						<div aria-hidden="true" className="pause" />
 					)}
 				</div>
-				<Timeline track={track} />
+				{settings.progress && <Timeline track={track} />}
 			</div>
-		</motion.section>
+		</section>
 	)
 }

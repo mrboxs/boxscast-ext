@@ -6,12 +6,18 @@ Show Spotify Desktop playback in OBS using Spicetify, Void and Cloudflare Durabl
 
 1. Run `vp install` and `vp run build:extension`. Copy `dist/extension/boxscast.js` into the Spicetify `Extensions` directory alongside the config reported by `spicetify -c`.
 2. Run `spicetify config extensions boxscast.js` and `spicetify apply`. Spotify will restart.
-3. In the Spotify profile menu, open **Boxscast** and enable **Broadcast now playing**. After connecting, choose **Copy OBS URL**.
+3. In the Spotify profile menu, open **Boxscast → Overlay settings** and enable **Broadcast now playing**. After connecting, choose **Copy OBS URL**.
 4. Add a Browser Source in OBS, paste the entire URL including the fragment after `#`, and set its size to 480 × 120. The overlay is transparent until Spotify plays a music track.
 
-The overlay samples the album cover for its colors and scrolls long titles and artist names. When playback pauses it fades out after five seconds. It returns when playback resumes. A disc icon replaces missing covers.
+## Overlay settings
 
-Broadcasting starts disabled. Turning it on sends track ID, Spotify artwork ID, title, artists, duration, position, playback status and timestamp to the configured Worker. OBS loads the cover directly from Spotify’s image CDN. Spotify remembers the toggle across restarts. Turn it off to disconnect. Ads, local files and episodes clear the overlay.
+Preview the current track even when broadcasting is off. A sample appears when Spotify has no supported track. The preview stays visible while paused so you can adjust the design.
+
+Choose Album for cover-based colors, Midnight for a dark background, Paper for a light background or Clear for a transparent background. Select Auto or a custom accent, toggle the album cover and progress bar, and choose whether to hide the overlay after 5, 10 or 30 seconds of pause or keep it visible.
+
+Changes are saved locally and sent with playback while connected. Existing OBS links keep working. Restore defaults resets only the appearance.
+
+Broadcasting starts disabled. Turning it on sends track ID, Spotify artwork ID, title, artists, duration, position, playback status, timestamp and appearance settings to the configured Worker. OBS loads the cover directly from Spotify’s image CDN. Spotify remembers the toggle across restarts. Turn it off to disconnect. Ads, local files and episodes clear the overlay.
 
 Treat the OBS URL as private. Anyone with the link can view playback. **Reset OBS URL** disconnects current viewers and invalidates the old link. Copy the replacement into OBS. The Phase 1 URL at `/overlay/local` is retired.
 

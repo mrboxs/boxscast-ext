@@ -7,7 +7,7 @@
 }
 .now-playing {
 	--cover: 193 250 119;
-	--accent: color-mix(in srgb, rgb(var(--cover)) 52%, white);
+	--tint: rgb(var(--cover));
 	position: absolute;
 	inset: 0;
 	display: flex;
@@ -18,8 +18,8 @@
 	background:
 		linear-gradient(
 			108deg,
-			rgb(var(--cover) / 0.34),
-			rgb(var(--cover) / 0.08) 65%
+			color-mix(in srgb, var(--tint) 38%, transparent),
+			color-mix(in srgb, var(--tint) 12%, transparent) 72%
 		),
 		#101113;
 	box-shadow: inset 0 0 0 1px #ffffff1c;
@@ -152,4 +152,49 @@
 	.rail div {
 		transition: none;
 	}
+}
+
+.overlay-transition {
+	position: absolute;
+	inset: 0;
+}
+.sleeve[hidden] {
+	display: none;
+}
+.now-playing {
+	--accent: var(--custom, color-mix(in srgb, rgb(var(--cover)) 52%, white));
+}
+/* Lift dark covers without washing their hue out with white. */
+@supports (color: hsl(from red h s l)) {
+	.now-playing[data-theme='Album'] {
+		--tint: hsl(from rgb(var(--cover)) h calc(s * 1.2) clamp(25, l, 72));
+		--accent: var(--custom, hsl(from var(--tint) h min(s, 90) max(l, 68)));
+	}
+}
+.now-playing[data-theme='Midnight'] {
+	background: #101113;
+}
+.now-playing[data-theme='Paper'] {
+	background: #faf9f6;
+	color: #191a1c;
+	--accent: color-mix(in srgb, var(--custom, rgb(var(--cover))) 64%, black);
+}
+.now-playing[data-theme='Paper'] :is(.identity p, .timeline) {
+	color: #45474b;
+}
+.now-playing[data-theme='Paper'] .rail {
+	background: #0002;
+}
+.now-playing[data-theme='Clear'] {
+	background: none;
+	box-shadow: none;
+	text-shadow:
+		0 1px 5px #000,
+		0 0 12px #000b;
+}
+.now-playing[data-theme='Clear'] .rail {
+	background: #10111388;
+}
+.now-playing[data-theme='Clear'] .levels {
+	filter: drop-shadow(0 1px 3px #0008);
 }
