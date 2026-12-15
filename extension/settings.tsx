@@ -50,7 +50,8 @@ function Preview({
 			<div className="overlay">
 				<NowPlaying
 					key={current?.id}
-					track={{ ...(current ?? sample), appearance }}
+					track={current ?? sample}
+					appearance={appearance}
 				/>
 			</div>
 			<div className="caption">

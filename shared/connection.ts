@@ -1,3 +1,4 @@
+import type { Appearance } from './appearance'
 import { connect } from 'void/ws'
 import type { ServerMessage, Track } from './protocol'
 
@@ -95,8 +96,14 @@ export function joinRoom(options: Options) {
 	window.addEventListener('offline', offline)
 	open()
 	return {
-		publish(track: Track | null) {
-			if (ready) socket?.send({ type: 'playback', sequence: ++sequence, track })
+		publish(track: Track | null, appearance?: Appearance) {
+			if (ready) {
+				socket?.send({
+					type: 'playback',
+					sequence: ++sequence,
+					track: track && { ...track, appearance },
+				})
+			}
 		},
 		rotate() {
 			if (ready) socket?.send({ type: 'rotate' })

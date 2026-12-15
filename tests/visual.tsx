@@ -34,8 +34,8 @@ const cards = themes.map((theme) => (
 				positionMs: 45000,
 				updatedAt: 0,
 				playing: false,
-				appearance: { ...defaults, theme, accent: '#78dfff' },
 			}}
+			appearance={{ ...defaults, theme, accent: '#78dfff' }}
 		/>
 	</div>
 ))

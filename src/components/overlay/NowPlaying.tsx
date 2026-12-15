@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import { defaults } from '../../../shared/appearance'
+import type { Appearance } from '../../../shared/appearance'
 import type { Track } from '../../../shared/protocol'
 import { positionAt } from '../../../shared/playback'
 import { Marquee } from './Marquee'
@@ -31,9 +31,14 @@ function Timeline({ track }: { track: Track }) {
 	)
 }
 
-export function NowPlaying({ track }: { track: Track }) {
+export function NowPlaying({
+	track,
+	appearance: settings,
+}: {
+	track: Track
+	appearance: Appearance
+}) {
 	const [cover, setCover] = useState<{ id: string; color?: string }>()
-	const settings = track.appearance ?? defaults
 	const id = track.artworkId
 	const loaded = cover && cover.id === id
 	return (
