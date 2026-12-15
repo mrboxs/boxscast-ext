@@ -3,7 +3,7 @@ import babel from '@rolldown/plugin-babel'
 import { defineConfig, lazyPlugins } from 'vite-plus'
 import { resolve } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
-import { viteSingleFile } from 'vite-plugin-singlefile'
+import { voidPlugin } from 'void'
 
 const ignorePatterns = [
 	'**/node_modules/**',
@@ -183,7 +183,7 @@ export default defineConfig({
 		react(),
 		babel({ presets: [reactCompilerPreset()] }),
 		tailwindcss(),
-		viteSingleFile(),
+		voidPlugin(),
 	]),
 	resolve: {
 		alias: {
