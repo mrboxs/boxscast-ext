@@ -1,6 +1,9 @@
 import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import babel from '@rolldown/plugin-babel'
 import { defineConfig, lazyPlugins } from 'vite-plus'
+import { resolve } from 'node:path'
+import tailwindcss from '@tailwindcss/vite'
+import { viteSingleFile } from 'vite-plugin-singlefile'
 
 const ignorePatterns = [
 	'**/node_modules/**',
@@ -29,6 +32,7 @@ const lintJsPlugins = [
 
 // https://vite.dev/config/
 export default defineConfig({
+	publicDir: false,
 	staged: {
 		'*': 'vp check --fix',
 	},
@@ -52,7 +56,7 @@ export default defineConfig({
 			typeAware: true,
 			typeCheck: true,
 		},
-		env: { node: true },
+		env: { node: true, browser: true },
 		categories: { correctness: 'error' },
 		rules: {
 			'vite-plus/prefer-vite-plus-imports': 'error',
@@ -178,5 +182,12 @@ export default defineConfig({
 	plugins: lazyPlugins(() => [
 		react(),
 		babel({ presets: [reactCompilerPreset()] }),
+		tailwindcss(),
+		viteSingleFile(),
 	]),
+	resolve: {
+		alias: {
+			'@': resolve(import.meta.dirname, './src'),
+		},
+	},
 })
