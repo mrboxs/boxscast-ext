@@ -1,0 +1,257 @@
+import { afterEach, expect, it, vi } from 'vite-plus/test'
+import route from '../routes/rooms/[id].ws'
+import { digest, token } from '../server/credentials'
+import { defaults } from '../shared/appearance'
+import {
+	clientMessage,
+	serverMessage,
+	type ServerMessage,
+} from '../shared/protocol'
+
+vi.mock('void/ws/server', () => ({ getRoom: vi.fn() }))
+
+type Context = Parameters<NonNullable<typeof route.onMessage>>[0]
+afterEach(() => vi.useRealTimers())
+
+const edit = {
+	type: 'config.update',
+	requestId: 'edit',
+	baseRevision: 0,
+	config: { schemaVersion: 1, appearance: { ...defaults, theme: 'Paper' } },
+}
+
+// Exercise the real room hooks with isolated, serialized storage. Pairing will
+// create these session records in TRANS-3. No test credentials enter the app.
+async function fixture() {
+	const viewer = token()
+	const publisher = token()
+	const session = await digest(token())
+	const records = new Map<string, unknown>([
+		[
+			'keys',
+			{ viewer: await digest(viewer), publisher: await digest(publisher) },
+		],
+		['editorSessions', [{ digest: session, expiresAt: Date.now() + 60000 }]],
+	])
+	let tail = Promise.resolve()
+	const storage = {
+		get: (key: string) => Promise.resolve(structuredClone(records.get(key))),
+		put: vi.fn((key: string, value: unknown) => {
+			records.set(key, structuredClone(value))
+			return Promise.resolve()
+		}),
+		transaction<T>(run: (tx: unknown) => Promise<T>) {
+			const result = tail.then(() => run(storage))
+			tail = result.then(
+				() => undefined,
+				() => undefined
+			)
+			return result
+		},
+	}
+	const clients = new Map<string, Context['connection']>()
+	const room = {
+		getConnections: () => clients.values(),
+		getConnection: (id: string) => clients.get(id),
+	}
+	async function connect(credential: string, protocol?: 2) {
+		const messages: Array<ServerMessage> = []
+		const id = crypto.randomUUID()
+		const close = vi.fn(() => {
+			clients.delete(id)
+		})
+		const connection: Context['connection'] = {
+			id,
+			state: null,
+			setState(state) {
+				Object.assign(connection, { state: structuredClone(state) })
+			},
+			send: (event) => {
+				messages.push(serverMessage.parse(event))
+				return Promise.resolve()
+			},
+			close,
+		}
+		clients.set(connection.id, connection)
+		const context = { room, connection, storage } as unknown as Context
+		const send = (value: unknown) =>
+			route.onMessage?.(context, clientMessage.parse(value))
+		await route.onConnect?.(context)
+		await send({ type: 'auth', token: credential, protocol })
+		return { send, messages, close }
+	}
+	const ticket = async () => {
+		const value: unknown = await route.actions?.editorTicket(
+			{ storage } as unknown as Context,
+			session
+		)
+		if (typeof value !== 'string') throw new Error('Expected editor ticket')
+		return value
+	}
+	return {
+		records,
+		storage,
+		clients,
+		connect,
+		viewer,
+		publisher,
+		ticket,
+		editor: async () => connect(await ticket(), 2),
+	}
+}
+
+it('serializes competing writes, acknowledges only the winner and restores a saved default', async () => {
+	const f = await fixture()
+	const a = await f.editor()
+	const b = await f.editor()
+	const viewer = await f.connect(f.viewer, 2)
+	expect(viewer.messages.map((m) => m.type)).toEqual([
+		'ready',
+		'config.snapshot',
+		'playback',
+	])
+	expect(viewer.messages[1]).toMatchObject({
+		revision: 0,
+		updatedAt: null,
+		config: { appearance: defaults },
+	})
+	expect(f.records.has('overlayConfig')).toBe(false)
+	await Promise.all([
+		a.send({ ...edit, config: { schemaVersion: 1, appearance: defaults } }),
+		b.send({ ...edit, requestId: 'other' }),
+	])
+	expect(a.messages.at(-1)).toEqual({
+		type: 'config.saved',
+		requestId: 'edit',
+		revision: 1,
+	})
+	expect(b.messages).toContainEqual(
+		expect.objectContaining({
+			type: 'config.conflict',
+			requestId: 'other',
+			revision: 1,
+		})
+	)
+	expect(b.messages.some((m) => m.type === 'config.saved')).toBe(false)
+	expect(viewer.messages.slice(3)).toEqual([
+		expect.objectContaining({ type: 'config.updated', revision: 1 }),
+	])
+	await b.send({ ...edit, baseRevision: 1 })
+	f.clients.clear()
+	const restored = await f.connect(f.viewer, 2)
+	expect(restored.messages[1]).toMatchObject({
+		revision: 2,
+		config: edit.config,
+	})
+	expect(restored.messages[2]).toEqual({ type: 'playback', track: null })
+})
+
+it('never acknowledges or broadcasts failed writes and refuses to overwrite unknown data', async () => {
+	const f = await fixture()
+	const editor = await f.editor()
+	const viewer = await f.connect(f.viewer, 2)
+	f.storage.put.mockRejectedValueOnce(new Error('write failed'))
+	await editor.send(edit)
+	expect(editor.messages.at(-1)).toEqual({
+		type: 'config.error',
+		requestId: 'edit',
+	})
+	expect(f.records.has('overlayConfig')).toBe(false)
+	f.records.set('overlayConfig', { schemaVersion: 99 })
+	await editor.send(edit)
+	expect(f.records.get('overlayConfig')).toEqual({ schemaVersion: 99 })
+	expect(viewer.messages).toHaveLength(3)
+})
+
+it('rejects ticket replay, unauthorized writes and revoked sessions', async () => {
+	const f = await fixture()
+	const grant = await f.ticket()
+	const editor = await f.connect(grant, 2)
+	expect((await f.connect(grant, 2)).close).toHaveBeenCalledWith(
+		4401,
+		'Invalid session'
+	)
+	for (const key of [f.publisher, f.viewer]) {
+		const client = await f.connect(key, 2)
+		await client.send(edit)
+		expect(client.close).toHaveBeenCalledWith(4403, 'Forbidden')
+	}
+	f.records.delete('editorSessions')
+	await editor.send(edit)
+	expect(editor.close).toHaveBeenCalledWith(4401, 'Editor session expired')
+	expect(f.records.has('overlayConfig')).toBe(false)
+})
+
+it('keeps saved appearance authoritative for legacy playback and late viewers', async () => {
+	const f = await fixture()
+	const publisher = await f.connect(f.publisher)
+	const viewer = await f.connect(f.viewer)
+	const editor = await f.editor()
+	expect(editor.messages[2]).toEqual({
+		type: 'publisher.status',
+		connected: true,
+	})
+	const track = {
+		id: 'test',
+		artist: 'artist',
+		title: 'title',
+		durationMs: 90000,
+		positionMs: 0,
+		playing: false,
+		updatedAt: 0,
+		appearance: defaults,
+	}
+	await publisher.send({ type: 'playback', track, sequence: 1 })
+	await editor.send(edit)
+	expect(viewer.messages.at(-1)).toMatchObject({
+		type: 'playback',
+		track: { appearance: edit.config.appearance },
+	})
+	await publisher.send({ type: 'playback', track, sequence: 2 })
+	const late = await f.connect(f.viewer)
+	expect(late.messages.at(-1)).toMatchObject({
+		track: { appearance: edit.config.appearance },
+	})
+	expect(editor.messages.at(-1)).toHaveProperty(
+		'pausedForMs',
+		expect.any(Number)
+	)
+	expect(editor.messages.at(-1)).not.toHaveProperty('track.appearance')
+})
+
+it('bounds editor writes and rejects invalid protocol versions and config documents', async () => {
+	expect(
+		clientMessage.safeParse({ type: 'auth', token: token(), protocol: 3 })
+			.success
+	).toBe(false)
+	expect(
+		clientMessage.safeParse({
+			...edit,
+			config: { ...edit.config, extra: true },
+		}).success
+	).toBe(false)
+	const f = await fixture()
+	const editor = await f.editor()
+	for (let i = 0; i < 11; i++) await editor.send({ ...edit, baseRevision: i })
+	expect(editor.close).toHaveBeenCalledWith(4429, 'Too many updates')
+	expect(f.records.get('overlayConfig')).toMatchObject({ revision: 10 })
+})
+
+it('expires unused tickets and stops delivery to revoked editors without disrupting viewers', async () => {
+	vi.useFakeTimers()
+	const f = await fixture()
+	const unused = await f.ticket()
+	vi.advanceTimersByTime(30000)
+	expect((await f.connect(unused, 2)).close).toHaveBeenCalledWith(
+		4401,
+		'Invalid session'
+	)
+	const editor = await f.editor()
+	const viewer = await f.connect(f.viewer, 2)
+	f.records.delete('editorSessions')
+	const publisher = await f.connect(f.publisher)
+	expect(editor.close).toHaveBeenCalledWith(4401, 'Editor session expired')
+	expect(editor.messages).toHaveLength(4)
+	await publisher.send({ type: 'playback', sequence: 1, track: null })
+	expect(viewer.messages).toHaveLength(4)
+})

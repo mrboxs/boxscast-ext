@@ -1,5 +1,14 @@
-import { defineRoom, type RoomController } from 'void/ws'
 import { z } from 'zod'
+import { defineRoom, type RoomController } from 'void/ws'
+import {
+	activeSessions,
+	initialConfig,
+	consumeEditorTicket,
+	issueEditorTicket,
+	readConfig,
+	saveConfig,
+} from '../../server/room-config'
+import { defaults, type Appearance } from '../../shared/appearance'
 import { allowedOrigin, digest, token } from '../../server/credentials'
 import {
 	clientMessage,
@@ -11,6 +20,8 @@ import { dueKey, registerRoom, retentionMs } from '../../server/retention'
 import { pauseStart, positionAt } from '../../shared/playback'
 
 const maxViewers = 8
+const maxEditors = 8
+const maxConfigUpdatesPerSecond = 10
 const maxPending = 4
 const resetCooldownMs = 5000
 
@@ -22,51 +33,157 @@ function clearDeadline(id: string) {
 }
 
 type Keys = { publisher: string; viewer: string; rotatedAt?: number }
+type Subscriber = {
+	protocol?: 2
+	savedAppearance?: Appearance
+} & (
+	| { role: 'viewer' }
+	| {
+			role: 'editor'
+			sessionDigest: string
+			expiresAt: number
+			windowStart: number
+			count: number
+	  }
+)
 type Peer =
 	| {
 			role: 'publisher'
+			protocol?: 2
 			track: LegacyTrack | null
 			pausedSince?: number
 			sequence: number
 			windowStart: number
 			count: number
 	  }
-	| { role: 'viewer' }
+	| Subscriber
 function peer(state: unknown) {
 	// Only this room writes socket attachments.
 	return state as Peer | null | undefined
 }
 
-function snapshot(track: LegacyTrack | null, pausedSince?: number) {
+type Room = RoomController<ServerMessage>
+
+function activePeer(value: unknown, now: number) {
+	const state = peer(value)
+	return state && (state.role !== 'editor' || state.expiresAt > now)
+}
+
+function currentPublisher(room: Room) {
+	for (const client of room.getConnections()) {
+		const state = peer(client.state)
+		if (state?.role === 'publisher') return state
+	}
+}
+
+function snapshot(
+	subscriber: Subscriber,
+	track: LegacyTrack | null,
+	pausedSince?: number
+): ServerMessage {
+	if (!track) return { type: 'playback', track: null }
 	const now = Date.now()
+	const { appearance, ...metadata } = track
+	const projected = {
+		...metadata,
+		positionMs: positionAt(track, now),
+		updatedAt: now,
+	}
+	const ageMs = Math.max(0, now - track.updatedAt)
+	const pausedForMs = track.playing
+		? undefined
+		: Math.max(0, now - (pausedSince ?? track.updatedAt))
+	if (subscriber.protocol === 2) {
+		return { type: 'playback', track: projected, ageMs, pausedForMs }
+	}
+	// Existing viewers use ageMs for both pause and playback deadlines.
 	return {
-		type: 'playback' as const,
-		// Legacy viewers use ageMs for the pause deadline, even after a seek.
-		ageMs: track
-			? Math.max(0, now - (pausedSince ?? track.updatedAt))
-			: undefined,
-		track: track && {
-			...track,
-			positionMs: positionAt(track, now),
-			updatedAt: now,
+		type: 'playback',
+		ageMs: pausedForMs ?? ageMs,
+		track: {
+			...projected,
+			appearance: subscriber.savedAppearance ?? appearance,
 		},
 	}
 }
 
-async function publish(
-	room: RoomController<ServerMessage>,
-	track: LegacyTrack | null,
-	pausedSince?: number
-) {
-	const event = snapshot(track, pausedSince)
+type RoomSource = { room: Room; storage: DurableObjectStorage }
+
+async function* subscribers({ room, storage }: RoomSource) {
+	let sessions: Awaited<ReturnType<typeof activeSessions>> | undefined
 	for (const client of room.getConnections()) {
-		if (peer(client.state)?.role === 'viewer') await client.send(event)
+		const state = peer(client.state)
+		if (!state || state.role === 'publisher') continue
+		if (state.role === 'editor') {
+			sessions ??= await activeSessions(storage).catch(() => [])
+			if (
+				state.expiresAt <= Date.now() ||
+				!sessions.some((s) => s.digest === state.sessionDigest)
+			) {
+				client.setState(null)
+				client.close(4401, 'Editor session expired')
+				continue
+			}
+		}
+		yield { client, state }
+	}
+}
+
+async function publish(
+	source: RoomSource,
+	track: LegacyTrack | null,
+	pausedSince?: number,
+	appearanceChanged = false
+) {
+	for await (const { client, state } of subscribers(source)) {
+		if (state.protocol === 2 && !state.savedAppearance && appearanceChanged) {
+			await client.send({
+				type: 'config.snapshot',
+				...initialConfig,
+				config: { schemaVersion: 1, appearance: track?.appearance ?? defaults },
+			})
+		}
+		await client.send(snapshot(state, track, pausedSince))
+	}
+}
+
+async function presence(
+	source: RoomSource,
+	connected: boolean,
+	resetAppearance: boolean
+) {
+	for await (const { client, state } of subscribers(source)) {
+		if (resetAppearance && state.protocol === 2 && !state.savedAppearance) {
+			await client.send({ type: 'config.snapshot', ...initialConfig })
+		}
+		if (state.role === 'editor') {
+			await client.send({ type: 'publisher.status', connected })
+		}
+	}
+}
+
+async function broadcastConfig(
+	source: RoomSource,
+	update: Extract<ServerMessage, { type: 'config.updated' }>
+) {
+	const current = currentPublisher(source.room)
+	for await (const { client, state } of subscribers(source)) {
+		// Cache committed appearance in hibernating sockets for legacy playback.
+		state.savedAppearance = update.config.appearance
+		client.setState(state)
+		if (state.protocol === 2) await client.send(update)
+		else if (current?.track) {
+			await client.send(snapshot(state, current.track, current.pausedSince))
+		}
 	}
 }
 
 export default defineRoom({
 	messages: { client: clientMessage, server: serverMessage },
 	actions: {
+		async editorTicket({ storage }, sessionDigest: string) {
+			return issueEditorTicket(storage, sessionDigest)
+		},
 		async schedule({ storage }, id: string, at: number) {
 			await storage.put(dueKey(id, at), id)
 		},
@@ -94,7 +211,9 @@ export default defineRoom({
 			if (expiresAt === undefined) return null
 			if (expiresAt > now) return expiresAt
 			if (
-				[...room.getConnections()].some((client) => peer(client.state)?.role)
+				[...room.getConnections()].some((client) =>
+					activePeer(client.state, now)
+				)
 			) {
 				return now + retentionMs
 			}
@@ -133,7 +252,8 @@ export default defineRoom({
 			}, 8000)
 		)
 	},
-	async onMessage({ room, connection, storage }, event) {
+	async onMessage(ctx, event) {
+		const { room, connection, storage } = ctx
 		const state = peer(connection.state)
 		if (deadlines.has(connection.id) && event.type === 'auth') {
 			clearDeadline(connection.id)
@@ -145,45 +265,137 @@ export default defineRoom({
 			if (!room.getConnection(connection.id)) {
 				return connection.close(4401, 'Invalid session')
 			}
-			if (hash === keys.viewer) {
-				const viewers = [...room.getConnections()].filter(
-					(client) => peer(client.state)?.role === 'viewer'
-				)
-				if (viewers.length >= maxViewers) {
-					return connection.close(4429, 'Viewer limit reached')
-				}
-				connection.setState({ role: 'viewer' })
-				await connection.send({ type: 'ready', role: 'viewer' })
-				for (const client of room.getConnections()) {
-					const current = peer(client.state)
-					if (current?.role === 'publisher') {
-						return connection.send(snapshot(current.track, current.pausedSince))
+			const { protocol } = event
+			if (hash !== keys.publisher) {
+				let subscriber: Subscriber
+				if (hash === keys.viewer) {
+					subscriber = { role: 'viewer', protocol }
+				} else {
+					const session =
+						protocol === 2 ? await consumeEditorTicket(storage, hash) : null
+					if (!session) return connection.close(4401, 'Invalid session')
+					subscriber = {
+						role: 'editor',
+						protocol,
+						...session,
+						count: 0,
+						windowStart: Date.now(),
 					}
 				}
-				return connection.send(snapshot(null))
-			}
-			if (hash !== keys.publisher) {
-				return connection.close(4401, 'Invalid session')
+				const config = await readConfig(storage).catch(() => null)
+				if (!config) return connection.close(1011, 'Configuration unavailable')
+				// Rotation can revoke the credential while the snapshot loads.
+				if (
+					subscriber.role === 'viewer' &&
+					(await storage.get<Keys>('keys'))?.viewer !== hash
+				) {
+					return connection.close(4401, 'URL revoked')
+				}
+				if (!room.getConnection(connection.id)) return
+				const role = subscriber.role
+				const limit = role === 'viewer' ? maxViewers : maxEditors
+				const peers = [...room.getConnections()].filter(
+					(client) =>
+						peer(client.state)?.role === role &&
+						activePeer(client.state, Date.now())
+				)
+				if (peers.length >= limit) {
+					return connection.close(4429, 'Connection limit reached')
+				}
+				const current = currentPublisher(room)
+				if (config.revision > 0) {
+					subscriber.savedAppearance = config.config.appearance
+				}
+				connection.setState(subscriber)
+				await connection.send({
+					type: 'ready',
+					role: subscriber.role,
+					protocol,
+				})
+				if (protocol === 2) {
+					const appearance =
+						subscriber.savedAppearance ?? current?.track?.appearance ?? defaults
+					await connection.send({
+						type: 'config.snapshot',
+						...config,
+						config: { schemaVersion: 1, appearance },
+					})
+					if (subscriber.role === 'editor') {
+						await connection.send({
+							type: 'publisher.status',
+							connected: !!current,
+						})
+					}
+				}
+				return connection.send(
+					snapshot(subscriber, current?.track ?? null, current?.pausedSince)
+				)
 			}
 			let replacedPaused = false
+			let replacedAppearance = false
 			for (const client of room.getConnections()) {
 				const previous = peer(client.state)
 				if (previous?.role === 'publisher') {
 					replacedPaused = previous.track?.playing === false
+					replacedAppearance = !!previous.track?.appearance
 					client.setState(null)
 					client.close(4409, 'Publisher replaced')
 				}
 			}
 			connection.setState({
 				role: 'publisher',
+				protocol,
 				sequence: 0,
 				track: null,
 				count: 0,
 				windowStart: Date.now(),
 			})
 			// Reset the viewer's pause clock even if the new publisher sends the same track.
-			if (replacedPaused) await publish(room, null)
-			return connection.send({ type: 'ready', role: 'publisher' })
+			if (replacedPaused) await publish(ctx, null)
+			await presence(ctx, true, replacedAppearance)
+			return connection.send({ type: 'ready', role: 'publisher', protocol })
+		}
+		if (event.type === 'config.update') {
+			if (state?.role !== 'editor') return connection.close(4403, 'Forbidden')
+			const now = Date.now()
+			if (state.expiresAt <= now) {
+				return connection.close(4401, 'Editor session expired')
+			}
+			if (now - state.windowStart >= 1000) {
+				state.count = 0
+				state.windowStart = now
+			}
+			if (++state.count > maxConfigUpdatesPerSecond) {
+				return connection.close(4429, 'Too many updates')
+			}
+			connection.setState(state)
+			const { requestId } = event
+			let result
+			try {
+				result = await saveConfig(storage, state.sessionDigest, event)
+			} catch {
+				return connection.send({ type: 'config.error', requestId })
+			}
+			if (!result || state.expiresAt <= Date.now()) {
+				connection.setState(null)
+				connection.close(4401, 'Editor session expired')
+				if (!result || result.type === 'config.conflict') return
+			}
+			if (result.type === 'config.conflict') {
+				return connection.send({ ...result, requestId })
+			}
+			await broadcastConfig(ctx, result)
+			if (
+				peer(connection.state)?.role === 'editor' &&
+				state.expiresAt > Date.now()
+			) {
+				await connection.send({
+					type: 'config.saved',
+					requestId,
+					revision: result.revision,
+				})
+			}
+			return
 		}
 		if (state?.role !== 'publisher' || event.type === 'auth') {
 			return connection.close(4403, 'Forbidden')
@@ -221,6 +433,9 @@ export default defineRoom({
 			connection.setState(state)
 			return
 		}
+		if (state.protocol === 2 && event.track?.appearance) {
+			return connection.close(4403, 'Metadata only')
+		}
 		const track = event.track && { ...event.track, updatedAt: now }
 		const pausedSince = pauseStart(state.track, track, state.pausedSince)
 		connection.setState({
@@ -229,16 +444,27 @@ export default defineRoom({
 			pausedSince,
 			sequence: event.sequence,
 		})
-		await publish(room, track, pausedSince)
+		await publish(
+			ctx,
+			track,
+			pausedSince,
+			JSON.stringify(track?.appearance) !==
+				JSON.stringify(state.track?.appearance)
+		)
 	},
-	async onClose({ connection, room, storage, params }) {
+	async onClose(ctx) {
+		const { connection, room, storage, params } = ctx
 		clearDeadline(connection.id)
-		const role = peer(connection.state)?.role
-		if (!role) return
-		if (role === 'publisher') await publish(room, null)
+		const state = peer(connection.state)
+		if (!activePeer(state, Date.now())) return
+		if (state?.role === 'publisher') {
+			await publish(ctx, null)
+			await presence(ctx, false, !!state.track?.appearance)
+		}
 		if (
 			[...room.getConnections()].some(
-				(client) => client.id !== connection.id && peer(client.state)?.role
+				(client) =>
+					client.id !== connection.id && activePeer(client.state, Date.now())
 			)
 		) {
 			return

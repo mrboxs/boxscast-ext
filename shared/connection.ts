@@ -71,7 +71,13 @@ export function joinRoom(options: Options) {
 		const client = socket
 		timer = setTimeout(disconnect, 15000)
 		client.on('open', () => {
-			if (client === socket) client.send({ type: 'auth', token: options.token })
+			if (client === socket) {
+				client.send({
+					type: 'auth',
+					token: options.token,
+					protocol: options.role === 'viewer' ? 2 : undefined,
+				})
+			}
 		})
 		client.on('message', (event) => {
 			if (client !== socket) return
