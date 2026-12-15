@@ -5,8 +5,9 @@ import { on, once } from 'node:events'
 import { z } from 'zod'
 import { defaults } from '../shared/appearance'
 import { serverMessage } from '../shared/protocol'
+import { localServer } from '../scripts/local-origin'
 
-const origin = process.argv.at(2) ?? 'http://127.0.0.1:5173'
+const origin = process.argv.at(2) ?? localServer().origin
 const session = z.object({
 	id: z.uuid(),
 	publisherToken: z.string().length(72),
@@ -193,7 +194,7 @@ try {
 	assert.deepEqual(await idle.next(), { type: 'ready', role: 'viewer' })
 	assert.deepEqual(await idle.next(), { type: 'playback', track: null })
 	idle.close()
-	if (origin === 'http://127.0.0.1:5173') {
+	if (origin === localServer().origin) {
 		const room = await create()
 		const ownerSocket = await join(room.id, room.publisherToken)
 		await ownerSocket.next()
@@ -257,8 +258,39 @@ try {
 		})
 		await editor.next()
 		await (await join(room.id, credential, 2)).expectClose(4401)
+		const monitor = await join(room.id, room.viewerToken, 2)
+		assert.equal((await monitor.next()).type, 'ready')
+		assert.equal((await monitor.next()).type, 'config.snapshot')
+		assert.deepEqual(await monitor.next(), { type: 'playback', track: null })
+		for (const [i, playing] of [true, false].entries()) {
+			ownerSocket.send({
+				...update,
+				sequence: i + 1,
+				track: { ...track, playing },
+			})
+			// The transitional publisher sends its local theme with the first track.
+			if (i === 0) {
+				for (const client of [editor, monitor]) {
+					const theme = await client.next()
+					assert(theme.type === 'config.snapshot')
+					assert.deepEqual(theme.config.appearance, track.appearance)
+				}
+			}
+			const dashboardEvent = await editor.next()
+			const obsEvent = await monitor.next()
+			for (const event of [dashboardEvent, obsEvent]) {
+				assert(
+					event.type === 'playback' &&
+						event.track?.title === track.title &&
+						event.track.playing === playing
+				)
+			}
+		}
 		ownerSocket.close()
-		await editor.next()
+		assert.deepEqual(await editor.next(), { type: 'playback', track: null })
+		assert.deepEqual(await monitor.next(), { type: 'playback', track: null })
+		assert.equal((await editor.next()).type, 'config.snapshot')
+		monitor.close()
 		assert.deepEqual(await editor.next(), {
 			type: 'publisher.status',
 			connected: false,

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { post } from './dashboard-session'
 import { themes } from '../shared/appearance'
 import { joinRoom } from '../shared/connection'
-import type { ServerMessage } from '../shared/protocol'
+import type { ServerMessage, Track } from '../shared/protocol'
 
 type Snapshot = Extract<
 	ServerMessage,
@@ -30,6 +30,7 @@ export default function Dashboard({
 	pairing: Promise<string | null>
 }) {
 	const [status, setStatus] = useState('Connecting…')
+	const [track, setTrack] = useState<Track | null>(null)
 	const [notice, setNotice] = useState('')
 	const [snapshot, setSnapshot] = useState<Snapshot>()
 	const [saving, setSaving] = useState(false)
@@ -39,6 +40,7 @@ export default function Dashboard({
 		let disposed = false
 		function disconnected(terminal: boolean) {
 			setSnapshot(undefined)
+			setTrack(null)
 			pending.current = ''
 			setSaving(false)
 			setNotice('')
@@ -58,6 +60,9 @@ export default function Dashboard({
 				ticket: () => ticket(id),
 				disconnected,
 				message(event) {
+					if (import.meta.env.DEV && event.type === 'playback') {
+						setTrack(event.track)
+					}
 					if (event.type === 'publisher.status') {
 						setStatus(
 							event.connected
@@ -164,6 +169,20 @@ export default function Dashboard({
 			{snapshot && (
 				<>
 					<section className="space-y-5 rounded-xl border p-5">
+						{import.meta.env.DEV && (
+							<output className="block break-words border-b pb-4 text-sm">
+								<span className="block text-xs text-muted-foreground">
+									Local playback · {location.host}
+								</span>
+								{track
+									? (track.playing ? 'Playing' : 'Paused') +
+										' · ' +
+										track.title +
+										' — ' +
+										track.artist
+									: 'No active track'}
+							</output>
+						)}
 						<label className="flex items-center justify-between gap-4">
 							Overlay theme
 							<select

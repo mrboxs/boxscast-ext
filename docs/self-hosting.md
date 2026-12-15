@@ -10,29 +10,20 @@ The room encrypts the viewer credential with AES-GCM and authenticates the room 
 
 ## Test on loopback
 
-Install [Vite+](https://viteplus.dev/) and run these commands from the repository root.
+Set the [local recovery key](#viewer-recovery-key) in the root `.env`. Optionally set `VITE_BOXSCAST_LOCAL_PORT=5173` to choose a port. The extension, web dashboard and OBS share one HTTP origin on 127.0.0.1. The WebSocket client derives its address from that origin. Restart the dev command and reinstall the local bundle after changing the port.
 
 ```sh
 vp install
 vp run dev
 ```
 
-Leave the development server running on `http://127.0.0.1:5173`. In a second terminal, run `vpx tests/rooms.ts`. It creates synthetic rooms and checks authentication, playback, reconnection, dashboard pairing, offline editing, URL recovery, revocation and limits.
+This builds `dist/extension-local/boxscast.js` and starts Void at `http://127.0.0.1:5173` by default. Keep the server running. In a second terminal run `vp run test:local` to verify the extension's socket address and simulate playback, pause, disconnect, offline edits and URL resets against local rooms.
 
-To use this server in Spotify, build for the loopback origin. Spotify and OBS must be able to reach that address on the same machine.
+1. Back up your installed `boxscast.js`. Follow the [installation guide](../README.md#install-from-source) from step 2 using the **extension-local** file. Apply Spicetify on the same computer as Void.
+2. Turn on broadcasting for the local origin in Spotify and select **Open Dashboard**. Play a song, pause and switch tracks. Compare Spotify with the dashboard's development-only playback indicator and a temporary OBS source using the dashboard's **Copy OBS URL** action.
+3. Restore your original extension and reapply Spicetify after testing. The hosted and local rooms use separate credentials and broadcast preferences.
 
-```sh
-BOXSCAST_ORIGIN=http://127.0.0.1:5173 vp run build:extension
-```
-
-In PowerShell, set the variable for the build and remove it afterward.
-
-```powershell
-$env:BOXSCAST_ORIGIN = 'http://127.0.0.1:5173'
-try { vp run build:extension } finally { Remove-Item Env:BOXSCAST_ORIGIN }
-```
-
-Install the generated file using the [installation guide](../README.md#install-from-source). Skip its build step so you keep the custom origin. Closing the dev server interrupts this local overlay.
+To rebuild only the local extension run `vp run build:extension:local`. The normal `vp run build:extension` still targets the hosted service unless you set `BOXSCAST_ORIGIN` explicitly.
 
 ## First deployment to a new Cloudflare account
 

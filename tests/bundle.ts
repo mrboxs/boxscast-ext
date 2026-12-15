@@ -4,8 +4,13 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { setImmediate } from 'node:timers/promises'
 import { runInNewContext } from 'node:vm'
+import { localServer } from '../scripts/local-origin'
 
-const script = readFileSync('dist/extension/boxscast.js', 'utf8')
+const local = process.argv.includes('--local')
+const script = readFileSync(
+	local ? 'dist/extension-local/boxscast.js' : 'dist/extension/boxscast.js',
+	'utf8'
+)
 for (const file of [
 	'LICENSE',
 	'node_modules/preact/LICENSE',
@@ -17,8 +22,9 @@ for (const file of [
 		'Missing notice from ' + file
 	)
 }
-const origin =
-	process.env.BOXSCAST_ORIGIN ?? 'https://boxscast-ext.isntboxs.workers.dev'
+const origin = local
+	? localServer().origin
+	: (process.env.BOXSCAST_ORIGIN ?? 'https://boxscast-ext.isntboxs.workers.dev')
 const key = 'boxscast:' + new URL(origin).origin
 const session = {
 	id: crypto.randomUUID(),
@@ -125,6 +131,7 @@ assert.equal(sockets.length, 0)
 app.toggle()
 await setImmediate()
 const first = sockets[0]
+assert.equal(first.url, origin.replace(/^http/, 'ws') + '/rooms/' + session.id)
 first.ready()
 assert.equal(
 	first.sent[0],
