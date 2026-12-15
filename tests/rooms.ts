@@ -26,7 +26,7 @@ async function create() {
 }
 
 const clients = new Set<WebSocket>()
-const signal = AbortSignal.timeout(25000)
+const signal = AbortSignal.timeout(45000)
 async function join(id: string, token?: string) {
 	const socket = new WebSocket(origin.replace(/^http/, 'ws') + '/rooms/' + id)
 	clients.add(socket)
@@ -114,6 +114,30 @@ try {
 	assert(fresh.type === 'playback' && fresh.track?.title === 'Test')
 	replacement.close()
 	assert.deepEqual(await live.next(), { type: 'playback', track: null })
+	// Restart Spotify, seek, then reload OBS without changing the URL.
+	const restarted = await join(a.id, a.publisherToken)
+	await restarted.next()
+	restarted.send({ ...update, track: { ...track, playing: true } })
+	await live.next()
+	restarted.send({
+		...update,
+		sequence: 2,
+		track: { ...track, playing: true, positionMs: 45000 },
+	})
+	const seek = await live.next()
+	assert(
+		seek.type === 'playback' && seek.track && seek.track.positionMs >= 45000
+	)
+	live.close()
+	const refreshed = await join(a.id, rotated.viewerToken)
+	await refreshed.next()
+	const resumed = await refreshed.next()
+	assert(resumed.type === 'playback' && resumed.track?.playing)
+	assert(resumed.ageMs !== undefined)
+	assert.equal(resumed.track.positionMs, 45000 + resumed.ageMs)
+	restarted.close()
+	assert.deepEqual(await refreshed.next(), { type: 'playback', track: null })
+	refreshed.close()
 	if (origin === 'http://127.0.0.1:5173') {
 		// Exercise limits only in the local emulator.
 		const waiting = await Promise.all(

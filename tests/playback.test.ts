@@ -1,6 +1,8 @@
+import { defaults } from '../shared/appearance'
 import { expect, it } from 'vite-plus/test'
 import {
 	createBroadcastState,
+	displayLifetime,
 	positionAt,
 	shouldPublish,
 } from '../shared/playback'
@@ -88,4 +90,18 @@ it('stays silent during idle and indefinite pauses while retaining changes', () 
 	})
 	expect(sync(null, 0)).toBeNull()
 	expect(sync(null, 0)).toBeUndefined()
+})
+
+it('keeps the original expiry when OBS reloads or reconnects', () => {
+	expect(displayLifetime(track, 64000)).toBe(1000)
+	expect(displayLifetime(track, 66000)).toBeLessThan(0)
+	expect(displayLifetime({ ...track, positionMs: 119000 }, 0)).toBe(2500)
+	const paused = { ...track, playing: false }
+	expect(displayLifetime(paused, 4000)).toBe(1000)
+	expect(
+		displayLifetime(
+			{ ...paused, appearance: { ...defaults, hideAfter: 0 } },
+			90000
+		)
+	).toBeNull()
 })

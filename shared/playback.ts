@@ -1,3 +1,4 @@
+import { defaults } from './appearance'
 import type { Track } from './protocol'
 
 export function positionAt(track: Track, now: number) {
@@ -38,4 +39,13 @@ export function createBroadcastState() {
 		last = track
 		return track
 	}
+}
+
+// A refreshed viewer inherits the snapshot's age without comparing device clocks.
+export function displayLifetime(track: Track, ageMs: number) {
+	if (!track.playing) {
+		const delay = (track.appearance ?? defaults).hideAfter
+		return delay === 0 ? null : delay * 1000 - ageMs
+	}
+	return Math.min(65000 - ageMs, track.durationMs - track.positionMs + 1500)
 }

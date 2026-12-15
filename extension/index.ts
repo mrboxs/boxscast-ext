@@ -69,7 +69,7 @@ function start() {
 	let pending: ReturnType<typeof setTimeout> | undefined
 	const preview = () => readTrack(player)
 	const nextUpdate = createBroadcastState()
-	let generation = 0
+	let request: AbortController | undefined
 	const sync = (force = false) => {
 		if (status !== 'Connected') return
 		const track = nextUpdate(readTrack(player), appearance.hideAfter, force)
@@ -79,7 +79,8 @@ function start() {
 	}
 
 	function setEnabled(value: boolean, failed = false) {
-		generation++
+		request?.abort()
+		request = undefined
 		status = value ? 'Connecting' : failed ? 'Disconnected' : 'Off'
 		rotating = false
 		socket?.close()
@@ -91,10 +92,14 @@ function start() {
 
 	const broadcast = async () => {
 		setEnabled(true)
-		const current = generation
+		const current = new AbortController()
+		request = current
 		try {
-			const active = await getSession()
-			if (current !== generation) return
+			const active = await getSession(current.signal, () => {
+				status = 'Reconnecting'
+				refresh?.()
+			})
+			if (current.signal.aborted) return
 			session = active
 			socket = joinRoom({
 				origin,
@@ -139,7 +144,7 @@ function start() {
 				},
 			})
 		} catch {
-			if (current !== generation) return
+			if (current.signal.aborted) return
 			setEnabled(false, true)
 			notify(
 				'Could not start Boxscast. Check your connection and try again.',

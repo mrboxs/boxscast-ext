@@ -40,6 +40,7 @@ function snapshot(track: Track | null) {
 	const now = Date.now()
 	return {
 		type: 'playback' as const,
+		ageMs: track ? Math.max(0, now - track.updatedAt) : undefined,
 		track: track && {
 			...track,
 			positionMs: positionAt(track, now),

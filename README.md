@@ -37,4 +37,6 @@ The extension defaults to https://boxscast-ext.isntboxs.workers.dev. To use a lo
 
 Run `vp check`, `vp test` and `vp run build`. For integration tests, run `vpx tests/rooms.ts` against the local server. Passing an explicit origin runs the same checks on that backend and creates two rooms with synthetic data.
 
+See [Compatibility checks](docs/compatibility.md) for the bundled extension test, operating system matrix and desktop checklist.
+
 Deploy with `vpx void deploy --platform cloudflare` after checking the account with `vpx void cloudflare status`. To use another deployment, set `BOXSCAST_ORIGIN` to its HTTPS origin when building the extension.

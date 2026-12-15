@@ -3,7 +3,7 @@ import { joinRoom } from '../shared/connection'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { NowPlaying } from './components/overlay/NowPlaying'
 import './components/overlay/overlay.css'
-import { defaults } from '../shared/appearance'
+import { displayLifetime } from '../shared/playback'
 import type { Track } from '../shared/protocol'
 
 export default function App() {
@@ -25,27 +25,30 @@ export default function App() {
 				const now = Date.now()
 				clearTimeout(expiry)
 				if (!next || next.playing) paused = undefined
-				else if (paused?.id !== next.id) paused = { id: next.id, since: now }
+				else if (paused?.id !== next.id) {
+					paused = { id: next.id, since: now - (event.ageMs ?? 0) }
+				}
 				if (!next) {
 					setTrack(null)
 					return
 				}
-				const delay = (next.appearance ?? defaults).hideAfter
-				if (paused && !delay) {
+				const timeout = displayLifetime(
+					next,
+					paused ? now - paused.since : (event.ageMs ?? 0)
+				)
+				if (timeout === null) {
 					setTrack(next)
 					return
 				}
-				const timeout = paused
-					? paused.since + delay * 1000 - now
-					: next.durationMs - next.positionMs + 1500
 				if (timeout <= 0) {
 					setTrack(null)
 					return
 				}
 				setTrack({ ...next, updatedAt: now })
-				expiry = setTimeout(() => setTrack(null), Math.min(65000, timeout))
+				expiry = setTimeout(() => setTrack(null), timeout)
 			},
 			disconnected() {
+				paused = undefined
 				clearTimeout(expiry)
 				setTrack(null)
 			},

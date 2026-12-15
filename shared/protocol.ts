@@ -31,7 +31,7 @@ export const clientMessage = z.discriminatedUnion('type', [
 
 export const serverMessage = z.discriminatedUnion('type', [
 	z.object({ type: z.literal('ready'), role: z.enum(['viewer', 'publisher']) }),
-	playback,
+	playback.extend({ ageMs: z.number().nonnegative().optional() }),
 	z.object({ type: z.literal('rotated'), viewerToken: z.string() }),
 ])
 export type ServerMessage = z.infer<typeof serverMessage>

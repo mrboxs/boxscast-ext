@@ -10,26 +10,73 @@ type Options = {
 	disconnected: (terminal: boolean, expired: boolean) => void
 }
 
+export function retryDelay(attempt: number) {
+	return Math.min(30000, 1000 * 2 ** attempt) + Math.random() * 500
+}
+
 export function joinRoom(options: Options) {
 	let stopped = false
 	let ready = false
 	let attempts = 0
 	let sequence = 0
 	let timer: ReturnType<typeof setTimeout>
-	let socket: ReturnType<typeof open>
-
-	function open() {
-		const client = connect('/rooms/[id]', {
+	const create = () =>
+		connect('/rooms/[id]', {
 			params: { id: options.id },
 			baseURL: options.origin,
 			reconnect: false,
 		})
-		timer = setTimeout(() => client.close(4000, 'Connection timeout'), 15000)
-		client.on('open', () => client.send({ type: 'auth', token: options.token }))
+	let socket: ReturnType<typeof create> | undefined
+
+	function stop() {
+		stopped = true
+		clearTimeout(timer)
+		window.removeEventListener('online', resume)
+		window.removeEventListener('offline', offline)
+	}
+
+	function disconnect(code?: number, reason?: string) {
+		const previous = socket
+		socket = undefined
+		ready = false
+		clearTimeout(timer)
+		if (code === 4401 || code === 4403 || code === 4409 || code === 1007) {
+			stop()
+		} else {
+			timer = setTimeout(open, retryDelay(attempts++))
+		}
+		// A stalled handshake may never emit close. Retire it before retrying.
+		if (code === undefined) previous?.close(4000, 'Connection interrupted')
+		options.disconnected(stopped, code === 4401 && reason === 'Room expired')
+	}
+
+	function offline() {
+		if (socket) disconnect()
+	}
+	function resume() {
+		if (!socket && !stopped) {
+			clearTimeout(timer)
+			open()
+		}
+	}
+	function open() {
+		if (stopped) return
+		try {
+			socket = create()
+		} catch {
+			disconnect()
+			return
+		}
+		const client = socket
+		timer = setTimeout(disconnect, 15000)
+		client.on('open', () => {
+			if (client === socket) client.send({ type: 'auth', token: options.token })
+		})
 		client.on('message', (event) => {
-			if (stopped) return
+			if (client !== socket) return
 			if (event.type === 'ready') {
 				if (event.role !== options.role) {
+					disconnect(4403)
 					client.close(4403, 'Wrong role')
 					return
 				}
@@ -41,35 +88,26 @@ export function joinRoom(options: Options) {
 			if (ready) options.message(event)
 		})
 		client.on('close', ({ code, reason }) => {
-			if (stopped) return
-			clearTimeout(timer)
-			ready = false
-			stopped = code === 4401 || code === 4403 || code === 4409 || code === 1007
-			options.disconnected(stopped, code === 4401 && reason === 'Room expired')
-			if (!stopped) {
-				const delay =
-					Math.min(30000, 1000 * 2 ** attempts++) + Math.random() * 500
-				timer = setTimeout(() => {
-					socket = open()
-				}, delay)
-			}
+			if (client === socket) disconnect(code, reason)
 		})
-		return client
 	}
-	socket = open()
+	window.addEventListener('online', resume)
+	window.addEventListener('offline', offline)
+	open()
 	return {
 		publish(track: Track | null) {
-			if (ready) socket.send({ type: 'playback', sequence: ++sequence, track })
+			if (ready) socket?.send({ type: 'playback', sequence: ++sequence, track })
 		},
 		rotate() {
-			if (ready) socket.send({ type: 'rotate' })
+			if (ready) socket?.send({ type: 'rotate' })
 			return ready
 		},
 		close() {
-			stopped = true
+			stop()
 			ready = false
-			clearTimeout(timer)
-			socket.close()
+			const previous = socket
+			socket = undefined
+			previous?.close()
 		},
 	}
 }

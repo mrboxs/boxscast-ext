@@ -1,3 +1,4 @@
+import { retryDelay } from '../shared/connection'
 declare const __BOXSCAST_ORIGIN__: string
 const endpoint = new URL(__BOXSCAST_ORIGIN__)
 if (endpoint.protocol !== 'https:' && endpoint.hostname !== '127.0.0.1') {
@@ -39,16 +40,43 @@ export function save(session: Session) {
 	localStorage.setItem(key, JSON.stringify(session))
 }
 
-export async function getSession() {
+function waitForRetry(signal: AbortSignal, delay: number) {
+	return new Promise<void>((resolve) => {
+		const timer = setTimeout(done, delay)
+		function done() {
+			clearTimeout(timer)
+			signal.removeEventListener('abort', done)
+			resolve()
+		}
+		signal.addEventListener('abort', done, { once: true })
+	})
+}
+
+export async function getSession(signal: AbortSignal, retrying: () => void) {
 	const stored = localStorage.getItem(key)
 	if (stored) return parse(JSON.parse(stored))
-	const response = await fetch(origin + '/api/sessions', {
-		method: 'POST',
-		credentials: 'omit',
-		signal: AbortSignal.timeout(15000),
-	})
-	if (!response.ok) throw new Error('Session unavailable')
-	const session = parse(await response.json())
-	save(session)
-	return session
+	let attempts = 0
+	for (;;) {
+		signal.throwIfAborted()
+		const response = await fetch(origin + '/api/sessions', {
+			method: 'POST',
+			credentials: 'omit',
+			signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+		}).catch(() => undefined)
+		signal.throwIfAborted()
+		if (response?.ok) {
+			const session = parse(await response.json())
+			signal.throwIfAborted()
+			save(session)
+			return session
+		}
+		if (response && response.status < 500 && response.status !== 429) {
+			throw new Error('Session unavailable')
+		}
+		retrying()
+		await waitForRetry(
+			signal,
+			response?.status === 429 ? 60000 : retryDelay(attempts++)
+		)
+	}
 }
