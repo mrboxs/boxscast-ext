@@ -1,42 +1,82 @@
 # Boxscast
 
-Show Spotify Desktop playback in OBS using Spicetify, Void and Cloudflare Durable Objects.
+Show the current Spotify Desktop track in OBS. A Spicetify extension sends playback updates to a private room. An OBS Browser Source displays the title, artists, cover and progress on a transparent 480 × 120 canvas. Audio stays in Spotify.
+
+[Privacy policy](https://boxscast-ext.isntboxs.workers.dev/privacy) · [Self-hosting](docs/self-hosting.md) · [Compatibility](docs/compatibility.md) · [MIT license](LICENSE)
+
+## Install from source
+
+You need Spotify Desktop with [Spicetify](https://spicetify.app/) already applied, OBS Studio with Browser Source, and [Vite+](https://viteplus.dev/) for the build. The default build uses the hosted service at `https://boxscast-ext.isntboxs.workers.dev`. You can also [use your own server](docs/self-hosting.md).
+
+1. From the repository root, run the following commands.
+
+   ```sh
+   vp install
+   vp run build:extension
+   spicetify -c
+   ```
+
+2. Find the directory containing the configuration file printed by `spicetify -c`. Copy `dist/extension/boxscast.js` into its `Extensions` subdirectory.
+
+3. Enable the extension. Applying the configuration restarts Spotify.
+
+   ```sh
+   spicetify config extensions boxscast.js
+   spicetify apply
+   ```
 
 ## Connect OBS
 
-1. Run `vp install` and `vp run build:extension`. Copy `dist/extension/boxscast.js` into the Spicetify `Extensions` directory alongside the config reported by `spicetify -c`.
-2. Run `spicetify config extensions boxscast.js` and `spicetify apply`. Spotify will restart.
-3. In the Spotify profile menu, open **Boxscast → Overlay settings** and enable **Broadcast now playing**. After connecting, choose **Copy OBS URL**.
-4. Add a Browser Source in OBS, paste the entire URL including the fragment after `#`, and set its size to 480 × 120. The overlay is transparent until Spotify plays a music track.
+1. In Spotify, open **Profile → Boxscast → Overlay settings**. Preview the design before sharing playback.
+2. Turn on **Broadcast now playing**. When the status reads **Connected**, select **Copy OBS URL**.
+3. In OBS, choose **Sources → + → Browser**. Leave **Local file** off. Paste the entire URL, including the part after `#`. Set the width to **480** and height to **120**.
+4. Play a Spotify music track. Ads, local files and podcast episodes clear the overlay.
 
-## Overlay settings
+**Keep the URL private.** Anyone with the complete link can see current and future broadcasts to this room. If you expose it, select **Reset URL**, confirm and replace the URL in each OBS source. Resetting disconnects existing viewers. Turning broadcasting off stops updates but keeps the link valid.
 
-Preview the current track even when broadcasting is off. A sample appears when Spotify has no supported track. The preview stays visible while paused so you can adjust the design.
+## Customize the overlay
 
-Choose Album for cover-based colors, Midnight for a dark background, Paper for a light background, Clear for a transparent background, or Liquid Glass for a translucent panel with reflective edges. OBS keeps the scene behind the glass sharp. Select Auto or a custom accent, toggle the album cover and progress bar, and choose whether to hide the overlay after 5, 10 or 30 seconds of pause or keep it visible.
+| Theme        | Appearance                                                               |
+| ------------ | ------------------------------------------------------------------------ |
+| Album        | Background and automatic accent based on the cover                       |
+| Midnight     | Dark background                                                          |
+| Paper        | Light background with dark text                                          |
+| Clear        | Transparent background with text shadows                                 |
+| Liquid Glass | Translucent panel with reflective edges. The scene behind it stays sharp |
 
-Changes are saved locally and sent with playback while connected. Existing OBS links keep working. Restore defaults resets only the appearance.
+Choose an automatic or custom accent and toggle the album cover and progress bar. **Hide when paused** supports 5, 10 or 30 seconds. **Never** keeps a paused track visible while connected. The settings preview stays visible when paused and shows a sample if no supported track is available.
 
-Broadcasting starts disabled. Turning it on sends track ID, Spotify artwork ID, title, artists, duration, position, playback status, timestamp and appearance settings to the configured Worker. OBS loads the cover directly from Spotify’s image CDN. Spotify remembers the toggle across restarts. Turn it off to disconnect. Ads, local files and episodes clear the overlay.
+Spotify saves your preferences for each server. Appearance changes reach connected viewers automatically. **Restore defaults** resets the appearance and leaves the room URL alone.
 
-Treat the OBS URL as private. Anyone with the link can view playback. **Reset OBS URL** disconnects current viewers and invalidates the old link. Copy the replacement into OBS. The Phase 1 URL at `/overlay/local` is retired.
+## Troubleshooting
 
-## Sessions
+| Symptom                                   | What to check                                                                                                                               |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Boxscast is missing from the profile menu | Check the filename and the `Extensions` directory next to the active Spicetify config. Run `spicetify apply` again.                         |
+| Preview works but OBS is blank            | Check **Connected**, play a music track and paste a fresh copy of the complete URL. The preview also works offline with sample data.        |
+| Connection says Reconnecting              | Leave broadcasting on while the connection recovers. After a rate limit, allow a minute before trying again.                                |
+| Room expired                              | Enable broadcasting again and replace the old OBS URL. Rooms become eligible for cleanup after 90 days without an authenticated connection. |
+| OBS still shows an older overlay version  | Refresh the Browser Source once. Keep the same URL unless it was reset or expired.                                                          |
 
-The extension creates a room with `POST /api/sessions`. It stores both credentials in Spotify's local storage for that server. There is no account recovery. Clearing storage loses access to the room. The server persists token hashes, an expiry deadline and the last URL reset timestamp in the room's Durable Object. Playback lives on the active publisher's socket attachment. No listening history is stored.
+Before reporting a problem, check the [desktop test steps](docs/compatibility.md). Remove private URLs and credentials from screenshots and logs.
 
-Both clients authenticate in their first WebSocket message. The latest publisher replaces an older one. Viewers receive a snapshot, compute progress locally and clear stale playing tracks after 65 seconds. The publisher sends changes and seek corrections, with a 30-second sync only while playing. When paused, the extension clears the snapshot once after the selected delay. Never keeps the paused track visible until it changes or the connection closes. Idle sessions send no periodic playback messages. Reconnects use exponential backoff with jitter.
+## Update or remove
 
-Rooms become eligible for cleanup after 90 days without an authenticated Spotify or OBS connection. A connected source keeps its room, even when paused. The cleanup index contains only room IDs and check times. Older rooms enter the index on their next authenticated disconnect. If a room expires, enable broadcasting again, copy the new OBS URL and replace the old one in OBS. Appearance preferences stay local.
+To update, rebuild the extension, overwrite the installed `boxscast.js` and run `spicetify apply`. Keep the same server origin to reuse your room.
 
-See [Cloudflare capacity and cost](docs/cloudflare-cost.md) for connection limits, usage estimates and verification.
+To remove Boxscast, reset the URL first if you shared it. Turn broadcasting off, remove the Browser Source, then run the [Spicetify removal commands](https://spicetify.app/docs/customization/extensions/). The trailing minus sign removes the extension from the configuration.
+
+```sh
+spicetify config extensions boxscast.js-
+spicetify apply
+```
+
+You can now delete the installed `boxscast.js`. Uninstalling does not immediately delete room data. See the [privacy policy](PRIVACY.md) for retention and contact details.
 
 ## Development
 
-The extension defaults to https://boxscast-ext.isntboxs.workers.dev. To use a local server, run `vp run dev` and build the extension in another terminal with `BOXSCAST_ORIGIN=http://127.0.0.1:5173 vp run build:extension`. Copy the resulting file and refresh Spicetify. Each origin has its own opt-in and session.
+Run `vp check`, `vp test`, `vp run build` and `vpx tests/bundle.ts`. For the local Worker, deployment instructions and room tests, see [Self-hosting](docs/self-hosting.md). See [Cloudflare capacity and cost](docs/cloudflare-cost.md) for usage assumptions and limits.
 
-Run `vp check`, `vp test` and `vp run build`. For integration tests, run `vpx tests/rooms.ts` against the local server. Passing an explicit origin runs the same checks on that backend and creates two rooms with synthetic data.
+## License
 
-See [Compatibility checks](docs/compatibility.md) for the bundled extension test, operating system matrix and desktop checklist.
-
-Deploy with `vpx void deploy --platform cloudflare` after checking the account with `vpx void cloudflare status`. To use another deployment, set `BOXSCAST_ORIGIN` to its HTTPS origin when building the extension.
+Boxscast code is available under the [MIT license](LICENSE). The extension includes notices for Preact and Void. Third-party software, fonts, album art and music retain their respective licenses and rights. Boxscast is an independent project and is not affiliated with Spotify or OBS.

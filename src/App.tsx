@@ -84,9 +84,17 @@ export default function App() {
 		<main className="p-6">
 			<h1 className="text-xl font-semibold">Boxscast</h1>
 			<p>
-				In Spotify, open your profile menu, select Boxscast and copy the OBS
-				URL.
+				In Spotify, open Profile → Boxscast → Overlay settings. Turn on
+				broadcasting and copy the OBS URL.
 			</p>
+			<nav className="mt-3 flex gap-4 text-sm">
+				<a className="underline" href="/privacy">
+					Privacy policy
+				</a>
+				<a className="underline" href="/licenses">
+					Licenses
+				</a>
+			</nav>
 		</main>
 	)
 }

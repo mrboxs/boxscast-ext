@@ -6,6 +6,17 @@ import { setImmediate } from 'node:timers/promises'
 import { runInNewContext } from 'node:vm'
 
 const script = readFileSync('dist/extension/boxscast.js', 'utf8')
+for (const file of [
+	'LICENSE',
+	'node_modules/preact/LICENSE',
+	'node_modules/void/LICENSE',
+]) {
+	const notice = readFileSync(file, 'utf8').trim().replaceAll('\r\n', '\n')
+	assert(
+		script.replaceAll('\r\n', '\n').includes(notice),
+		'Missing notice from ' + file
+	)
+}
 const origin =
 	process.env.BOXSCAST_ORIGIN ?? 'https://boxscast-ext.isntboxs.workers.dev'
 const key = 'boxscast:' + new URL(origin).origin

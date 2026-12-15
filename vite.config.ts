@@ -34,6 +34,7 @@ const lintJsPlugins = [
 // https://vite.dev/config/
 export default defineConfig({
 	publicDir: false,
+	build: { license: { fileName: 'third-party-licenses.txt' } },
 	pack: {
 		define: {
 			__BOXSCAST_ORIGIN__: JSON.stringify(
@@ -70,7 +71,19 @@ export default defineConfig({
 			onlyBundle: ['void', 'preact'],
 			alwaysBundle: ['react', 'react-dom/client', /^void\//, /^preact(?:\/|$)/],
 		},
-		outputOptions: { entryFileNames: 'boxscast.js', codeSplitting: false },
+		outputOptions: {
+			entryFileNames: 'boxscast.js',
+			codeSplitting: false,
+			// Spicetify installs only the JS file, so keep notices in the bundle.
+			banner:
+				'/*!\n' +
+				['LICENSE', 'node_modules/preact/LICENSE', 'node_modules/void/LICENSE']
+					.map((file) =>
+						readFileSync(resolve(import.meta.dirname, file), 'utf8').trim()
+					)
+					.join('\n\n') +
+				'\n*/',
+		},
 	},
 	staged: {
 		'*': 'vp check --fix',

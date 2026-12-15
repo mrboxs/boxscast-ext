@@ -2,6 +2,7 @@
 	"name": "boxscast-ext",
 	"version": "0.0.0",
 	"private": true,
+	"license": "MIT",
 	"type": "module",
 	"scripts": {
 		"build": "void prepare && tsc -b && vp pack && vp build && void prepare",
