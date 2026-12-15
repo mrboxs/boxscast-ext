@@ -2,6 +2,21 @@
 import { defineConfig } from 'void/config'
 
 export default defineConfig({
+	routing: { notFound: 'single-page-application' },
+	cloudflare: {
+		ratelimits: [
+			{
+				name: 'SESSION_LIMIT',
+				namespace_id: '582013',
+				simple: { limit: 10, period: 60 },
+			},
+			{
+				name: 'SOCKET_LIMIT',
+				namespace_id: '582014',
+				simple: { limit: 60, period: 60 },
+			},
+		],
+	},
 	worker: {
 		compatibility_date: '2026-03-24',
 	},

@@ -1,0 +1,146 @@
+import { defineRoom, type RoomController } from 'void/ws'
+import { z } from 'zod'
+import { allowedOrigin, digest, token } from '../../server/credentials'
+import {
+	clientMessage,
+	serverMessage,
+	type ServerMessage,
+	type Track,
+} from '../../shared/protocol'
+import { positionAt } from '../../shared/playback'
+
+type Keys = { publisher: string; viewer: string }
+type Peer =
+	| {
+			role: 'publisher'
+			track: Track | null
+			sequence: number
+			windowStart: number
+			count: number
+	  }
+	| { role: 'viewer' }
+function peer(state: unknown) {
+	// Only this room writes socket attachments.
+	return state as Peer | undefined
+}
+
+function snapshot(track: Track | null) {
+	const now = Date.now()
+	return {
+		type: 'playback' as const,
+		track: track && {
+			...track,
+			positionMs: positionAt(track, now),
+			updatedAt: now,
+		},
+	}
+}
+
+async function publish(
+	room: RoomController<ServerMessage>,
+	track: Track | null
+) {
+	const event = snapshot(track)
+	for (const client of room.getConnections()) {
+		if (peer(client.state)?.role === 'viewer') await client.send(event)
+	}
+}
+
+export default defineRoom({
+	messages: { client: clientMessage, server: serverMessage },
+	actions: {
+		async initialize({ storage }, publisher: string, viewer: string) {
+			if (await storage.get('keys')) throw new Error('Room already exists')
+			await storage.put('keys', { publisher, viewer })
+		},
+	},
+	async onBeforeConnect({ request, params, env }) {
+		if (!allowedOrigin(request) || !z.uuid().safeParse(params.id).success) {
+			return new Response(null, { status: 403 })
+		}
+		const { success } = await env.SOCKET_LIMIT.limit({
+			key: request.headers.get('CF-Connecting-IP') ?? 'local',
+		})
+		if (!success) return new Response(null, { status: 429 })
+	},
+	onConnect({ connection, room }) {
+		const id = connection.id
+		setTimeout(() => {
+			const pending = room.getConnection(id)
+			if (pending && !pending.state) {
+				pending.close(4401, 'Authentication timeout')
+			}
+		}, 8000)
+	},
+	async onMessage({ room, connection, storage }, event) {
+		const state = peer(connection.state)
+		if (!state && event.type === 'auth') {
+			const hash = await digest(event.token)
+			const keys = await storage.get<Keys>('keys')
+			if (!keys || connection.state) {
+				return connection.close(4401, 'Invalid session')
+			}
+			if (hash === keys.viewer) {
+				connection.setState({ role: 'viewer' })
+				await connection.send({ type: 'ready', role: 'viewer' })
+				for (const client of room.getConnections()) {
+					const current = peer(client.state)
+					if (current?.role === 'publisher') {
+						return connection.send(snapshot(current.track))
+					}
+				}
+				return connection.send(snapshot(null))
+			}
+			if (hash !== keys.publisher) {
+				return connection.close(4401, 'Invalid session')
+			}
+			for (const client of room.getConnections()) {
+				if (peer(client.state)?.role === 'publisher') {
+					client.setState(null)
+					client.close(4409, 'Publisher replaced')
+				}
+			}
+			connection.setState({
+				role: 'publisher',
+				sequence: 0,
+				track: null,
+				count: 0,
+				windowStart: Date.now(),
+			})
+			return connection.send({ type: 'ready', role: 'publisher' })
+		}
+		if (state?.role !== 'publisher' || event.type === 'auth') {
+			return connection.close(4403, 'Forbidden')
+		}
+		const now = Date.now()
+		if (now - state.windowStart >= 1000) {
+			state.windowStart = now
+			state.count = 0
+		}
+		if (++state.count > 20) return connection.close(4429, 'Too many messages')
+		connection.setState(state)
+		if (event.type === 'rotate') {
+			const viewerToken = token()
+			const viewer = await digest(viewerToken)
+			const keys = await storage.get<Keys>('keys')
+			if (!keys || !connection.state) {
+				return connection.close(4401, 'Invalid session')
+			}
+			await storage.put('keys', { ...keys, viewer })
+			for (const client of room.getConnections()) {
+				if (peer(client.state)?.role === 'viewer') {
+					client.setState(null)
+					client.close(4401, 'URL revoked')
+				}
+			}
+			return connection.send({ type: 'rotated', viewerToken })
+		}
+		if (event.sequence <= state.sequence) return
+		const track = event.track && { ...event.track, updatedAt: now }
+		connection.setState({ ...state, track, sequence: event.sequence })
+		await publish(room, track)
+	},
+	async onClose({ connection, room }) {
+		if (peer(connection.state)?.role === 'publisher') await publish(room, null)
+	},
+})

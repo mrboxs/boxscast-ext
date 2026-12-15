@@ -23,5 +23,14 @@
 		"erasableSyntaxOnly": true,
 		"noFallthroughCasesInSwitch": true
 	},
-	"include": ["src", "routes", "db", ".void/*.d.ts"]
+	"include": [
+		"globals.d.ts",
+		"extension",
+		"shared",
+		"server",
+		"src",
+		"routes",
+		"db",
+		".void/*.d.ts"
+	]
 }

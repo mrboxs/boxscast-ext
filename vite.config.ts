@@ -33,6 +33,22 @@ const lintJsPlugins = [
 // https://vite.dev/config/
 export default defineConfig({
 	publicDir: false,
+	pack: {
+		define: {
+			__BOXSCAST_ORIGIN__: JSON.stringify(
+				process.env.BOXSCAST_ORIGIN ??
+					'https://boxscast-ext.isntboxs.workers.dev'
+			),
+		},
+		entry: { boxscast: 'extension/index.ts' },
+		format: 'iife',
+		platform: 'browser',
+		target: 'es2022',
+		dts: false,
+		outDir: 'dist/extension',
+		deps: { onlyBundle: ['void'], alwaysBundle: [/^void\//] },
+		outputOptions: { entryFileNames: 'boxscast.js', codeSplitting: false },
+	},
 	staged: {
 		'*': 'vp check --fix',
 	},
@@ -175,10 +191,7 @@ export default defineConfig({
 			'unicorn/throw-new-error': 'error',
 		},
 	},
-	devtools: {
-		// Remove this `apply` property to enable devtools for build as well
-		apply: 'serve',
-	},
+	devtools: false,
 	plugins: lazyPlugins(() => [
 		react(),
 		babel({ presets: [reactCompilerPreset()] }),
