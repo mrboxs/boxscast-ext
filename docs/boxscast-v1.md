@@ -1,0 +1,228 @@
+# Boxscast V1 — Web configuration transition
+
+**Release target** — Web configuration is the planned first public release of Boxscast. This document records the agreed scope and proposed implementation. Work starts from Phase 5C (`b077f41`). TRANS-6 produces a release candidate for review. Branding, release preparation and production deployment remain separate steps.
+
+**Product goal** — Give users the same overlay and appearance controls they have today, with settings in the browser and a small Spicetify popup. Keep one room, one overlay and one active configuration. Users can get started without registering an account.
+
+**Roadmap boundary** — Complete this transition before EXP-0. The [Boxscast Studio experiment](boxscast-studio.md) remains a separate future plan. Its local prototype is independent of the V1 release.
+
+## User experience
+
+### Spotify extension
+
+Open **Profile → Boxscast** to see connection status, **Connect** or **Disconnect**, and **Open Dashboard**. Broadcasting starts off for new users. Connecting opts into playback sharing. Remember that choice across restarts and reconnect automatically after temporary failures.
+
+The extension reads supported Spotify metadata, publishes playback, manages the publisher session and initiates browser pairing. Move preview, appearance controls and OBS URL management to the website. Opening the website must never start broadcasting on its own.
+
+### Web configuration
+
+Use a single responsive page with connection status, preview, appearance controls and OBS Browser Source actions. Keep all five themes and the existing defaults.
+
+| Control          | Options                                        | Default   |
+| ---------------- | ---------------------------------------------- | --------- |
+| Theme            | Album, Midnight, Paper, Clear, Liquid Glass    | Album     |
+| Accent           | Auto, five existing swatches, custom hex color | Auto      |
+| Album cover      | On or off                                      | On        |
+| Progress bar     | On or off                                      | On        |
+| Hide when paused | Never, 5, 10 or 30 seconds                     | 5 seconds |
+
+Include **Restore defaults**, **Copy OBS URL** and **Reset URL** with confirmation. Reuse the current renderer for both live and sample previews. Label the preview mode and show the 480 × 120 px source dimensions.
+
+Apply each edit to the preview immediately. Autosave valid changes and synchronize them to OBS without a manual Save or Publish action. Show Saving, Saved and Sync failed states. Only show Saved after server acknowledgement. Keep failed edits visible and offer a retry.
+
+### User journeys
+
+1. **First connection** — Install the extension, connect, open the dashboard, pair automatically, customize the overlay and copy the URL into an OBS Browser Source.
+2. **Returning user** — Restore a valid dashboard session, load the saved configuration and apply edits to the same OBS URL.
+3. **Before connecting** — Show onboarding and a sample preview. Explain how to connect through Spotify. No room access or live playback is required for the sample.
+4. **Spotify disconnected** — A paired browser with a valid session can still edit, save and manage the OBS URL. Show sample data in the dashboard only. Resume with the latest saved settings when Spotify reconnects.
+5. **Dashboard closed** — Spotify and OBS keep working independently. OBS remains transparent outside the overlay and clears when sharing stops.
+
+The current extension can preview a real track locally while broadcasting is off. A separate website cannot read that local state directly. V1 uses sample data in this case to preserve opt-in sharing.
+
+## Architecture
+
+Separate playback from configuration so a song change cannot overwrite a theme and a theme change needs no new Spotify event.
+
+| Component           | Responsibility                                                                                                 |
+| ------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Spicetify publisher | Track changes, seeking, play/pause, periodic corrections, unsupported-content filtering, pairing and reconnect |
+| Web dashboard       | Live or sample preview, appearance editing, autosave, sync feedback and viewer URL management                  |
+| Void room           | Authenticate clients, isolate roles, retain configuration, track playback timing and synchronize subscribers   |
+| Shared renderer     | Render the existing themes, accent, artwork, progress, animations and pause visibility                         |
+| OBS viewer          | Load initial state, apply updates and reconnect using the existing viewer URL                                  |
+
+### Data contracts
+
+At the baseline, `track.appearance` travels with playback and the publisher uses `hideAfter` to clear paused tracks. Move appearance into its own versioned document. Reuse the existing [Appearance type, validator and defaults](../shared/appearance.ts). The proposed contracts are illustrative.
+
+```ts
+type PlaybackTrack = {
+	id: string
+	title: string
+	artist: string
+	artworkId?: string
+	durationMs: number
+	positionMs: number
+	playing: boolean
+	updatedAt: number
+}
+
+type OverlayConfig = {
+	schemaVersion: 1
+	appearance: Appearance
+}
+
+type SavedConfig = {
+	revision: number
+	updatedAt: number
+	config: OverlayConfig
+}
+```
+
+Use a nullable track to signal cleared playback. Keep server revision numbers separate from the document schema version. Pass track and appearance independently to the existing NowPlaying component. A later Studio schema can migrate V1 themes into templates.
+
+### Storage and lifetime
+
+Start with existing room storage. Evaluate the cost before adding any new service.
+
+| State                      | Proposed storage and lifetime                                                                       |
+| -------------------------- | --------------------------------------------------------------------------------------------------- |
+| Playback and pause timing  | Active publisher state only. Clear on disconnect or unsupported content. Keep no listening history. |
+| Configuration and revision | Persistent room storage until room cleanup. Survive browser, Spotify and OBS restarts.              |
+| Publisher credential       | Spotify local storage. Keep the corresponding hash on the server.                                   |
+| Editor access              | Expiring browser session with server-side revocation.                                               |
+| Pairing credential         | Short-lived, single-use room state.                                                                 |
+| Viewer access              | Persistent OBS URL until reset or room expiry. Resolve credential recovery in TRANS-0.              |
+
+Integrate configuration and editor sessions into existing room cleanup. Decide how authenticated editor activity affects the current 90-day inactivity policy. Measure storage operations, connection limits and hibernation behavior against the [Cloudflare cost model](cloudflare-cost.md).
+
+### Pairing and permissions
+
+A connected publisher requests a short-lived pairing credential when the user opens the dashboard. The browser exchanges it once for an editor session scoped to that room. Keep the publisher token in Spotify. Allow fresh pairing from the extension when a browser changes or its session expires.
+
+| Role      | Allowed operations                                                                |
+| --------- | --------------------------------------------------------------------------------- |
+| Publisher | Send playback and initiate dashboard pairing                                      |
+| Editor    | Read playback and configuration, update configuration, copy and reset the OBS URL |
+| Viewer    | Read playback and configuration for rendering                                     |
+
+**Decision required in TRANS-0** — The server currently stores a hash of the viewer token. The extension holds the original. A hash cannot recreate the existing URL. Design how an authorized editor obtains the URL after pairing, including on a new browser, and how resets invalidate stale copies. Verify that copying works while Spotify is disconnected. Avoid silently rotating existing URLs during migration.
+
+### Synchronization
+
+Proposed messages extend the [existing protocol](../shared/protocol.ts). Finalize names and compatibility during TRANS-0.
+
+| Message             | Direction                            | Purpose                                                    |
+| ------------------- | ------------------------------------ | ---------------------------------------------------------- |
+| `auth`, `ready`     | Client ↔ room                        | Authenticate and establish role                            |
+| `playback`          | Publisher → room → editor and viewer | Deliver current track or clear state                       |
+| `config.snapshot`   | Room → editor and viewer             | Load configuration and revision on connection or reconnect |
+| `config.update`     | Editor → room                        | Submit a validated change against a known revision         |
+| `config.updated`    | Room → editor and viewer             | Acknowledge and distribute the persisted revision          |
+| `rotate`, `rotated` | Editor ↔ room                        | Revoke the old viewer URL and issue a replacement          |
+
+- Send playback and configuration snapshots independently, including configuration when no track is active.
+- Debounce rapid color changes, validate writes server-side and enforce rate limits. Persist before acknowledging or broadcasting the new revision.
+- Detect stale revisions from other tabs and reconcile with server state before retrying. Avoid silently overwriting newer edits.
+- Preserve local progress interpolation and existing playback correction intervals. Theme edits must not restart playback or trigger an extra publisher update.
+- Preserve the original pause time across configuration changes and viewer refreshes. Recalculate visibility against elapsed pause time. Switching to Never can reveal a still-paused track immediately.
+- Continue clearing ads, local files and podcast episodes. Never send sample tracks to OBS.
+
+### Frontend boundaries
+
+Keep dashboard UI and session logic separate from the OBS entry point. Share NowPlaying, Marquee, palette and overlay styles across dashboard and viewer. Keep editor dependencies out of OBS and remove renderer dependencies from the extension. Reorganize files incrementally as those boundaries become necessary.
+
+## Migration
+
+Preserve the room ID, publisher credential, broadcast preference and existing OBS URL wherever possible. Import valid local appearance once through a narrowly scoped migration path. Normal publisher updates carry metadata only.
+
+Distinguish an uninitialized room from one whose owner explicitly chose defaults. Import only if no configuration has been saved. Make initialization atomic and retries idempotent so a stale extension cannot overwrite a dashboard edit. Decide when to retire the local copy after successful migration.
+
+Define a compatibility window for old publishers that include appearance and viewers that expect embedded appearance. Test mixed versions, rollback and old-client pause behavior before changing production traffic.
+
+## Delivery roadmap
+
+### T1 — Foundation
+
+#### TRANS-0 — Decisions and baseline
+
+- [ ] Audit playback, appearance, authentication, room cleanup and URL rotation.
+- [ ] Capture existing visuals and behavior in regression tests. Prepare isolated local development.
+- [ ] Specify contracts, role permissions, pairing, URL recovery, session expiry and migration order.
+- [ ] Decide how to support legacy clients and roll back safely.
+
+#### TRANS-1 — Separate playback and configuration
+
+- [ ] Introduce schema V1 and independent renderer inputs, with a temporary compatibility adapter where needed.
+- [ ] Move pause visibility out of publishing while preserving timing, automatic accent and animations.
+- [ ] Test validation, pause deadlines, progress and all existing themes.
+
+**Exit when** the existing overlay renders independent playback and configuration with no visual regressions.
+
+### T2 — Persistence and access
+
+#### TRANS-2 — Room configuration
+
+- [ ] Implement initialization, validation, persistence, revisions and authorized configuration operations.
+- [ ] Add snapshots, change notifications, reconnect handling, rate limits and cleanup.
+- [ ] Test concurrent edits, storage failures, inactive rooms and restarts.
+
+#### TRANS-3 — Dashboard pairing
+
+- [ ] Implement one-time pairing, editor authorization, session restoration, expiry and revocation.
+- [ ] Support new browsers and authorized OBS URL copying and rotation.
+- [ ] Test replay, expired credentials, cross-room access and viewer isolation.
+
+**Exit when** a paired browser can manage a saved configuration and OBS URL even while Spotify is disconnected.
+
+### T3 — User experience
+
+#### TRANS-4 — Web configuration
+
+- [ ] Build the responsive page, status indicator, live and sample previews, and all existing controls.
+- [ ] Add restore defaults, copy URL, reset confirmation, autosave and sync feedback.
+- [ ] Handle loading, disconnected, unpaired, expired and failed states.
+
+#### TRANS-5 — Minimal extension
+
+- [ ] Wire the profile popup to Connect, Disconnect, Open Dashboard and connection status.
+- [ ] Migrate local appearance once. Preserve opt-in, reconnect and metadata filtering.
+- [ ] Remove embedded settings, preview, renderer dependencies and URL controls after dashboard parity is verified.
+- [ ] Check extension bundle size and confirm that routine playback carries no appearance data.
+
+**Exit when** every existing configuration action is available on the website and the extension only manages connection, pairing and playback.
+
+### T4 — Release candidate
+
+#### TRANS-6 — Integration and stabilization
+
+- [ ] Run the acceptance scenarios below and the [compatibility checks](compatibility.md) adapted to V1.
+- [ ] Verify legacy migration, reconnects, room cleanup and Cloudflare usage.
+- [ ] Review permissions, credential handling, privacy, retention and recovery.
+- [ ] Update installation, OBS, self-hosting and privacy documentation before public release.
+
+**Exit when** the complete Spotify → dashboard → OBS workflow passes review and a V1 release candidate is ready.
+
+## V1 acceptance scenarios
+
+| Scenario                                           | Expected result                                                                                |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Fresh install and dashboard visit                  | Broadcasting stays off until Connect. Only sample data appears before sharing.                 |
+| Connect and open dashboard                         | Browser pairs to the correct room and previews live playback.                                  |
+| Change any theme, accent, cover or progress option | Preview and OBS update without a track change. Restore defaults works.                         |
+| Close dashboard or restart Spotify                 | OBS works independently of the dashboard. Reconnecting restores saved settings.                |
+| Switch tracks, seek, pause and resume              | Timing, marquee, accent and animations match the baseline.                                     |
+| Refresh OBS or change theme mid-pause              | Original hide deadline remains intact for all four delay options.                              |
+| Disconnect and edit from a paired browser          | OBS clears. Sample preview and configuration editing work. Reconnect uses the latest settings. |
+| Reset OBS URL                                      | Old viewers disconnect and the old URL fails. The replacement works.                           |
+| Reuse pairing credential or attempt viewer writes  | Unauthorized operations fail without affecting the room.                                       |
+| Expired editor session                             | User can pair again through Spotify.                                                           |
+| Two tabs edit or a save fails                      | Stale updates cannot silently overwrite new settings. Errors are visible and recoverable.      |
+| Upgrade an existing room                           | Local settings migrate once without replacing newer web settings. Verify URL continuity.       |
+
+## Deferred to Studio
+
+V1 excludes freeform canvas editing, drag and drop, layers, custom uploads, multiple overlays, template sharing, accounts and draft/publish workflows. D1 and R2 are outside the initial implementation unless storage requirements change.
+
+Before starting [Studio](boxscast-studio.md), reassess EXP-4 through EXP-6 against the shipped V1 implementation. Reuse pairing, configuration persistence, the publisher, viewer URL management and real-time synchronization where they meet Studio's needs.
