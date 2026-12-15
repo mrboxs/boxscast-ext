@@ -13,7 +13,7 @@ Show Spotify Desktop playback in OBS using Spicetify, Void and Cloudflare Durabl
 
 Preview the current track even when broadcasting is off. A sample appears when Spotify has no supported track. The preview stays visible while paused so you can adjust the design.
 
-Choose Album for cover-based colors, Midnight for a dark background, Paper for a light background or Clear for a transparent background. Select Auto or a custom accent, toggle the album cover and progress bar, and choose whether to hide the overlay after 5, 10 or 30 seconds of pause or keep it visible.
+Choose Album for cover-based colors, Midnight for a dark background, Paper for a light background, Clear for a transparent background, or Liquid Glass for a translucent panel with reflective edges. OBS keeps the scene behind the glass sharp. Select Auto or a custom accent, toggle the album cover and progress bar, and choose whether to hide the overlay after 5, 10 or 30 seconds of pause or keep it visible.
 
 Changes are saved locally and sent with playback while connected. Existing OBS links keep working. Restore defaults resets only the appearance.
 

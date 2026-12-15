@@ -1,4 +1,10 @@
-export const themes = ['Album', 'Midnight', 'Paper', 'Clear'] as const
+export const themes = [
+	'Album',
+	'Midnight',
+	'Paper',
+	'Clear',
+	'Liquid Glass',
+] as const
 export const delays = [0, 5, 10, 30] as const
 
 export type Appearance = {

@@ -64,7 +64,7 @@ try {
 		title: 'Test',
 		artist: 'Example',
 		artworkId: 'a'.repeat(40),
-		appearance: { ...defaults, theme: 'Paper', hideAfter: 10 },
+		appearance: { ...defaults, theme: 'Liquid Glass', hideAfter: 10 },
 		positionMs: 1000,
 		durationMs: 90000,
 		updatedAt: 0,
