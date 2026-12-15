@@ -1,6 +1,6 @@
 # Compatibility checks
 
-The Compatibility workflow runs on pull requests and manual dispatch on Linux, Windows and macOS. Each runner checks the source, runs unit tests, builds both targets and executes the bundled extension against simulated Spicetify and WebSocket APIs. It uses synthetic data and requires no Cloudflare credentials or Spotify account.
+Run these checks locally on Linux, Windows or macOS. They check the source, run unit tests, build both targets and exercise the bundled extension against simulated Spicetify and WebSocket APIs. They use synthetic data and require no Cloudflare credentials or Spotify account.
 
 ## Reproduce locally
 

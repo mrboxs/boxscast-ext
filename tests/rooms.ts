@@ -62,6 +62,12 @@ try {
 	const a = await create()
 	const b = await create()
 	assert.notEqual(a.id, b.id)
+	// A viewer can join before Spotify starts but cannot reset the URL.
+	const early = await join(a.id, a.viewerToken)
+	assert.deepEqual(await early.next(), { type: 'ready', role: 'viewer' })
+	assert.deepEqual(await early.next(), { type: 'playback', track: null })
+	early.send({ type: 'rotate' })
+	await early.expectClose(4403)
 	const publisher = await join(a.id, a.publisherToken)
 	assert.deepEqual(await publisher.next(), { type: 'ready', role: 'publisher' })
 	const track = {
@@ -138,6 +144,10 @@ try {
 	restarted.close()
 	assert.deepEqual(await refreshed.next(), { type: 'playback', track: null })
 	refreshed.close()
+	const idle = await join(a.id, rotated.viewerToken)
+	assert.deepEqual(await idle.next(), { type: 'ready', role: 'viewer' })
+	assert.deepEqual(await idle.next(), { type: 'playback', track: null })
+	idle.close()
 	if (origin === 'http://127.0.0.1:5173') {
 		// Exercise limits only in the local emulator.
 		const waiting = await Promise.all(

@@ -26,6 +26,14 @@ const session = {
 	viewerToken: 'v'.repeat(72),
 }
 const storage = new Map([[key, JSON.stringify(session)]])
+const appearance = {
+	theme: 'Paper',
+	accent: '#123456',
+	artwork: false,
+	progress: true,
+	hideAfter: 30,
+}
+storage.set(key + ':appearance', JSON.stringify(appearance))
 const sockets: Array<Socket> = []
 class Socket extends EventTarget {
 	readyState = 1
@@ -67,6 +75,8 @@ async function launch() {
 		}
 	}
 	const network = new EventTarget()
+	const player = new EventTarget()
+	const item = { uri: 'spotify:track:example', name: 'Signal • テスト' }
 	runInNewContext(script, {
 		window: network,
 		WebSocket: Socket,
@@ -87,20 +97,25 @@ async function launch() {
 				assert.fail(message)
 			},
 			Player: {
-				data: {
-					item: { uri: 'spotify:track:example', name: 'Signal • テスト' },
-				},
+				data: { item },
 				getDuration: () => 180000,
 				getProgress: () => 42000,
 				isPlaying: () => true,
-				addEventListener: () => undefined,
+				addEventListener: player.addEventListener.bind(player),
 			},
 		},
 	})
 	await setImmediate()
 	const toggle = entries.get('Broadcast now playing')
 	assert(toggle)
-	return { toggle, network }
+	return {
+		toggle,
+		network,
+		change(uri: string) {
+			item.uri = uri
+			player.dispatchEvent(new Event('songchange'))
+		},
+	}
 }
 
 const app = await launch()
@@ -114,6 +129,26 @@ assert.equal(
 	JSON.stringify({ type: 'auth', token: session.publisherToken })
 )
 assert.match(first.sent[1], /Signal • テスト/)
+// Phase 5C bundles settings into playback. Keep this fixture for migration.
+const initial = JSON.parse(first.sent[1]) as { track: { appearance: unknown } }
+assert.deepEqual(initial.track.appearance, appearance)
+for (const uri of [
+	'spotify:ad:example',
+	'spotify:local:private',
+	'spotify:episode:example',
+]) {
+	const count = first.sent.length
+	app.change(uri)
+	assert.equal(first.sent.length, count + 1)
+	assert.deepEqual(JSON.parse(first.sent[count]), {
+		type: 'playback',
+		sequence: count,
+		track: null,
+	})
+	app.change('spotify:track:example')
+	assert.equal(first.sent.length, count + 2)
+	assert.match(first.sent[count + 1], /Signal • テスト/)
+}
 app.network.dispatchEvent(new Event('offline'))
 app.network.dispatchEvent(new Event('online'))
 const recovered = sockets[1]

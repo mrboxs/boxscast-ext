@@ -93,9 +93,9 @@ Start with existing room storage. Evaluate the cost before adding any new servic
 | Publisher credential       | Spotify local storage. Keep the corresponding hash on the server.                                   |
 | Editor access              | Expiring browser session with server-side revocation.                                               |
 | Pairing credential         | Short-lived, single-use room state.                                                                 |
-| Viewer access              | Persistent OBS URL until reset or room expiry. Resolve credential recovery in TRANS-0.              |
+| Viewer access              | Persistent OBS URL until reset or room expiry.                                                      |
 
-Integrate configuration and editor sessions into existing room cleanup. Decide how authenticated editor activity affects the current 90-day inactivity policy. Measure storage operations, connection limits and hibernation behavior against the [Cloudflare cost model](cloudflare-cost.md).
+Integrate configuration and editor sessions into existing room cleanup. Count connected, unexpired editors toward the existing 90-day inactivity policy. Measure storage operations, connection limits and hibernation behavior against the [Cloudflare cost model](cloudflare-cost.md).
 
 ### Pairing and permissions
 
@@ -107,20 +107,22 @@ A connected publisher requests a short-lived pairing credential when the user op
 | Editor    | Read playback and configuration, update configuration, copy and reset the OBS URL |
 | Viewer    | Read playback and configuration for rendering                                     |
 
-**Decision required in TRANS-0** — The server currently stores a hash of the viewer token. The extension holds the original. A hash cannot recreate the existing URL. Design how an authorized editor obtains the URL after pairing, including on a new browser, and how resets invalidate stale copies. Verify that copying works while Spotify is disconnected. Avoid silently rotating existing URLs during migration.
+**URL recovery** — [TRANS-0](trans-0.md#copying-the-same-obs-url-with-spotify-offline) specifies a verified one-time import and encrypted recovery copy. Existing URLs remain valid during migration. Implementation follows in TRANS-3.
 
 ### Synchronization
 
-Proposed messages extend the [existing protocol](../shared/protocol.ts). Finalize names and compatibility during TRANS-0.
+Proposed messages extend the [existing protocol](../shared/protocol.ts). See the [TRANS-0 contracts](trans-0.md#trans-1-and-trans-2-contracts) for version negotiation and conflicts.
 
-| Message             | Direction                            | Purpose                                                    |
-| ------------------- | ------------------------------------ | ---------------------------------------------------------- |
-| `auth`, `ready`     | Client ↔ room                        | Authenticate and establish role                            |
-| `playback`          | Publisher → room → editor and viewer | Deliver current track or clear state                       |
-| `config.snapshot`   | Room → editor and viewer             | Load configuration and revision on connection or reconnect |
-| `config.update`     | Editor → room                        | Submit a validated change against a known revision         |
-| `config.updated`    | Room → editor and viewer             | Acknowledge and distribute the persisted revision          |
-| `rotate`, `rotated` | Editor ↔ room                        | Revoke the old viewer URL and issue a replacement          |
+| Message                           | Direction                            | Purpose                                                       |
+| --------------------------------- | ------------------------------------ | ------------------------------------------------------------- |
+| `auth`, `ready`                   | Client ↔ room                        | Authenticate and establish role                               |
+| `publisher.status`                | Room → editor                        | Report publisher presence independently of track availability |
+| `playback`                        | Publisher → room → editor and viewer | Deliver current track or clear state                          |
+| `config.snapshot`                 | Room → editor and viewer             | Load configuration and revision on connection or reconnect    |
+| `config.update`                   | Editor → room                        | Submit a validated change against a known revision            |
+| `config.updated`                  | Room → editor and viewer             | Distribute the persisted revision                             |
+| `config.saved`, `config.conflict` | Room → writing editor                | Acknowledge or reject a specific save by request ID           |
+| `rotate`, `rotated`               | Editor ↔ room                        | Revoke the old viewer URL and issue a replacement             |
 
 - Send playback and configuration snapshots independently, including configuration when no track is active.
 - Debounce rapid color changes, validate writes server-side and enforce rate limits. Persist before acknowledging or broadcasting the new revision.
@@ -137,9 +139,9 @@ Keep dashboard UI and session logic separate from the OBS entry point. Share Now
 
 Preserve the room ID, publisher credential, broadcast preference and existing OBS URL wherever possible. Import valid local appearance once through a narrowly scoped migration path. Normal publisher updates carry metadata only.
 
-Distinguish an uninitialized room from one whose owner explicitly chose defaults. Import only if no configuration has been saved. Make initialization atomic and retries idempotent so a stale extension cannot overwrite a dashboard edit. Decide when to retire the local copy after successful migration.
+Distinguish an uninitialized room from one whose owner explicitly chose defaults. Import only if no configuration has been saved. Make initialization atomic and retries idempotent so a stale extension cannot overwrite a dashboard edit. Keep the local copy through the rollback window.
 
-Define a compatibility window for old publishers that include appearance and viewers that expect embedded appearance. Test mixed versions, rollback and old-client pause behavior before changing production traffic.
+Support legacy publishers and viewers through V1 and at least one subsequent compatible release. Test mixed versions, rollback and old-client pause behavior before changing production traffic.
 
 ## Delivery roadmap
 
@@ -147,10 +149,12 @@ Define a compatibility window for old publishers that include appearance and vie
 
 #### TRANS-0 — Decisions and baseline
 
-- [ ] Audit playback, appearance, authentication, room cleanup and URL rotation.
-- [ ] Capture existing visuals and behavior in regression tests. Prepare isolated local development.
-- [ ] Specify contracts, role permissions, pairing, URL recovery, session expiry and migration order.
-- [ ] Decide how to support legacy clients and roll back safely.
+See the [audit, implementation contracts and local regression run](trans-0.md).
+
+- [x] Audit playback, appearance, authentication, room cleanup and URL rotation.
+- [x] Capture existing visuals and behavior in regression tests. Prepare isolated local development.
+- [x] Specify contracts, role permissions, pairing, URL recovery, session expiry and migration order.
+- [x] Decide how to support legacy clients and roll back safely.
 
 #### TRANS-1 — Separate playback and configuration
 

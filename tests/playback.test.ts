@@ -105,3 +105,38 @@ it('keeps the original expiry when OBS reloads or reconnects', () => {
 		)
 	).toBeNull()
 })
+
+it.each([5, 10, 30] as const)(
+	'keeps the %i second pause deadline across forced appearance updates',
+	(hideAfter) => {
+		const sync = createBroadcastState()
+		const paused = {
+			...track,
+			playing: false,
+			appearance: { ...defaults, hideAfter },
+		}
+		const elapsed = hideAfter * 1000 - 1
+		expect(sync(paused, hideAfter)).toEqual(paused)
+		const edited = {
+			...paused,
+			updatedAt: paused.updatedAt + elapsed,
+			appearance: { ...paused.appearance, progress: false },
+		}
+		expect(sync(edited, hideAfter, true)).toEqual(edited)
+		expect(displayLifetime(edited, elapsed)).toBe(1)
+		expect(
+			sync({ ...edited, updatedAt: edited.updatedAt + 1 }, hideAfter)
+		).toBeNull()
+		expect(displayLifetime(edited, elapsed + 1)).toBe(0)
+	}
+)
+
+it('starts a new pause deadline when the paused track changes', () => {
+	const sync = createBroadcastState()
+	const paused = { ...track, playing: false }
+	sync(paused, 5)
+	const next = { ...paused, id: 'spotify:track:2', updatedAt: 5900 }
+	expect(sync(next, 5)).toEqual(next)
+	expect(sync({ ...next, updatedAt: 6000 }, 5)).toBeUndefined()
+	expect(sync({ ...next, updatedAt: 10900 }, 5)).toBeNull()
+})
