@@ -9,7 +9,18 @@ import {
 } from '../../shared/protocol'
 import { positionAt } from '../../shared/playback'
 
-type Keys = { publisher: string; viewer: string }
+const maxViewers = 8
+const maxPending = 4
+const resetCooldownMs = 5000
+
+// Active timers keep a Durable Object from hibernating. Never persist timer IDs.
+const deadlines = new Map<string, ReturnType<typeof setTimeout>>()
+function clearDeadline(id: string) {
+	clearTimeout(deadlines.get(id))
+	deadlines.delete(id)
+}
+
+type Keys = { publisher: string; viewer: string; rotatedAt?: number }
 type Peer =
 	| {
 			role: 'publisher'
@@ -21,7 +32,7 @@ type Peer =
 	| { role: 'viewer' }
 function peer(state: unknown) {
 	// Only this room writes socket attachments.
-	return state as Peer | undefined
+	return state as Peer | null | undefined
 }
 
 function snapshot(track: Track | null) {
@@ -64,23 +75,39 @@ export default defineRoom({
 		if (!success) return new Response(null, { status: 429 })
 	},
 	onConnect({ connection, room }) {
+		// Count after acceptance so simultaneous upgrades see each other.
+		const waiting = [...room.getConnections()].filter((client) => !client.state)
+		if (waiting.length > maxPending) return connection.close(4429, 'Room busy')
 		const id = connection.id
-		setTimeout(() => {
-			const pending = room.getConnection(id)
-			if (pending && !pending.state) {
-				pending.close(4401, 'Authentication timeout')
-			}
-		}, 8000)
+		deadlines.set(
+			id,
+			setTimeout(() => {
+				deadlines.delete(id)
+				const pending = room.getConnection(id)
+				if (pending && !pending.state) {
+					pending.close(4401, 'Authentication timeout')
+				}
+			}, 8000)
+		)
 	},
 	async onMessage({ room, connection, storage }, event) {
 		const state = peer(connection.state)
-		if (!state && event.type === 'auth') {
+		if (deadlines.has(connection.id) && event.type === 'auth') {
+			clearDeadline(connection.id)
+			// Claim the one authentication attempt before awaiting the digest.
+			connection.setState(null)
 			const hash = await digest(event.token)
 			const keys = await storage.get<Keys>('keys')
-			if (!keys || connection.state) {
+			if (!keys || !room.getConnection(connection.id)) {
 				return connection.close(4401, 'Invalid session')
 			}
 			if (hash === keys.viewer) {
+				const viewers = [...room.getConnections()].filter(
+					(client) => peer(client.state)?.role === 'viewer'
+				)
+				if (viewers.length >= maxViewers) {
+					return connection.close(4429, 'Viewer limit reached')
+				}
 				connection.setState({ role: 'viewer' })
 				await connection.send({ type: 'ready', role: 'viewer' })
 				for (const client of room.getConnections()) {
@@ -118,15 +145,21 @@ export default defineRoom({
 			state.count = 0
 		}
 		if (++state.count > 20) return connection.close(4429, 'Too many messages')
-		connection.setState(state)
 		if (event.type === 'rotate') {
+			connection.setState(state)
 			const viewerToken = token()
 			const viewer = await digest(viewerToken)
 			const keys = await storage.get<Keys>('keys')
-			if (!keys || !connection.state) {
+			if (!keys || peer(connection.state)?.role !== 'publisher') {
 				return connection.close(4401, 'Invalid session')
 			}
-			await storage.put('keys', { ...keys, viewer })
+			if (
+				keys.rotatedAt !== undefined &&
+				now - keys.rotatedAt < resetCooldownMs
+			) {
+				return connection.close(4429, 'URL reset cooldown')
+			}
+			await storage.put('keys', { ...keys, viewer, rotatedAt: now })
 			for (const client of room.getConnections()) {
 				if (peer(client.state)?.role === 'viewer') {
 					client.setState(null)
@@ -135,12 +168,16 @@ export default defineRoom({
 			}
 			return connection.send({ type: 'rotated', viewerToken })
 		}
-		if (event.sequence <= state.sequence) return
+		if (event.sequence <= state.sequence) {
+			connection.setState(state)
+			return
+		}
 		const track = event.track && { ...event.track, updatedAt: now }
 		connection.setState({ ...state, track, sequence: event.sequence })
 		await publish(room, track)
 	},
 	async onClose({ connection, room }) {
+		clearDeadline(connection.id)
 		if (peer(connection.state)?.role === 'publisher') await publish(room, null)
 	},
 })

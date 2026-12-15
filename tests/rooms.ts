@@ -54,6 +54,11 @@ async function join(id: string, token?: string) {
 }
 
 try {
+	const denied = await fetch(origin + '/api/sessions', {
+		method: 'POST',
+		headers: { Origin: 'https://example.invalid' },
+	})
+	assert.equal(denied.status, 403)
 	const a = await create()
 	const b = await create()
 	assert.notEqual(a.id, b.id)
@@ -109,6 +114,35 @@ try {
 	assert(fresh.type === 'playback' && fresh.track?.title === 'Test')
 	replacement.close()
 	assert.deepEqual(await live.next(), { type: 'playback', track: null })
+	if (origin === 'http://127.0.0.1:5173') {
+		// Exercise limits only in the local emulator.
+		const waiting = await Promise.all(
+			Array.from({ length: 4 }, () => join(b.id))
+		)
+		await (await join(b.id)).expectClose(4429)
+		for (const pending of waiting) await pending.expectClose(4401)
+		const owner = await join(b.id, b.publisherToken)
+		await owner.next()
+		for (let i = 0; i < 8; i++) {
+			const screen = await join(b.id, b.viewerToken)
+			assert.deepEqual(await screen.next(), { type: 'ready', role: 'viewer' })
+			await screen.next()
+		}
+		await (await join(b.id, b.viewerToken)).expectClose(4429)
+		owner.send({ type: 'rotate' })
+		const reset = await owner.next()
+		assert(reset.type === 'rotated')
+		owner.send({ type: 'rotate' })
+		await owner.expectClose(4429)
+		const check = await join(b.id, reset.viewerToken)
+		assert.deepEqual(await check.next(), { type: 'ready', role: 'viewer' })
+		const fast = await join(b.id, b.publisherToken)
+		await fast.next()
+		for (let i = 0; i < 21; i++) {
+			fast.send({ type: 'playback', track: null, sequence: 1 })
+		}
+		await fast.expectClose(4429)
+	}
 	process.stdout.write('Room checks passed\n')
 } finally {
 	for (const socket of clients) socket.close()

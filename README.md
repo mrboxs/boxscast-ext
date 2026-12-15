@@ -23,9 +23,11 @@ Treat the OBS URL as private. Anyone with the link can view playback. **Reset OB
 
 ## Sessions
 
-The extension creates a room with `POST /api/sessions`. It stores both credentials in Spotify's local storage for that server. There is no account recovery. Clearing storage loses access to the room. The server persists token hashes in the room's Durable Object. Playback lives on the active publisher's socket attachment. No listening history is stored.
+The extension creates a room with `POST /api/sessions`. It stores both credentials in Spotify's local storage for that server. There is no account recovery. Clearing storage loses access to the room. The server persists token hashes and the last URL reset timestamp in the room's Durable Object. Playback lives on the active publisher's socket attachment. No listening history is stored.
 
 Both clients authenticate in their first WebSocket message. The latest publisher replaces an older one. Viewers receive a snapshot, compute progress locally and clear stale playback after 65 seconds. The publisher sends changes, seek corrections and a 30-second sync. Reconnects use exponential backoff with jitter.
+
+See [Cloudflare capacity and cost](docs/cloudflare-cost.md) for connection limits, usage estimates and verification.
 
 ## Development
 
