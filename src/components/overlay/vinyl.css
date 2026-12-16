@@ -1,0 +1,58 @@
+.vinyl-slot {
+	position: relative;
+	flex: none;
+	width: var(--cover-width);
+	aspect-ratio: 1;
+}
+.vinyl-slot .sleeve {
+	width: 100%;
+}
+.vinyl-slot .sleeve img {
+	transition: none;
+}
+.vinyl-slide {
+	position: absolute;
+	inset: 0;
+}
+.vinyl-disc {
+	position: absolute;
+	inset: 2%;
+	border-radius: 50%;
+	background:
+		repeating-radial-gradient(
+			circle closest-side,
+			#0003 0 0.5px,
+			#fff2 1px,
+			transparent 2px
+		),
+		conic-gradient(
+			from 25deg,
+			#0002,
+			#fff7 35deg,
+			#0003 62deg,
+			transparent 140deg,
+			#fff5 210deg,
+			#0003 250deg,
+			#0002
+		),
+		rgb(var(--cover));
+	box-shadow:
+		inset 0 0 0 1px #fff5,
+		inset 0 0 4px #0009;
+}
+.vinyl-label {
+	position: absolute;
+	inset: 30%;
+	width: 40%;
+	height: 40%;
+	object-fit: cover;
+	border-radius: 50%;
+	box-shadow: 0 0 0 1px #0004;
+}
+.vinyl-disc::after {
+	content: '';
+	position: absolute;
+	inset: 47%;
+	border-radius: 50%;
+	background: #151515;
+}

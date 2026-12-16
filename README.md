@@ -48,7 +48,7 @@ Choose **Disconnect** to clear the overlay. To edit while Spotify is closed, boo
 | Clear        | Transparent background with text shadows                                 |
 | Liquid Glass | Translucent panel with reflective edges. The scene behind it stays sharp |
 
-Choose an automatic or custom accent and toggle the album cover and progress bar. **Hide when paused** supports 5, 10 or 30 seconds. **Never** keeps a paused track visible while connected. The settings preview stays visible when paused and shows a sample if no supported track is available.
+Choose an automatic or custom accent and toggle the album cover, vinyl record and progress bar independently. **Vinyl** is off by default. During playback the record slides halfway out of the cover and turns once every five seconds. With the cover off, the record appears on its own. It stops and disappears on pause. **Hide when paused** supports 5, 10 or 30 seconds. **Never** keeps a paused track visible while connected. The settings preview stays visible when paused and shows a sample if no supported track is available.
 
 On upgrade, Boxscast imports your previous Spotify settings once if the room has no saved configuration. Existing dashboard settings take priority. Use the dashboard to adjust all appearance settings. Changes preview immediately. Wait for **Saved** before closing the tab. Choose **Retry** after a failed save. If another tab changed the settings, choose **Use my changes** or **Use saved version**.
 

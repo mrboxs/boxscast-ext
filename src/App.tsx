@@ -1,6 +1,11 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { joinRoom } from '../shared/connection'
-import { AnimatePresence, MotionConfig, motion } from 'motion/react'
+import {
+	AnimatePresence,
+	MotionConfig,
+	motion,
+	useMotionValue,
+} from 'motion/react'
 import { BrandLogo } from './components/BrandLogo'
 import { NowPlaying } from './components/overlay/NowPlaying'
 import './components/overlay/overlay.css'
@@ -26,6 +31,7 @@ export default function App() {
 }
 
 function OverlayPage() {
+	const rotation = useMotionValue(0)
 	const [appearance, setAppearance] = useState(defaults)
 	const [track, setTrack] = useState<Track | null>(null)
 	useEffect(() => {
@@ -54,13 +60,17 @@ function OverlayPage() {
 						{track && (
 							<motion.div
 								className="overlay-transition"
-								key={track.id}
+								key="now-playing"
 								initial={{ opacity: 0, y: 8 }}
 								animate={{ opacity: 1, y: 0 }}
 								exit={{ opacity: 0, y: -6 }}
 								transition={{ duration: 0.24, ease: 'easeOut' }}
 							>
-								<NowPlaying track={track} appearance={appearance} />
+								<NowPlaying
+									track={track}
+									appearance={appearance}
+									rotation={rotation}
+								/>
 							</motion.div>
 						)}
 					</AnimatePresence>

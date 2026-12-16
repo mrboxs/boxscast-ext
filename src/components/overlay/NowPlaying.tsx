@@ -1,16 +1,55 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import {
+	useEffect,
+	useState,
+	useSyncExternalStore,
+	type CSSProperties,
+} from 'react'
 import type { Appearance } from '../../../shared/appearance'
 import type { Track } from '../../../shared/protocol'
 import { positionAt } from '../../../shared/playback'
+import type { MotionValue } from 'motion/react'
+import { SlidingNumber } from '../ui/sliding-number'
+import { Vinyl } from './Vinyl'
+import { useVinyl } from './use-vinyl'
 import { Marquee } from './Marquee'
-import { sampleCover } from './palette'
 
-function clock(ms: number) {
-	const seconds = Math.floor(ms / 1000)
-	return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+const preference =
+	typeof window !== 'undefined'
+		? window.matchMedia('(prefers-reduced-motion: reduce)')
+		: undefined
+function subscribeMotion(update: () => void) {
+	preference?.addEventListener('change', update)
+	return () => preference?.removeEventListener('change', update)
 }
 
-function Timeline({ track }: { track: Track }) {
+function Clock({
+	seconds,
+	playing,
+	countdown = false,
+}: {
+	seconds: number
+	playing: boolean
+	countdown?: boolean
+}) {
+	const minutes = Math.floor(seconds / 60)
+	const remainder = seconds % 60
+	const direction = countdown ? 'down' : 'up'
+	if (!playing) {
+		return (
+			<span>
+				{minutes}:{String(remainder).padStart(2, '0')}
+			</span>
+		)
+	}
+	return (
+		<span className="inline-flex">
+			<SlidingNumber value={minutes} direction={direction} />:
+			<SlidingNumber value={remainder} direction={direction} padStart />
+		</span>
+	)
+}
+
+function Timeline({ track, reduced }: { track: Track; reduced: boolean }) {
 	const [now, setNow] = useState(Date.now)
 	useEffect(() => {
 		if (!track.playing) return
@@ -18,15 +57,26 @@ function Timeline({ track }: { track: Track }) {
 		return () => clearInterval(timer)
 	}, [track.playing])
 	const position = positionAt(track, now)
+	const elapsed = Math.floor(position / 1000)
+	const remaining = Math.ceil((track.durationMs - position) / 1000)
 	return (
 		<div className="timeline">
-			<span>{clock(position)}</span>
+			<Clock
+				key={'elapsed-' + track.id}
+				seconds={elapsed}
+				playing={track.playing && !reduced}
+			/>
 			<div className="rail">
 				<div
 					style={{ transform: 'scaleX(' + position / track.durationMs + ')' }}
 				/>
 			</div>
-			<span>{clock(track.durationMs)}</span>
+			<Clock
+				key={'remaining-' + track.id}
+				seconds={remaining}
+				playing={track.playing && !reduced}
+				countdown
+			/>
 		</div>
 	)
 }
@@ -34,58 +84,40 @@ function Timeline({ track }: { track: Track }) {
 export function NowPlaying({
 	track,
 	appearance: settings,
+	rotation,
+	sample = false,
 }: {
 	track: Track
 	appearance: Appearance
+	rotation?: MotionValue<number>
+	sample?: boolean
 }) {
-	const [cover, setCover] = useState<{ id: string; color?: string }>()
-	const id = track.artworkId
-	const loaded = cover && cover.id === id
+	const reduced = useSyncExternalStore(
+		subscribeMotion,
+		() => preference?.matches ?? false,
+		() => false
+	)
+	const playing = track.playing || sample
+	const record = useVinyl(track.artworkId, playing && !!settings.vinyl)
 	return (
 		<section
 			className="now-playing"
 			data-theme={settings.theme}
-			aria-label={track.playing ? 'Now playing' : 'Paused'}
+			aria-label={playing ? 'Now playing' : 'Paused'}
 			style={
 				{
-					'--cover': loaded ? cover.color : undefined,
+					'--cover': record.state.cover?.color,
 					'--custom': settings.accent ?? undefined,
 				} as CSSProperties
 			}
 		>
-			<div className="sleeve" hidden={!settings.artwork}>
-				{!loaded && (
-					<svg
-						aria-hidden="true"
-						width="46"
-						height="46"
-						viewBox="0 0 48 48"
-						fill="none"
-						stroke="currentColor"
-						strokeWidth="3"
-					>
-						<circle cx="24" cy="24" r="20" />
-						<circle cx="24" cy="24" r="6" />
-						<path
-							d="M10 24a14 14 0 0 1 14-14m14 14a14 14 0 0 1-14 14"
-							strokeLinecap="round"
-						/>
-					</svg>
-				)}
-				{id && (
-					<img
-						key={id}
-						src={'https://i.scdn.co/image/' + id}
-						alt=""
-						crossOrigin="anonymous"
-						referrerPolicy="no-referrer"
-						onLoad={(event) =>
-							setCover({ id, color: sampleCover(event.currentTarget) })
-						}
-						className={loaded ? 'visible-cover' : ''}
-					/>
-				)}
-			</div>
+			<Vinyl
+				record={record}
+				reduced={reduced}
+				rotation={rotation}
+				artwork={settings.artwork}
+				enabled={!!settings.vinyl}
+			/>
 			<div className="metadata">
 				<div className="identity">
 					<div className="min-w-0">
@@ -96,7 +128,7 @@ export function NowPlaying({
 							<Marquee text={track.artist} />
 						</p>
 					</div>
-					{track.playing ? (
+					{playing ? (
 						<div aria-hidden="true" className="levels">
 							<span />
 							<span />
@@ -108,7 +140,7 @@ export function NowPlaying({
 						<div aria-hidden="true" className="pause" />
 					)}
 				</div>
-				{settings.progress && <Timeline track={track} />}
+				{settings.progress && <Timeline track={track} reduced={reduced} />}
 			</div>
 		</section>
 	)

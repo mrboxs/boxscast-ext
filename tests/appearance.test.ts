@@ -22,12 +22,31 @@ it('keeps old publishers compatible and restores local preferences', () => {
 	}
 })
 
+it('accepts pre-vinyl settings and persists a separate vinyl switch', () => {
+	const legacy = {
+		theme: 'Album',
+		accent: null,
+		artwork: false,
+		progress: true,
+		hideAfter: 5,
+	}
+	expect(readAppearance(JSON.stringify(legacy))).toEqual(legacy)
+	expect(
+		overlayConfig.parse({ schemaVersion: 1, appearance: legacy }).appearance
+	).toEqual(legacy)
+	const enabled = { ...legacy, vinyl: true }
+	expect(
+		overlayConfig.parse({ schemaVersion: 1, appearance: enabled }).appearance
+	).toEqual(enabled)
+})
+
 it('rejects invalid options before rendering CSS or storing a snapshot', () => {
 	for (const patch of [
 		{ accent: 'url(https://example.org)' },
 		{ theme: 'unknown' },
 		{ hideAfter: -1 },
 		{ artwork: null },
+		{ vinyl: 1 },
 		{ extra: 1 },
 	]) {
 		const value = { ...defaults, ...patch }
