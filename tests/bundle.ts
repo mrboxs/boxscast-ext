@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { mock } from 'node:test'
 import { setImmediate } from 'node:timers/promises'
 import { runInNewContext } from 'node:vm'
+import pkg from '../package.json' with { type: 'json' }
 import { localServer } from '../scripts/local-origin'
 
 const local = process.argv.includes('--local')
@@ -23,6 +24,19 @@ for (const file of ['LICENSE', 'node_modules/void/LICENSE']) {
 const origin = local
 	? localServer().origin
 	: (process.env.BOXSCAST_ORIGIN ?? 'https://boxscast-ext.isntboxs.workers.dev')
+const official = origin === 'https://boxscast-ext.isntboxs.workers.dev'
+if (!local) {
+	assert(
+		!/(?:https?|wss?):\/\/(?:localhost|127\.0\.0\.1|\[::1\])/i.test(script),
+		'Hosted bundle contains a loopback URL'
+	)
+	assert(
+		!/BOXSCAST_RECOVERY_KEY|CLOUDFLARE_API_TOKEN|\b[0-9a-fA-F]{64}\b/.test(
+			script
+		),
+		'Hosted bundle contains a server secret reference or possible recovery key'
+	)
+}
 const key = 'boxscast:' + new URL(origin).origin
 const session = {
 	id: crypto.randomUUID(),
@@ -68,7 +82,6 @@ class Socket extends EventTarget {
 		)
 	}
 }
-const official = origin === 'https://boxscast-ext.isntboxs.workers.dev'
 const releaseRequests: Array<string> = []
 async function launch() {
 	let indicator = ''
@@ -182,7 +195,7 @@ async function launch() {
 		installed.href,
 		'https://github.com/mrboxs/boxscast-ext/releases'
 	)
-	assert.match(installed.textContent, /^v\d+\.\d+\.\d+/)
+	assert.equal(installed.textContent, 'v' + pkg.version)
 	assert.equal(
 		footer.children.some((child) => child.textContent === 'Local'),
 		new URL(origin).hostname === '127.0.0.1'

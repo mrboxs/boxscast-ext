@@ -2,20 +2,22 @@
 
 **Target** — Publish `v1.0.0` with a downloadable Spicetify extension, a hosted dashboard and a working OBS overlay. Keep the feature set fixed while preparing the release.
 
-**Baseline** — After PR #10 (`487c7f7`), the [V1 implementation](boxscast-v1.md), branding, dashboard and extension polish are complete. The latest Sol review approved the changes and 75 automated tests passed. The [local test results](compatibility.md#desktop-coverage) cover a simulated player, a local Worker and Chromium. Native OBS and production still need verification. The package version is still `0.0.0`.
+**Baseline** — After PR #10 (`487c7f7`), the [V1 implementation](boxscast-v1.md), branding, dashboard and extension polish are complete. The latest Sol review approved the changes and 75 automated tests passed. The [local test results](compatibility.md#desktop-coverage) cover a simulated player, a local Worker and Chromium. Native OBS and production still need verification. The package version at that point was `0.0.0`.
 
 Use this checklist to track remaining work. Record the commit, environment, results and any unresolved issues for each verification run.
 
 ## RELEASE-0 — Release preparation
 
-- [ ] Set the [package version](../package.json) to `1.0.0` and verify the popup displays `v1.0.0`.
-- [ ] Create `CHANGELOG.md` with the first public release entry and upgrade notes.
-- [ ] Update the [README](../README.md) for public installation. Add release, download and license badges.
-- [ ] Add screenshots of the Spotify popup, dashboard and example overlays. Use sample data and hide private URLs, grants and credentials.
-- [ ] Review the [privacy policy](../PRIVACY.md), [MIT license](../LICENSE) and third-party notices in the distributed build.
-- [ ] Repeat the [local checks](compatibility.md#reproduce-locally) on the release candidate. Verify the production bundle targets the intended HTTPS origin and contains no local endpoints or development credentials.
+- [x] Set the [package version](../package.json) to `1.0.0` and verify the popup displays `v1.0.0`.
+- [x] Create `CHANGELOG.md` with the first public release entry and upgrade notes.
+- [x] Update the [README](../README.md) for public installation. Add release, download and license badges.
+- [x] Add screenshots of the Spotify popup, dashboard and example overlays. Use sample data and hide private URLs, grants and credentials.
+- [x] Review the [privacy policy](../PRIVACY.md), [MIT license](../LICENSE) and third-party notices in the distributed build.
+- [x] Repeat the [local checks](compatibility.md#reproduce-locally) on the release candidate. Verify the production bundle targets the intended HTTPS origin and contains no local endpoints or development credentials.
 
-**Exit when** the candidate builds cleanly and the documentation matches the version, features and installation flow users will receive.
+**Verified 17 December 2026** on Linux, branch `release/v1-preparation` based on `c10d4f2`. The [changelog](../CHANGELOG.md) and [installation guide](../README.md#install) label V1 as unpublished. Chromium rendered the production popup through the installed Spicetify wrapper and the built web UI with simulated playback. The popup showed `v1.0.0` and the dashboard masked the OBS URL.
+
+The production extension targets `https://boxscast-ext.isntboxs.workers.dev`. Checks covered both bundles, the local Worker, static overlay themes, privacy and license routes, bundled notices and absence of local credentials in public assets. Verify the final origin again in RELEASE-2. Native desktop acceptance remains in RELEASE-3.
 
 ## RELEASE-1 — Distribution
 
@@ -57,7 +59,7 @@ Use Spotify Desktop with Spicetify, a separate browser and native OBS Studio. Re
 
 ## RELEASE-4 — Publish V1
 
-1. [ ] Merge `experiment/boxscast` into `dev`. Run a final Sol review against `main` and verify any fixes.
+1. [ ] Merge `experiment/boxscast` into `dev`. Prepare the final README badges, installation note and changelog date. Run a final Sol review against `main` and verify any fixes.
 2. [ ] Merge the reviewed candidate into `main` and confirm the production deployment succeeds. Roll out the Worker and dashboard before distributing the extension.
 3. [ ] Run `vpx tests/rooms.ts <production-origin>` against the deployed HTTPS origin. This creates two private test rooms. Verify the privacy page, cleanup schedule, pairing, URL recovery, playback, saved appearance and existing OBS URL continuity. Stop publication if the smoke test fails.
 4. [ ] Tag the verified production commit `v1.0.0`. Publish the GitHub Release with release notes, `boxscast.js` and the checksum.
