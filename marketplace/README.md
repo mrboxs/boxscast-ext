@@ -6,10 +6,10 @@ Show the current track in OBS with a transparent **480 × 120** overlay. Choose 
 
 ## Start sharing
 
-If you already installed Boxscast manually, disable that copy with `spicetify config extensions boxscast.js-` and run `spicetify apply` before installing through Marketplace.
+Switching from a manual install? Marketplace reuses your sharing preference. If sharing is on, it resumes when Spotify reloads. Choose **Disconnect** first if you want sharing to stay paused. Disable the manual copy with `spicetify config extensions boxscast.js-` and run `spicetify apply` before installing through Marketplace.
 
 1. Install Boxscast in Marketplace and reload Spotify.
-2. Open **Profile → Boxscast → Connect**. Sharing starts off. When connected, Boxscast sends track information and playback status to the hosted service. Audio stays in Spotify.
+2. Open **Profile → Boxscast**. Sharing starts off on first install. Choose **Connect** if disconnected. When connected, Boxscast sends track information and playback status to the hosted service. Audio stays in Spotify.
 3. Select **Open Dashboard**, customize the overlay and choose **Copy OBS URL**.
 4. Add a **Browser** source in OBS. Paste the entire URL and set the width to **480** and height to **120**. You can close the dashboard.
 

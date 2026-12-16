@@ -12,11 +12,13 @@ Show the current Spotify Desktop track in OBS with a transparent **480 × 120** 
 
 You need Spotify Desktop with [Spicetify](https://spicetify.app/) applied and OBS Studio with Browser Source.
 
-Boxscast connects to the hosted dashboard and overlay. Use one installation method at a time to avoid running two copies. For upgrades, see the [release notes](CHANGELOG.md).
+Boxscast connects to the hosted dashboard and overlay. Use one installation method at a time to avoid running two copies. Both methods remember your sharing preference. To keep sharing paused, choose **Disconnect** before switching. For upgrades, see the [release notes](CHANGELOG.md).
 
 ### Spicetify Marketplace
 
-In [Marketplace](https://github.com/spicetify/marketplace), open **Extensions**, search for **Boxscast** by **mrboxs**, choose **Install** and reload Spotify. Open **Profile → Boxscast** and [connect OBS](#connect-obs). If the listing is still being indexed, use the manual installation below.
+In [Marketplace](https://github.com/spicetify/marketplace), open **Extensions**, search for **Boxscast** by **mrboxs**, choose **Install** and reload Spotify. Open **Profile → Boxscast** and [connect OBS](#connect-obs).
+
+Marketplace searches only the extensions it has loaded. If Boxscast is missing, sort by **Last Updated**, select **Load more** at the bottom and search again. If you still can’t find it, use the manual installation below.
 
 ### Manual installation
 
@@ -47,7 +49,7 @@ With [Vite+](https://viteplus.dev/) installed, run `vp install` and `vp run buil
 
 ## Connect OBS
 
-1. Open **Spotify → Profile → Boxscast → Connect**. Sharing starts off. Opening the dashboard before connecting shows a sample.
+1. Open **Spotify → Profile → Boxscast**. Sharing starts off on first install. Choose **Connect** if disconnected. Opening the dashboard before connecting shows a sample.
 2. Once connected, choose **Open Dashboard** and then **Copy OBS URL**.
 3. In OBS, select **Sources → + → Browser**. Leave **Local file** off, paste the full URL including everything after `#`, and set the size to **480 × 120**.
 4. Play a Spotify track. Ads, local files and podcasts clear the overlay.
