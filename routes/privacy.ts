@@ -28,6 +28,8 @@ export const GET = defineHandler((c) =>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
+<link rel="icon" href="/favicon.ico">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <title>Boxscast privacy policy</title>
 <style>
 body { color-scheme: light dark; background: Canvas; color: CanvasText; margin: auto; padding: 2rem 1.25rem; max-width: 68ch; font: 1rem/1.65 system-ui, sans-serif; overflow-wrap: anywhere }

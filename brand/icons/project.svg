@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Boxscast</title>
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="#18152D"/>
+  <g transform="translate(48 48) scale(1.625)">
+  <path fill="#B9A7FF" fill-rule="evenodd" d="M48 76A99 99 0 1 1 180 208ZM115 118a23 23 0 1 0 46 0a23 23 0 1 0 -46 0Z"/>
+  <path fill="#D3FA68" fill-rule="evenodd" d="M17 81L175 239H49A32 32 0 0 1 17 207Z"/>
+  </g>
+</svg>

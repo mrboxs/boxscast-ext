@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { post } from './dashboard-session'
 import {
-	IconBroadcast,
 	IconCopy,
 	IconBrandSpotify,
 	IconCheck,
@@ -10,6 +9,7 @@ import {
 import { defaults, type Appearance } from '../shared/appearance'
 import { displayLifetime } from '../shared/playback'
 import { createSync, type SyncState } from './dashboard-sync'
+import { BrandLogo } from './components/BrandLogo'
 import { AppearanceControls } from './components/AppearanceControls'
 import { OverlayPreview } from './components/OverlayPreview'
 import { ConfirmAction } from './components/ConfirmAction'
@@ -244,12 +244,7 @@ export default function Dashboard({
 		<div className="min-h-dvh bg-background">
 			<header className="border-b bg-background">
 				<div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-8">
-					<div className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-						<span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
-							<IconBroadcast className="size-5" />
-						</span>
-						Boxscast
-					</div>
+					<BrandLogo />
 					<Badge variant="outline">
 						{online && connected ? (
 							<IconBrandSpotify data-icon="inline-start" />

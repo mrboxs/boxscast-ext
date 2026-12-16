@@ -1,8 +1,8 @@
-# Boxscast
+# ![Boxscast](brand/banners/github-banner.png)
 
 Show the current Spotify Desktop track in OBS. A Spicetify extension sends playback updates to a private room. An OBS Browser Source displays the title, artists, cover and progress on a transparent 480 × 120 canvas. Audio stays in Spotify.
 
-[Privacy policy](https://boxscast-ext.isntboxs.workers.dev/privacy) · [Self-hosting](docs/self-hosting.md) · [Compatibility](docs/compatibility.md) · [MIT license](LICENSE)
+[Privacy policy](https://boxscast-ext.isntboxs.workers.dev/privacy) · [Self-hosting](docs/self-hosting.md) · [Compatibility](docs/compatibility.md) · [Brand assets](brand/README.md) · [MIT license](LICENSE)
 
 ## Install from source
 
