@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { post } from './dashboard-session'
 import {
 	IconCopy,
+	IconRefresh,
 	IconBrandSpotify,
 	IconCheck,
 	IconPlugConnectedX,
@@ -15,17 +16,27 @@ import { OverlayPreview } from './components/OverlayPreview'
 import { ConfirmAction } from './components/ConfirmAction'
 import { Button } from './components/ui/button'
 import { Badge } from './components/ui/badge'
-import {
-	Card,
-	CardHeader,
-	CardTitle,
-	CardContent,
-	CardDescription,
-} from './components/ui/card'
+import { Card, CardHeader, CardTitle, CardContent } from './components/ui/card'
 import { Alert, AlertTitle, AlertDescription } from './components/ui/alert'
 import { Skeleton } from './components/ui/skeleton'
 import { joinRoom } from '../shared/connection'
 import type { Track } from '../shared/protocol'
+import {
+	InputGroup,
+	InputGroupAddon,
+	InputGroupButton,
+	InputGroupInput,
+} from './components/ui/input-group'
+import { AlertDialogTrigger } from './components/ui/alert-dialog'
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from './components/ui/tooltip'
+
+type UrlAction = 'copy' | 'reset'
+type Action = UrlAction | 'logout' | 'revokeAll'
+type Notice = { action: Action; message: string; copied?: boolean }
 
 type Access =
 	| 'Connecting'
@@ -59,7 +70,27 @@ export default function Dashboard({
 	const [access, setAccess] = useState<Access>('Connecting')
 	const [connected, setConnected] = useState(false)
 	const [track, setTrack] = useState<Track | null>(null)
-	const [notice, setNotice] = useState('')
+	const [notice, setNotice] = useState<Notice>()
+	const [tooltip, setTooltip] = useState<UrlAction>()
+	const isCopied = notice?.copied
+	function notify(action: Action, message: string, copied = false) {
+		setNotice({ action, message, copied })
+		setTooltip(action === 'copy' || action === 'reset' ? action : undefined)
+	}
+
+	useEffect(() => {
+		if (!notice) return
+		const timer = setTimeout(
+			() => {
+				setNotice(undefined)
+				setTooltip((current) =>
+					current === notice.action ? undefined : current
+				)
+			},
+			notice.copied ? 2000 : 5000
+		)
+		return () => clearTimeout(timer)
+	}, [notice])
 	const [state, render] = useState<SyncState>({
 		appearance: defaults,
 		status: 'Loading',
@@ -95,7 +126,8 @@ export default function Dashboard({
 				disconnected(terminal) {
 					clearPlayback()
 					sync.interrupt()
-					setNotice('')
+					setNotice(undefined)
+					setTooltip(undefined)
 					setAccess(terminal ? 'Expired' : 'Reconnecting')
 				},
 				message(event) {
@@ -123,7 +155,7 @@ export default function Dashboard({
 						)
 					}
 					if (event.type === 'viewer.changed') {
-						setNotice('OBS URL changed. Copy the new URL into OBS.')
+						notify('reset', 'OBS URL changed. Copy the new URL into OBS.')
 					}
 				},
 			})
@@ -162,13 +194,15 @@ export default function Dashboard({
 				if (!value) return
 				await navigator.clipboard.writeText(value)
 			}
-			setNotice('OBS URL copied.')
+			notify('copy', 'OBS URL copied.', true)
 		} catch {
-			if (await url) setNotice('Copy failed. Check your browser permissions.')
+			if (await url) {
+				notify('copy', 'Copy failed. Check your browser permissions.')
+			}
 		}
 	}
 
-	async function manage(action: 'copy' | 'reset' | 'logout' | 'revokeAll') {
+	async function manage(action: Action) {
 		try {
 			const id = await pairing
 			if (!id || !online) return
@@ -184,17 +218,19 @@ export default function Dashboard({
 				editor.current?.dispose()
 				setTrack(null)
 				setAccess(response.status === 401 ? 'Expired' : 'Signed out')
-				setNotice('')
+				setNotice(undefined)
+				setTooltip(undefined)
 
 				return
 			}
 			if (response.status === 409) {
-				return setNotice(
+				return notify(
+					action,
 					'URL unavailable. Pair from the original extension or reset the link.'
 				)
 			}
 			if (response.status === 429) {
-				return setNotice('Wait a few seconds and try again.')
+				return notify(action, 'Wait a few seconds and try again.')
 			}
 			if (!response.ok) throw new Error('Action failed')
 			if (action === 'copy') {
@@ -210,32 +246,77 @@ export default function Dashboard({
 				return data.url
 			}
 		} catch {
-			setNotice('Action failed. Check your connection and browser permissions.')
+			notify(
+				action,
+				'Action failed. Check your connection and browser permissions.'
+			)
 		}
 	}
+	function tooltipProps(action: UrlAction) {
+		return {
+			open: tooltip === action,
+			onOpenChange(open: boolean) {
+				setTooltip((current) =>
+					open ? action : current === action ? undefined : current
+				)
+			},
+		}
+	}
+
 	const obs = online && (
 		<Card className="order-last lg:order-0 lg:col-start-1">
 			<CardHeader>
 				<CardTitle>OBS Browser Source</CardTitle>
-				<CardDescription>
-					Keep this link private. Anyone with it can see your playback.
-				</CardDescription>
 			</CardHeader>
-			<CardContent className="flex flex-col gap-2">
-				<div className="flex flex-wrap items-center gap-2">
-					<Button onClick={() => void copyUrl()}>
-						<IconCopy data-icon="inline-start" />
-						Copy OBS URL
-					</Button>
-					<ConfirmAction
-						label="Reset URL"
-						description="The current link will stop working immediately. Replace it in every OBS source."
-						confirm={() => void manage('reset')}
+			<CardContent>
+				<InputGroup aria-label="OBS Browser Source">
+					<InputGroupInput
+						aria-label="Private OBS URL"
+						placeholder={location.origin + '/overlay/••••••••'}
+						readOnly
 					/>
-				</div>
-				{notice && (
-					<output className="text-sm text-muted-foreground">{notice}</output>
-				)}
+					<InputGroupAddon align="inline-end">
+						<Tooltip {...tooltipProps('copy')}>
+							<TooltipTrigger
+								render={<InputGroupButton size="icon-xs" />}
+								aria-label="Copy OBS URL"
+								onClick={() => void copyUrl()}
+							>
+								{isCopied ? <IconCheck /> : <IconCopy />}
+							</TooltipTrigger>
+							<TooltipContent>
+								{notice?.action === 'copy'
+									? notice.message
+									: 'Copy OBS URL. Keep it private. Anyone with the link can see your playback.'}
+							</TooltipContent>
+						</Tooltip>
+						<ConfirmAction
+							label="Reset URL"
+							description="The current link will stop working immediately. Replace it in every OBS source."
+							confirm={() => void manage('reset')}
+							trigger={
+								<Tooltip {...tooltipProps('reset')}>
+									<TooltipTrigger
+										render={
+											<AlertDialogTrigger
+												render={<InputGroupButton size="icon-xs" />}
+											/>
+										}
+										aria-label="Reset URL"
+									>
+										<IconRefresh />
+									</TooltipTrigger>
+									<TooltipContent>
+										{notice?.action === 'reset'
+											? notice.message
+											: 'Reset URL. The current link will stop working.'}
+									</TooltipContent>
+								</Tooltip>
+							}
+						/>
+					</InputGroupAddon>
+				</InputGroup>
+				<output className="sr-only">{notice?.message}</output>
 			</CardContent>
 		</Card>
 	)
@@ -342,6 +423,10 @@ export default function Dashboard({
 					</a>
 					{online && (
 						<>
+							{(notice?.action === 'logout' ||
+								notice?.action === 'revokeAll') && (
+								<span>{notice.message}</span>
+							)}
 							<Button
 								variant="ghost"
 								size="sm"

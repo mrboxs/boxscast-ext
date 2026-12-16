@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactElement } from 'react'
 import {
 	AlertDialog,
 	AlertDialogTrigger,
@@ -13,10 +13,12 @@ import {
 import { Button } from './ui/button'
 
 export function ConfirmAction({
+	trigger,
 	label,
 	description,
 	confirm,
 }: {
+	trigger?: ReactElement
 	label: string
 	description: string
 	confirm: () => void
@@ -24,9 +26,11 @@ export function ConfirmAction({
 	const [open, setOpen] = useState(false)
 	return (
 		<AlertDialog open={open} onOpenChange={setOpen}>
-			<AlertDialogTrigger render={<Button variant="ghost" size="sm" />}>
-				{label}
-			</AlertDialogTrigger>
+			{trigger ?? (
+				<AlertDialogTrigger render={<Button variant="ghost" size="sm" />}>
+					{label}
+				</AlertDialogTrigger>
+			)}
 			<AlertDialogContent>
 				<AlertDialogHeader>
 					<AlertDialogTitle>{label}?</AlertDialogTitle>
