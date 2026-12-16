@@ -50,6 +50,7 @@ export const serverMessage = z.discriminatedUnion('type', [
 	z.object({
 		type: z.literal('ready'),
 		role: z.enum(['viewer', 'publisher', 'editor']),
+		pairing: z.literal(true).optional(),
 		protocol: z.literal(2).optional(),
 	}),
 	snapshot.extend({ type: z.literal('config.snapshot') }),

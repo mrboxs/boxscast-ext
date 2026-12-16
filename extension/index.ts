@@ -65,6 +65,7 @@ function start() {
 	let appearance = readAppearance(localStorage.getItem(appearanceKey))
 	let status: Status = 'Off'
 	let pairing = false
+	let supportsPairing = false
 	let refresh: (() => void) | undefined
 	let pending: ReturnType<typeof setTimeout> | undefined
 	const preview = () => readTrack(player)
@@ -108,6 +109,7 @@ function start() {
 				role: 'publisher',
 				message(event) {
 					if (event.type === 'ready') {
+						supportsPairing = event.pairing === true
 						status = 'Connected'
 						refresh?.()
 						sync(true)
@@ -167,6 +169,10 @@ function start() {
 	}
 	const dashboard = () => {
 		if (pairing) return
+		if (status === 'Connected' && !supportsPairing) {
+			notify('Update the Boxscast server to enable dashboard pairing.', true)
+			return
+		}
 		if (!session || !socket?.pair(session.viewerToken)) {
 			notify('Turn on broadcasting to pair this browser.', true)
 			return

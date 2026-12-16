@@ -102,6 +102,29 @@ export default function Dashboard({
 		}
 	}, [pairing])
 
+	async function copyUrl() {
+		const url = manage('copy')
+		try {
+			if (typeof ClipboardItem !== 'undefined') {
+				// WebKit needs the write to start during the click, before the fetch resolves.
+				const text = url.then((value) => {
+					if (!value) throw new Error('URL unavailable')
+					return new Blob([value], { type: 'text/plain' })
+				})
+				await navigator.clipboard.write([
+					new ClipboardItem({ 'text/plain': text }),
+				])
+			} else {
+				const value = await url
+				if (!value) return
+				await navigator.clipboard.writeText(value)
+			}
+			setNotice('OBS URL copied.')
+		} catch {
+			if (await url) setNotice('Copy failed. Check your browser permissions.')
+		}
+	}
+
 	async function manage(action: 'copy' | 'reset' | 'logout' | 'revokeAll') {
 		if (
 			action === 'reset' &&
@@ -153,8 +176,7 @@ export default function Dashboard({
 				) {
 					throw new Error('URL unavailable')
 				}
-				await navigator.clipboard.writeText(data.url)
-				setNotice('OBS URL copied.')
+				return data.url
 			}
 		} catch {
 			setNotice('Action failed. Check your connection and browser permissions.')
@@ -222,7 +244,7 @@ export default function Dashboard({
 						<div className="flex flex-wrap gap-3">
 							<button
 								className="rounded-md bg-primary px-4 py-2 text-primary-foreground"
-								onClick={() => void manage('copy')}
+								onClick={() => void copyUrl()}
 							>
 								Copy OBS URL
 							</button>

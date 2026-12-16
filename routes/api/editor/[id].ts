@@ -53,7 +53,7 @@ export const POST = defineHandler(async (c) => {
 	if (input.action === 'pair') {
 		const session = await actions.pair(await digest(input.grant), hash)
 		if (!session) return c.text('Invalid grant', 401)
-		setCookie(session)
+		if (typeof session === 'string') setCookie(session)
 		return c.json({ ok: true })
 	}
 	if (!hash) return c.text('Pair again', 401)

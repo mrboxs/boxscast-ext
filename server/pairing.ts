@@ -65,13 +65,15 @@ export async function exchange(
 		) {
 			return null
 		}
-		const next = sessions.filter((s) => s.digest !== previous).slice(-3)
+		await tx.delete('grant')
+		// Keep the existing cookie and absolute expiry for other tabs.
+		if (sessions.some((s) => s.digest === previous)) return true
+		const next = sessions.slice(-3)
 		next.push({
 			digest: sessionDigest,
 			expiresAt: Date.now() + sessionSeconds * 1000,
 			tickets: [],
 		})
-		await tx.delete('grant')
 		await tx.put('keys', { ...keys, paired: true })
 		await tx.put('editorSessions', next)
 		return session

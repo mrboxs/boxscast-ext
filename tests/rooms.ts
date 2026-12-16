@@ -70,7 +70,11 @@ try {
 	early.send({ type: 'rotate' })
 	await early.expectClose(4403)
 	const publisher = await join(a.id, a.publisherToken)
-	assert.deepEqual(await publisher.next(), { type: 'ready', role: 'publisher' })
+	assert.deepEqual(await publisher.next(), {
+		type: 'ready',
+		role: 'publisher',
+		pairing: true,
+	})
 	const track = {
 		id: 'spotify:track:example',
 		title: 'Test',

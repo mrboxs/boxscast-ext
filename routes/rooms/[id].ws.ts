@@ -526,7 +526,12 @@ export default defineRoom({
 			// Reset the viewer's pause clock even if the new publisher sends the same track.
 			if (replacedPaused) await publish(ctx, null)
 			await presence(ctx, true, replacedAppearance)
-			return connection.send({ type: 'ready', role: 'publisher', protocol })
+			return connection.send({
+				type: 'ready',
+				role: 'publisher',
+				protocol,
+				pairing: true,
+			})
 		}
 		if (event.type === 'config.update') {
 			if (state?.role !== 'editor') return connection.close(4403, 'Forbidden')

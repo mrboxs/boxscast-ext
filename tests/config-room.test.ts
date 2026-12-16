@@ -493,6 +493,10 @@ it('imports only the verified viewer URL, binds recovery to its room and keeps s
 		await f.actions.copyViewer({ ...f.ctx, params: { id: 'other' } }, hash)
 	).toBeNull()
 	expect(JSON.stringify(f.records.get('keys'))).not.toContain(f.viewer)
+	vi.advanceTimersByTime(3000)
+	const repeat = await f.grant()
+	expect(await f.actions.pair(f.ctx, repeat, hash)).toBe(true)
+	expect(await f.exchange(repeat)).toBeNull()
 	const noKey = {
 		...f.ctx,
 		env: { ...f.ctx.env, BOXSCAST_RECOVERY_KEY_V1: undefined },

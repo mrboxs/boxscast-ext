@@ -111,8 +111,12 @@ it('requests a new editor ticket after each reconnect', async () => {
 		expect(sockets[index].send).toHaveBeenCalledWith(
 			JSON.stringify({ type: 'auth', token, protocol: 2 })
 		)
-		sockets[index].drop()
+		sockets[index].drop(
+			4401,
+			index === 0 ? 'Authentication timeout' : 'Invalid session'
+		)
 		vi.advanceTimersByTime(1500)
 	}
+	expect(sockets).toHaveLength(2)
 	room.close()
 })

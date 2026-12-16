@@ -43,7 +43,14 @@ export function joinRoom(options: Options) {
 		socket = undefined
 		ready = false
 		clearTimeout(timer)
-		if (code === 4401 || code === 4403 || code === 4409 || code === 1007) {
+		const timedOut =
+			options.role === 'editor' && reason === 'Authentication timeout'
+		if (
+			(code === 4401 && !timedOut) ||
+			code === 4403 ||
+			code === 4409 ||
+			code === 1007
+		) {
 			stop()
 		} else {
 			timer = setTimeout(open, retryDelay(attempts++))

@@ -55,11 +55,15 @@ class Socket extends EventTarget {
 	close() {
 		this.readyState = 3
 	}
-	ready() {
+	ready(pairing = true) {
 		this.dispatchEvent(new Event('open'))
 		this.dispatchEvent(
 			new MessageEvent('message', {
-				data: JSON.stringify({ type: 'ready', role: 'publisher' }),
+				data: JSON.stringify({
+					type: 'ready',
+					role: 'publisher',
+					pairing: pairing || undefined,
+				}),
 			})
 		)
 	}
@@ -101,7 +105,7 @@ async function launch() {
 			Menu: { Item, SubMenu },
 			PopupModal: {},
 			showNotification(message: string) {
-				assert.fail(message)
+				assert.match(message, /Update the Boxscast server/)
 			},
 			Player: {
 				data: { item },
@@ -175,7 +179,10 @@ assert.deepEqual(opened, [origin + '/dashboard/' + session.id + '#' + grant])
 app.network.dispatchEvent(new Event('offline'))
 app.network.dispatchEvent(new Event('online'))
 const recovered = sockets[1]
-recovered.ready()
+recovered.ready(false)
+app.dashboard()
+assert.equal(recovered.sent.length, 2)
+assert.equal(storage.get(key + ':enabled'), 'true')
 assert.equal(recovered.url, first.url)
 assert.match(recovered.sent[1], /"sequence":1/)
 assert.match(recovered.sent[1], /"positionMs":42000/)
