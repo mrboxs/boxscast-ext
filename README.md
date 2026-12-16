@@ -70,7 +70,7 @@ Before reporting a problem, check the [desktop test steps](docs/compatibility.md
 
 ## Update or remove
 
-The default build checks [GitHub Releases](https://github.com/mrboxs/boxscast-ext/releases) when it connects or you open the popup while connected, at most once every 24 hours. Spotify announces each newer stable version once. The popup keeps a release link next to the installed version. Local and custom-server builds skip these checks. Updates are manual.
+The default build checks [GitHub Releases](https://github.com/mrboxs/boxscast-ext/releases) when it connects or you open the popup while connected, at most once every 24 hours. Spotify announces each newer stable version once. Choose the version number in the popup to browse GitHub Releases. An update link appears beside it when a newer version is available. Local and custom-server builds skip these checks. Updates are manual.
 
 To update, wait for **Saved** in any open dashboard tabs. Rebuild the extension, overwrite the installed `boxscast.js` and run `spicetify apply`. Keep the same server origin to reuse your room.
 

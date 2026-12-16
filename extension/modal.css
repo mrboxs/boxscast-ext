@@ -46,15 +46,18 @@
 	font-weight: 700;
 }
 
-.boxscast-sharing [role='status'] {
-	display: flex;
-	align-items: center;
-	gap: 7px;
+.boxscast-sharing .boxscast-status {
+	position: relative;
+	padding-inline-start: 20px;
 	margin-top: 4px;
 	color: var(--muted);
 }
 
-.boxscast-sharing [role='status']::before {
+.boxscast-sharing .boxscast-status::before {
+	position: absolute;
+	inset-inline-start: 6px;
+	top: 0.7em;
+	translate: -50% -50%;
 	content: '';
 	width: 8px;
 	height: 8px;
@@ -62,7 +65,7 @@
 	background: currentColor;
 }
 
-.boxscast-settings[data-status='Connected'] [role='status'] {
+.boxscast-settings[data-status='Connected'] .boxscast-status {
 	color: var(--accent);
 }
 
@@ -139,20 +142,18 @@
 	flex: 1 1 180px;
 }
 
-.boxscast-sharing [role='status']::before {
-	flex: none;
-}
-
-.boxscast-settings[data-status='Reconnecting'] [role='status'] {
+.boxscast-settings:is([data-status='Connecting'], [data-status='Reconnecting'])
+	.boxscast-status {
 	color: var(--text-warning, #ffbf47);
 }
 
-.boxscast-settings[data-status='Disconnected'] [role='status'],
+.boxscast-settings[data-status='Disconnected'] .boxscast-status,
 .boxscast-hint[data-error='true'] {
 	color: var(--text-negative, #ff827f);
 }
 
-.boxscast-settings[data-status='Connecting'] [role='status']::before,
+.boxscast-settings:is([data-status='Connecting'], [data-status='Reconnecting'])
+	.boxscast-status::before,
 .boxscast-settings > button[aria-busy='true']::after {
 	content: '';
 	width: 12px;
@@ -185,15 +186,9 @@
 	}
 }
 
-@keyframes boxscast-pulse {
-	50% {
-		opacity: 0.35;
-	}
-}
-
 @media (prefers-reduced-motion: no-preference) {
 	.boxscast-settings button,
-	.boxscast-sharing [role='status'],
+	.boxscast-sharing .boxscast-status,
 	.boxscast-hint {
 		transition:
 			color 160ms,
@@ -208,14 +203,24 @@
 		transform: scale(0.97);
 	}
 
-	.boxscast-settings[data-status='Connecting'] [role='status']::before,
+	.boxscast-settings:is(
+			[data-status='Connecting'],
+			[data-status='Reconnecting']
+		)
+		.boxscast-status::before,
 	.boxscast-settings > button[aria-busy='true']::after {
 		animation: boxscast-spin 800ms linear infinite;
 	}
+}
 
-	.boxscast-settings[data-status='Reconnecting'] [role='status']::before {
-		animation: boxscast-pulse 1.6s ease-in-out infinite;
-	}
+.boxscast-version a:first-child {
+	color: inherit;
+	font-weight: inherit;
+}
+
+.boxscast-version a:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 3px;
 }
 
 .boxscast-version a {

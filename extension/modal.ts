@@ -35,6 +35,10 @@ export function updateMenu(item: Spicetify.Menu.Item, status: Status) {
 	}
 }
 
+function setText(element: HTMLElement, text: string) {
+	if (element.textContent !== text) element.textContent = text
+}
+
 export function showSettings(
 	modal: typeof globalThis.Spicetify.PopupModal,
 	toggle: () => void,
@@ -49,10 +53,16 @@ export function showSettings(
 	const details = document.createElement('div')
 	const title = document.createElement('strong')
 	title.textContent = 'Playback sharing'
-	const label = document.createElement('div')
+	const row = document.createElement('div')
+	row.className = 'boxscast-status'
+	const label = document.createElement('span')
 	label.setAttribute('role', 'status')
+	// Keep frequently changing playback details outside the live region.
+	const track = document.createElement('span')
+	row.appendChild(label)
+	row.appendChild(track)
 	details.appendChild(title)
-	details.appendChild(label)
+	details.appendChild(row)
 
 	function button(click: () => void) {
 		const element = document.createElement('button')
@@ -69,13 +79,23 @@ export function showSettings(
 	hint.setAttribute('aria-live', 'polite')
 	const footer = document.createElement('div')
 	footer.className = 'boxscast-version'
-	footer.textContent = 'v' + version
+	const installed = document.createElement('a')
+	installed.href = 'https://github.com/mrboxs/boxscast-ext/releases'
+	installed.target = '_blank'
+	installed.rel = 'noopener noreferrer'
+	installed.textContent = 'v' + version
+	installed.setAttribute(
+		'aria-label',
+		'Boxscast v' + version + ' · View releases on GitHub'
+	)
+	footer.appendChild(installed)
 	if (new URL(origin).hostname === '127.0.0.1') {
 		const badge = document.createElement('span')
 		badge.textContent = 'Local'
 		footer.appendChild(badge)
 	}
 	const update = document.createElement('a')
+	update.href = installed.href + '/latest'
 	update.target = '_blank'
 	update.rel = 'noopener noreferrer'
 	update.hidden = true
@@ -93,26 +113,25 @@ export function showSettings(
 		error: string,
 		release?: string
 	) => {
-		if (release) {
-			update.href = 'https://github.com/mrboxs/boxscast-ext/releases/latest'
-			update.textContent = 'Update available · v' + release + ' ↗'
-			update.hidden = false
-		}
+		update.hidden = !release
+		setText(update, release ? 'Update available · v' + release + ' ↗' : '')
 		const busy = status === 'Connecting' || status === 'Reconnecting'
 		content.setAttribute('data-status', status)
-		label.textContent =
-			status === 'Connected' ? status + ' · ' + playback : status
-		connect.textContent = actions[status]
-		open.textContent = pairing ? 'Opening…' : 'Open Dashboard'
+		setText(label, status)
+		setText(track, status === 'Connected' ? ' · ' + playback : '')
+		setText(connect, actions[status])
+		setText(open, pairing ? 'Opening…' : 'Open Dashboard')
 		open.setAttribute('aria-busy', String(pairing))
 		open.disabled = pairing || busy
 		hint.setAttribute('data-error', String(!!error))
-		hint.textContent =
+		setText(
+			hint,
 			error ||
-			(status === 'Connected'
-				? 'Customize your overlay and copy your OBS link in the dashboard.'
-				: busy
-					? 'Waiting for a connection to Boxscast…'
-					: 'Connect to share track details with OBS. Audio stays in Spotify.')
+				(status === 'Connected'
+					? 'Customize your overlay and copy your OBS link in the dashboard.'
+					: busy
+						? 'Waiting for a connection to Boxscast…'
+						: 'Connect to share track details with OBS. Audio stays in Spotify.')
+		)
 	}
 }

@@ -93,6 +93,8 @@ async function launch() {
 	}
 	class Element {
 		className = ''
+		href = ''
+		hidden = false
 		role = ''
 		children: Array<Element> = []
 		textContent = ''
@@ -171,7 +173,12 @@ async function launch() {
 	entries.get('Boxscast')?.()
 	assert(popup)
 	const [style, sharing, open, hint, footer] = popup.children
-	assert.match(footer.textContent, /^v\d+\.\d+\.\d+/)
+	const installed = footer.children[0]
+	assert.equal(
+		installed.href,
+		'https://github.com/mrboxs/boxscast-ext/releases'
+	)
+	assert.match(installed.textContent, /^v\d+\.\d+\.\d+/)
 	assert.equal(
 		footer.children.some((child) => child.textContent === 'Local'),
 		new URL(origin).hostname === '127.0.0.1'
@@ -179,7 +186,9 @@ async function launch() {
 	assert.match(style.textContent, /data:image\/svg\+xml,%3Csvg/)
 	const update = footer.children.at(-1)!
 	const [details, connect] = sharing.children
-	const [heading, label] = details.children
+	const [heading, row] = details.children
+	const [label, track] = row.children
+	assert.equal(track.role, '')
 	assert.equal(heading.textContent, 'Playback sharing')
 	assert.equal(label.role, 'status')
 	assert(connect.onclick && open.onclick)
@@ -187,6 +196,7 @@ async function launch() {
 		update,
 		indicator: () => indicator,
 		label,
+		track,
 		connect,
 		open,
 		toggle: connect.onclick,
@@ -212,6 +222,7 @@ async function launch() {
 mock.timers.enable({ apis: ['setTimeout'] })
 const app = await launch()
 assert.match(app.indicator(), /aria-label="Off"/)
+assert(app.update.hidden)
 assert.equal(app.label.textContent, 'Off')
 assert.equal(app.connect.textContent, 'Connect')
 assert.equal(app.open.textContent, 'Open Dashboard')
@@ -251,6 +262,7 @@ first.dispatchEvent(
 	new MessageEvent('message', { data: JSON.stringify({ type: 'migrated' }) })
 )
 await setImmediate()
+assert.equal(app.update.hidden, !official)
 assert.match(app.indicator(), /aria-label="Connected"/)
 assert.match(app.indicator(), /--spice-button/)
 assert.deepEqual(
@@ -290,15 +302,16 @@ for (const uri of [
 	assert.equal(first.sent.length, count + 2)
 	assert.match(first.sent[count + 1], /Signal • テスト/)
 }
-assert.match(app.label.textContent, /Sharing your current track/)
+assert.match(app.track.textContent, /Sharing your current track/)
 app.setPlaying(false)
-assert.match(app.label.textContent, /Playback paused/)
+assert.equal(app.label.textContent, 'Connected')
+assert.match(app.track.textContent, /Playback paused/)
 app.setPlaying(true)
 app.change('spotify:ad:example')
-assert.match(app.label.textContent, /Waiting for playback/)
+assert.match(app.track.textContent, /Waiting for playback/)
 const beforePodcast = first.sent.length
 app.change('spotify:episode:example')
-assert.match(app.label.textContent, /Podcasts/)
+assert.match(app.track.textContent, /Podcasts/)
 assert.equal(first.sent.length, beforePodcast)
 app.change('spotify:track:example')
 assert.deepEqual(opened, [])
@@ -382,6 +395,13 @@ sockets[4].dispatchEvent(
 assert.equal(releaseRequests.length, official ? 1 : 0)
 assert.match(restart.indicator(), /aria-label="Disconnected"/)
 assert.equal(restart.connect.textContent, 'Retry')
+assert.match(restart.hint.textContent, /room expired/)
+restart.blockBrowser(true)
+restart.dashboard()
+assert.match(restart.hint.textContent, /room expired/)
+restart.blockBrowser(false)
+restart.dashboard()
+assert.equal(opened.pop(), origin + '/dashboard')
 assert.match(restart.hint.textContent, /room expired/)
 assert(!storage.has(key))
 storage.set(key, JSON.stringify(session))

@@ -21,6 +21,13 @@ export function cachedRelease() {
 	return newerRelease(localStorage.getItem(releaseKey), version)
 }
 
+// A null result withdraws the notice. Undefined leaves the current UI alone.
+function clearRelease() {
+	if (!cachedRelease()) return
+	localStorage.removeItem(releaseKey)
+	return null
+}
+
 export async function checkRelease() {
 	try {
 		const now = Date.now()
@@ -36,21 +43,25 @@ export async function checkRelease() {
 				signal: AbortSignal.timeout(5000),
 			}
 		)
+		if (response.status === 404) return clearRelease()
 		if (!response.ok) return
 		const release = await response.json()
 		if (
 			!release ||
 			typeof release !== 'object' ||
 			!('tag_name' in release) ||
+			typeof release.tag_name !== 'string' ||
 			!('draft' in release) ||
-			release.draft !== false ||
-			!('prerelease' in release) ||
-			release.prerelease !== false
+			!('prerelease' in release)
 		) {
 			return
 		}
+		if (release.draft !== false || release.prerelease !== false) {
+			return clearRelease()
+		}
 		const latest = newerRelease(release.tag_name, version)
-		if (!latest || latest === cachedRelease()) return
+		if (!latest) return clearRelease()
+		if (latest === cachedRelease()) return
 		localStorage.setItem(releaseKey, latest)
 		return latest
 	} catch {

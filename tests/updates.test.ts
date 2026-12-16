@@ -1,5 +1,15 @@
-import { afterEach, expect, it, vi } from 'vite-plus/test'
+import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test'
 import { cachedRelease, checkRelease, newerRelease } from '../extension/updates'
+
+beforeEach(() => {
+	vi.useFakeTimers()
+	const storage = new Map<string, string>()
+	vi.stubGlobal('localStorage', {
+		getItem: storage.get.bind(storage),
+		setItem: storage.set.bind(storage),
+		removeItem: storage.delete.bind(storage),
+	})
+})
 
 afterEach(() => {
 	vi.unstubAllGlobals()
@@ -22,12 +32,6 @@ it('compares stable GitHub tags numerically, including upgrades from release can
 })
 
 it('limits checks to once per day, tolerates failures and only announces a release once', async () => {
-	vi.useFakeTimers()
-	const storage = new Map<string, string>()
-	vi.stubGlobal('localStorage', {
-		getItem: storage.get.bind(storage),
-		setItem: storage.set.bind(storage),
-	})
 	const request = vi
 		.fn<typeof fetch>()
 		.mockRejectedValueOnce(new Error('Offline'))
@@ -48,4 +52,28 @@ it('limits checks to once per day, tolerates failures and only announces a relea
 	}
 	expect(request).toHaveBeenCalledTimes(4)
 	expect(cachedRelease()).toBe('100.0.0')
+})
+
+it('preserves the cached notice on a temporary failure and clears withdrawn releases', async () => {
+	const request = vi.fn<typeof fetch>()
+	vi.stubGlobal('fetch', request)
+	const check = (response: Response) => {
+		vi.advanceTimersByTime(86_400_000)
+		request.mockResolvedValueOnce(response)
+		return checkRelease()
+	}
+	const stable = (tag: string) =>
+		Response.json({ tag_name: tag, draft: false, prerelease: false })
+	for (const withdrawn of [
+		stable('0.0.0'),
+		new Response(null, { status: 404 }),
+	]) {
+		await expect(check(stable('100.0.0'))).resolves.toBe('100.0.0')
+		await expect(
+			check(new Response(null, { status: 503 }))
+		).resolves.toBeUndefined()
+		expect(cachedRelease()).toBe('100.0.0')
+		await expect(check(withdrawn)).resolves.toBeNull()
+		expect(cachedRelease()).toBeUndefined()
+	}
 })

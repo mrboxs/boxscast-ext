@@ -93,9 +93,10 @@ function start() {
 	const checkUpdates = async () => {
 		if (!__BOXSCAST_UPDATES__ || status !== 'Connected') return
 		const latest = await checkRelease()
-		if (!latest) return
-		release = latest
+		if (latest === undefined) return
+		release = latest ?? undefined
 		refresh()
+		if (!latest) return
 		notify(
 			'Boxscast v' +
 				latest +
@@ -116,12 +117,17 @@ function start() {
 		refresh()
 	}
 	const openDashboard = (path: string) => {
-		error = ''
+		// Opening the sample dashboard doesn't recover an expired room.
+		const disconnected = status === 'Disconnected'
+		if (!disconnected) error = ''
 		try {
 			// With noopener, even a successful open can return null.
 			window.open(origin + path, '_blank', 'noopener,noreferrer')
 		} catch {
-			report('Could not open the dashboard. Check your browser and try again.')
+			const message =
+				'Could not open the dashboard. Check your browser and try again.'
+			if (disconnected) notify(message, true)
+			else report(message)
 			return
 		}
 		refresh()
