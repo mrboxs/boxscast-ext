@@ -101,10 +101,21 @@ async function launch() {
 	}
 	let popup: Element | undefined
 	const network = new EventTarget()
+	const navigator = { onLine: true }
+	let playing = true
+	let failOpen = false
+	const notices: Array<string> = []
 	const player = new EventTarget()
 	const item = { uri: 'spotify:track:example', name: 'Signal • テスト' }
 	runInNewContext(script, {
-		window: Object.assign(network, { open: (url: string) => opened.push(url) }),
+		navigator,
+		window: Object.assign(network, {
+			open: (url: string) => {
+				if (failOpen) throw new Error('Could not open browser')
+				opened.push(url)
+				return null
+			},
+		}),
 		WebSocket: Socket,
 		document: { createElement: () => new Element() },
 		URL,
@@ -115,6 +126,7 @@ async function launch() {
 		setInterval: () => 0,
 		localStorage: {
 			getItem: (name: string) => storage.get(name) ?? null,
+			removeItem: (name: string) => storage.delete(name),
 			setItem: (name: string, value: string) => storage.set(name, value),
 		},
 		Spicetify: {
@@ -126,13 +138,13 @@ async function launch() {
 				},
 			},
 			showNotification(message: string) {
-				assert.match(message, /Update the Boxscast server/)
+				notices.push(message)
 			},
 			Player: {
 				data: { item },
 				getDuration: () => 180000,
 				getProgress: () => 42000,
-				isPlaying: () => true,
+				isPlaying: () => playing,
 				addEventListener: player.addEventListener.bind(player),
 			},
 		},
@@ -140,7 +152,12 @@ async function launch() {
 	await setImmediate()
 	entries.get('Boxscast')?.()
 	assert(popup)
-	const [style, sharing, open] = popup.children
+	const [style, sharing, open, hint, footer] = popup.children
+	assert.match(footer.textContent, /^v\d+\.\d+\.\d+/)
+	assert.equal(
+		footer.children[0]?.textContent,
+		new URL(origin).hostname === '127.0.0.1' ? 'Local' : undefined
+	)
 	assert.match(style.textContent, /data:image\/svg\+xml,%3Csvg/)
 	const [details, connect] = sharing.children
 	const [heading, label] = details.children
@@ -154,6 +171,16 @@ async function launch() {
 		toggle: connect.onclick,
 		dashboard: open.onclick,
 		network,
+		navigator,
+		hint,
+		notices,
+		setPlaying(value: boolean) {
+			playing = value
+			player.dispatchEvent(new Event('onplaypause'))
+		},
+		blockBrowser(value: boolean) {
+			failOpen = value
+		},
 		change(uri: string) {
 			item.uri = uri
 			player.dispatchEvent(new Event('songchange'))
@@ -166,8 +193,19 @@ const app = await launch()
 assert.equal(app.label.textContent, 'Off')
 assert.equal(app.connect.textContent, 'Connect')
 assert.equal(app.open.textContent, 'Open Dashboard')
+app.blockBrowser(true)
 app.dashboard()
+assert.match(app.hint.textContent, /Could not open/)
+app.blockBrowser(false)
+app.dashboard()
+assert.doesNotMatch(app.hint.textContent, /Could not open/)
 assert.equal(opened.pop(), origin + '/dashboard')
+assert.equal(sockets.length, 0)
+app.toggle()
+assert.equal(app.connect.textContent, 'Cancel')
+assert.equal(app.label.textContent, 'Connecting')
+app.toggle()
+await setImmediate()
 assert.equal(sockets.length, 0)
 app.toggle()
 await setImmediate()
@@ -211,7 +249,26 @@ for (const uri of [
 	assert.equal(first.sent.length, count + 2)
 	assert.match(first.sent[count + 1], /Signal • テスト/)
 }
+assert.match(app.label.textContent, /Sharing your current track/)
+app.setPlaying(false)
+assert.match(app.label.textContent, /Playback paused/)
+app.setPlaying(true)
+app.change('spotify:ad:example')
+assert.match(app.label.textContent, /Waiting for playback/)
+const beforePodcast = first.sent.length
+app.change('spotify:episode:example')
+assert.match(app.label.textContent, /Podcasts/)
+assert.equal(first.sent.length, beforePodcast)
+app.change('spotify:track:example')
 assert.deepEqual(opened, [])
+app.dashboard()
+assert.equal(app.open.textContent, 'Opening…')
+assert(app.open.disabled)
+first.dispatchEvent(
+	new MessageEvent('message', { data: JSON.stringify({ type: 'pair.error' }) })
+)
+assert.match(app.hint.textContent, /Could not pair/)
+assert(!app.open.disabled)
 app.dashboard()
 assert.deepEqual(JSON.parse(first.sent.at(-1)!), {
 	type: 'pair',
@@ -223,10 +280,16 @@ const granted = new MessageEvent('message', {
 })
 first.dispatchEvent(granted)
 assert.deepEqual(opened, [origin + '/dashboard/' + session.id + '#' + grant])
+assert.doesNotMatch(app.hint.textContent, /Could not pair/)
+app.navigator.onLine = false
 app.network.dispatchEvent(new Event('offline'))
+assert.match(app.hint.textContent, /offline/)
+assert.equal(app.connect.textContent, 'Cancel')
+app.navigator.onLine = true
 app.network.dispatchEvent(new Event('online'))
 const recovered = sockets[1]
 recovered.ready(false)
+assert.doesNotMatch(app.hint.textContent, /offline/)
 assert.equal(recovered.sent.length, 2)
 assert.equal(storage.get(key + ':enabled'), 'true')
 assert.equal(recovered.url, first.url)
@@ -235,12 +298,16 @@ assert.match(recovered.sent[1], /"positionMs":42000/)
 // A stalled pairing must retire the socket and allow a fresh request.
 app.dashboard()
 mock.timers.tick(15000)
+assert.equal(app.label.textContent, 'Reconnecting')
+assert.match(app.hint.textContent, /Retrying/)
 mock.timers.tick(1500)
 assert.equal(recovered.readyState, 3)
 const retry = sockets[2]
 retry.ready(false)
 assert(!app.open.disabled)
+assert.match(app.hint.textContent, /Pairing was interrupted/)
 app.dashboard()
+assert.doesNotMatch(app.hint.textContent, /Pairing was interrupted/)
 recovered.dispatchEvent(granted)
 assert.equal(opened.length, 1)
 retry.dispatchEvent(granted)
@@ -253,6 +320,7 @@ const restart = await launch()
 assert.equal(sockets[3].url, first.url)
 sockets[3].ready()
 restart.dashboard()
+assert.match(restart.notices.at(-1)!, /Update the Boxscast server/)
 assert.equal(sockets[3].sent.length, 2)
 restart.toggle()
 assert.equal(storage.get(key + ':enabled'), 'false')
@@ -265,6 +333,15 @@ assert.deepEqual(JSON.parse(sockets[4].sent[1]), {
 	type: 'migrate',
 	viewerToken: session.viewerToken,
 })
+sockets[4].dispatchEvent(
+	Object.assign(new Event('close'), { code: 4401, reason: 'Room expired' })
+)
+assert.equal(restart.connect.textContent, 'Retry')
+assert.match(restart.hint.textContent, /room expired/)
+assert(!storage.has(key))
+storage.set(key, JSON.stringify(session))
+restart.toggle()
+assert.doesNotMatch(restart.hint.textContent, /room expired/)
 restart.toggle()
 process.stdout.write(
 	'Bundle checks passed (' + Buffer.byteLength(script) + ' bytes)\n'

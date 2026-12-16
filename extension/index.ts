@@ -44,6 +44,16 @@ function readTrack(player: Player): Track | null {
 	}
 }
 
+function playbackLabel(track: Track | null, player: Player) {
+	if (track) {
+		return track.playing ? 'Sharing your current track' : 'Playback paused'
+	}
+	const uri = player.data?.item?.uri
+	if (uri?.startsWith('spotify:episode:')) return 'Podcasts aren’t supported'
+	if (uri?.startsWith('spotify:local:')) return 'Local files aren’t supported'
+	return 'Waiting for playback'
+}
+
 function start() {
 	const host: {
 		Spicetify?: Partial<typeof globalThis.Spicetify> & { Player?: Player }
@@ -62,15 +72,48 @@ function start() {
 	let session: Session | undefined
 	let status: Status = 'Off'
 	let pairing = false
+	let pairingInterrupted = false
 	let supportsPairing = false
 	let render: ReturnType<typeof showSettings> | undefined
 	let responseTimeout: ReturnType<typeof setTimeout> | undefined
-	const refresh = () => render?.(status, pairing)
+	let playback = ''
+	let error = ''
+	const refresh = () => render?.(status, pairing, playback, error)
+	const report = (message: string) => {
+		error = message
+		refresh()
+		notify(message, true)
+	}
+	const reconnecting = () => {
+		status = 'Reconnecting'
+		error =
+			navigator.onLine === false
+				? 'You’re offline. Boxscast will reconnect automatically.'
+				: 'Can’t reach Boxscast. Retrying automatically.'
+		refresh()
+	}
+	const openDashboard = (path: string) => {
+		error = ''
+		try {
+			// With noopener, even a successful open can return null.
+			window.open(origin + path, '_blank', 'noopener,noreferrer')
+		} catch {
+			report('Could not open the dashboard. Check your browser and try again.')
+			return
+		}
+		refresh()
+	}
 	const nextUpdate = createBroadcastState()
 	let request: AbortController | undefined
 	const sync = (force = false) => {
 		if (status !== 'Connected') return
-		const track = nextUpdate(readTrack(player), force)
+		const current = readTrack(player)
+		const label = playbackLabel(current, player)
+		if (label !== playback || force) {
+			playback = label
+			refresh()
+		}
+		const track = nextUpdate(current, force)
 		if (track !== undefined) {
 			socket?.publish(track)
 		}
@@ -79,6 +122,8 @@ function start() {
 	function setEnabled(value: boolean, failed = false) {
 		request?.abort()
 		request = undefined
+		error = ''
+		pairingInterrupted = false
 		status = value ? 'Connecting' : failed ? 'Disconnected' : 'Off'
 		pairing = false
 		socket?.close()
@@ -93,10 +138,7 @@ function start() {
 		const current = new AbortController()
 		request = current
 		try {
-			const active = await getSession(current.signal, () => {
-				status = 'Reconnecting'
-				refresh()
-			})
+			const active = await getSession(current.signal, reconnecting)
 			if (current.signal.aborted) return
 			session = active
 			socket = joinRoom({
@@ -106,6 +148,10 @@ function start() {
 				role: 'publisher',
 				message(event) {
 					if (event.type === 'ready') {
+						error = pairingInterrupted
+							? 'Pairing was interrupted. Open the dashboard again to retry.'
+							: ''
+						pairingInterrupted = false
 						supportsPairing = event.pairing === true
 						if (event.migration) {
 							const appearance = readAppearance(
@@ -116,16 +162,12 @@ function start() {
 							return
 						}
 						if (event.migration === undefined) {
-							notify(
-								'Update the Boxscast server to migrate your settings.',
-								true
-							)
+							report('Update the Boxscast server to migrate your settings.')
 						}
 					}
 					if (event.type === 'ready' || event.type === 'migrated') {
 						clearTimeout(responseTimeout)
 						status = 'Connected'
-						refresh()
 						sync(true)
 					}
 					if (
@@ -134,46 +176,37 @@ function start() {
 					) {
 						clearTimeout(responseTimeout)
 						pairing = false
-						refresh()
 						if (event.type === 'pair.error') {
-							notify('Could not pair. Try again in a few seconds.', true)
+							report('Could not pair. Try again in a few seconds.')
 						} else {
-							window.open(
-								origin + '/dashboard/' + active.id + '#' + event.grant,
-								'_blank',
-								'noopener,noreferrer'
-							)
+							openDashboard('/dashboard/' + active.id + '#' + event.grant)
 						}
 					}
 				},
 				disconnected(terminal, expired) {
+					if (pairing) pairingInterrupted = true
 					clearTimeout(responseTimeout)
 					pairing = false
 					if (!terminal) {
-						status = 'Reconnecting'
-						refresh()
+						reconnecting()
 						return
 					}
 					setEnabled(false, true)
 					if (expired && session?.id === active.id) {
 						localStorage.removeItem(key)
 						session = undefined
-						notify(
-							'Boxscast room expired. Reconnect and copy the new URL from the dashboard.',
-							true
+						report(
+							'Boxscast room expired. Reconnect and copy the new URL from the dashboard.'
 						)
 						return
 					}
-					notify('Boxscast session ended. Choose Connect to try again.', true)
+					report('Boxscast session ended. Choose Retry to reconnect.')
 				},
 			})
 		} catch {
 			if (current.signal.aborted) return
 			setEnabled(false, true)
-			notify(
-				'Could not start Boxscast. Check your connection and try again.',
-				true
-			)
+			report('Could not start Boxscast. Check your connection and try again.')
 		}
 	}
 	const toggle = () => {
@@ -183,17 +216,18 @@ function start() {
 	const dashboard = () => {
 		if (pairing) return
 		if (status !== 'Connected') {
-			window.open(origin + '/dashboard', '_blank', 'noopener,noreferrer')
+			openDashboard('/dashboard')
 			return
 		}
 		if (!supportsPairing) {
-			notify('Update the Boxscast server to enable dashboard pairing.', true)
+			report('Update the Boxscast server to enable dashboard pairing.')
 			return
 		}
 		if (!session || !socket?.pair(session.viewerToken)) {
-			notify('Turn on broadcasting to pair this browser.', true)
+			report('Could not start pairing. Try opening the dashboard again.')
 			return
 		}
+		error = ''
 		pairing = true
 		responseTimeout = setTimeout(() => socket?.reconnect(), 15000)
 		refresh()
