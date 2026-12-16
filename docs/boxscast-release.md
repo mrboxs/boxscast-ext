@@ -21,13 +21,15 @@ The production extension targets `https://boxscast-ext.isntboxs.workers.dev`. Ch
 
 ## RELEASE-1 — Distribution
 
-- [ ] Prepare a GitHub Release workflow triggered only by version tags. Keep the GitHub Actions compatibility matrix disabled to limit costs.
-- [ ] Check that the tag matches the package version. Build with `vp run build:extension` and verify with `vpx tests/bundle.ts`.
-- [ ] Prepare `dist/extension/boxscast.js` and its SHA-256 checksum as release attachments. Exclude the loopback build.
-- [ ] Prepare release notes, a direct download link and installation instructions for Windows, Linux and macOS. Explain how to locate the active Extensions directory, copy the file, enable Boxscast and apply Spicetify.
-- [ ] Rehearse installation from the candidate file on a clean profile without cloning or building the repository. Check the checksum and the installed version.
+- [x] Prepare a GitHub Release workflow triggered only by version tags. Keep the GitHub Actions compatibility matrix disabled to limit costs.
+- [x] Check that the tag matches the package version. Build with `vp run build:extension` and verify with `vpx tests/bundle.ts`.
+- [x] Prepare `dist/extension/boxscast.js` and its SHA-256 checksum as release attachments. Exclude the loopback build.
+- [x] Prepare release notes, a direct download link and installation instructions for Windows, Linux and macOS. Explain how to locate the active Extensions directory, copy the file, enable Boxscast and apply Spicetify.
+- [x] Rehearse installation from the candidate file on a clean profile without cloning or building the repository. Check the checksum and the installed version.
 
-**Exit when** the release process can produce a verified, installable artifact. Reserve the public tag, publication and live update notification check for RELEASE-4.
+Run `vpx scripts/prepare-release.ts v1.0.0` from the repository root after `vp install` to rehearse locally. Inspect the two attachments and `release-notes.md` in `dist/extension/`. The [release workflow](../.github/workflows/release.yml) uses the notes as the release description.
+
+**Verified 17 December 2026** on Linux, branch `release/v1-distribution` based on `2ed8ae7`. A clean build produced an identical bundle. An empty Spicetify 2.46.7 profile installed the verified download on an isolated Spotify 1.3.12.2781 copy. The installed file passed SHA-256 verification and its popup showed `v1.0.0` in Chromium with simulated playback. Public tagging, publication and live update checks remain in RELEASE-4.
 
 ## RELEASE-2 — Production readiness
 
@@ -62,7 +64,7 @@ Use Spotify Desktop with Spicetify, a separate browser and native OBS Studio. Re
 1. [ ] Merge `experiment/boxscast` into `dev`. Prepare the final README badges, installation note and changelog date. Run a final Sol review against `main` and verify any fixes.
 2. [ ] Merge the reviewed candidate into `main` and confirm the production deployment succeeds. Roll out the Worker and dashboard before distributing the extension.
 3. [ ] Run `vpx tests/rooms.ts <production-origin>` against the deployed HTTPS origin. This creates two private test rooms. Verify the privacy page, cleanup schedule, pairing, URL recovery, playback, saved appearance and existing OBS URL continuity. Stop publication if the smoke test fails.
-4. [ ] Tag the verified production commit `v1.0.0`. Publish the GitHub Release with release notes, `boxscast.js` and the checksum.
+4. [ ] Push tag `v1.0.0` on the verified production commit. Confirm the release workflow publishes the notes and attaches only `boxscast.js` and `boxscast.js.sha256`.
 5. [ ] Download the published file through the README link, verify its checksum and install it. Check that an older hosted build detects the stable release and the current build shows no update notice. Local builds skip automatic checks.
 6. [ ] Check deployment errors and Cloudflare usage after rollout. Record the release URL, commit and verification results.
 

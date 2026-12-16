@@ -2,7 +2,7 @@
 
 ## 1.0.0 (unreleased)
 
-First public release candidate for Boxscast. Show the current Spotify Desktop track in OBS and customize it from a paired browser.
+Show the current Spotify Desktop track in OBS and customize it from a paired browser.
 
 ### Features
 
