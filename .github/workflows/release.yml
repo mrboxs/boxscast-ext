@@ -1,0 +1,36 @@
+name: Release extension
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - name: Verify tag and prepare the hosted extension
+        run: |
+          export PATH="$PWD/node_modules/.bin:$PATH"
+          vpx scripts/prepare-release.ts "$GITHUB_REF_NAME"
+      - name: Publish extension and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist/extension
+          sha256sum --check boxscast.js.sha256
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "Boxscast $GITHUB_REF_NAME" \
+            --notes-file release-notes.md boxscast.js boxscast.js.sha256
