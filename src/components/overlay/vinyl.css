@@ -14,10 +14,6 @@
 	position: absolute;
 	inset: 0;
 }
-.vinyl-slot .sleeve,
-.vinyl-slide {
-	transform-origin: left center;
-}
 .vinyl-disc {
 	position: absolute;
 	inset: 2%;

@@ -85,7 +85,7 @@ export function Vinyl({
 			{cover && visible && (
 				<motion.div
 					className="vinyl-slide"
-					style={{ x, scale: size, opacity: size }}
+					style={{ x, scale: size, opacity: size, originX: artwork ? 0 : 0.5 }}
 				>
 					<motion.div className="vinyl-disc" style={{ rotate: angle }}>
 						<img
@@ -98,7 +98,10 @@ export function Vinyl({
 					</motion.div>
 				</motion.div>
 			)}
-			<motion.div className="sleeve" style={{ scale: sleeve, opacity: sleeve }}>
+			<motion.div
+				className="sleeve"
+				style={{ scale: sleeve, opacity: sleeve, originX: enabled ? 0 : 0.5 }}
+			>
 				{!cover ? (
 					<svg
 						aria-hidden="true"
