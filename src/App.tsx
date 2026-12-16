@@ -71,8 +71,8 @@ function OverlayPage() {
 		<main className="p-6">
 			<h1 className="text-xl font-semibold">Boxscast</h1>
 			<p>
-				In Spotify, open Profile → Boxscast → Overlay settings. Turn on
-				broadcasting, then choose Open Dashboard to copy the OBS URL.
+				In Spotify, open Profile → Boxscast. Choose Connect, then Open Dashboard
+				to copy the OBS URL.
 			</p>
 			<nav className="mt-3 flex gap-4 text-sm">
 				<a className="underline" href="/dashboard">

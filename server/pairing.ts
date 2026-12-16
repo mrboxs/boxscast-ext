@@ -1,19 +1,15 @@
+import type { Appearance } from '../shared/appearance'
 import { digest, token } from './credentials'
-import { activeSessions } from './room-config'
+import { activeSessions, readConfig } from './room-config'
 import { seal, type Keys, type AccessContext } from './viewer'
 
 export const sessionSeconds = 30 * 86400
 type Grant = { hash: string; connectionId: string; expiresAt: number }
 
-// Bind the one-time grant to the live publisher, including across hibernation.
-export async function grantAccess(
+async function viewerRecovery(
 	{ storage, params, env }: AccessContext,
-	connectionId: string,
-	connected: () => boolean,
 	viewerToken: string
 ) {
-	const grant = token()
-	const hash = await digest(grant)
 	const keys = await storage.get<Keys>('keys')
 	if (!keys) return null
 	const recovery =
@@ -25,6 +21,45 @@ export async function grantAccess(
 					env.BOXSCAST_RECOVERY_KEY_V1
 				)
 			: undefined
+	return recovery && { viewer: keys.viewer, sealed: recovery }
+}
+
+export async function migratePublisher(
+	ctx: AccessContext,
+	connected: () => boolean,
+	viewerToken: string,
+	appearance?: Appearance
+) {
+	const recovery = await viewerRecovery(ctx, viewerToken)
+	return ctx.storage.transaction(async (tx) => {
+		const keys = await tx.get<Keys>('keys')
+		if (!keys || keys.migrated || !connected()) return
+		const current = await readConfig(tx)
+		if (recovery && !keys.recovery && keys.viewer === recovery.viewer) {
+			keys.recovery = recovery.sealed
+		}
+		await tx.put('keys', { ...keys, migrated: true })
+		if (!appearance || current.revision !== 0) return
+		const config = {
+			revision: 1,
+			updatedAt: Date.now(),
+			config: { schemaVersion: 1 as const, appearance },
+		}
+		await tx.put('overlayConfig', config)
+		return { type: 'config.updated' as const, ...config }
+	})
+}
+
+// Bind the one-time grant to the live publisher, including across hibernation.
+export async function grantAccess(
+	{ storage, params, env }: AccessContext,
+	connectionId: string,
+	connected: () => boolean,
+	viewerToken: string
+) {
+	const grant = token()
+	const hash = await digest(grant)
+	const recovery = await viewerRecovery({ storage, params, env }, viewerToken)
 	return storage.transaction(async (tx) => {
 		const current = await tx.get<Keys>('keys')
 		const previous = await tx.get<Grant>('grant')
@@ -36,8 +71,8 @@ export async function grantAccess(
 		) {
 			return null
 		}
-		if (recovery && !current.recovery && current.viewer === keys.viewer) {
-			await tx.put('keys', { ...current, recovery })
+		if (recovery && !current.recovery && current.viewer === recovery.viewer) {
+			await tx.put('keys', { ...current, recovery: recovery.sealed })
 		}
 		await tx.put('grant', { hash, connectionId, expiresAt: now + 60000 })
 		return grant

@@ -93,7 +93,7 @@ export function joinRoom(options: Options) {
 				client.send({
 					type: 'auth',
 					token,
-					protocol: options.role === 'publisher' ? undefined : 2,
+					protocol: 2,
 				})
 			} catch {
 				if (client === socket) disconnect()
@@ -127,12 +127,15 @@ export function joinRoom(options: Options) {
 	open()
 	return {
 		reconnect: offline,
-		publish(track: Track | null, appearance?: Appearance) {
+		migrate(viewerToken: string, appearance?: Appearance) {
+			if (ready) socket?.send({ type: 'migrate', viewerToken, appearance })
+		},
+		publish(track: Track | null) {
 			if (ready) {
 				socket?.send({
 					type: 'playback',
 					sequence: ++sequence,
-					track: track && { ...track, appearance },
+					track,
 				})
 			}
 		},

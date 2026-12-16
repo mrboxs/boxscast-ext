@@ -38,7 +38,7 @@ Apply each edit to the preview immediately. Autosave valid changes and synchroni
 4. **Spotify disconnected** — A paired browser with a valid session can still edit, save and manage the OBS URL. Show sample data in the dashboard only. Resume with the latest saved settings when Spotify reconnects.
 5. **Dashboard closed** — Spotify and OBS keep working independently. OBS remains transparent outside the overlay and clears when sharing stops.
 
-The current extension can preview a real track locally while broadcasting is off. A separate website cannot read that local state directly. V1 uses sample data in this case to preserve opt-in sharing.
+The Phase 5C extension could preview a real track locally while broadcasting is off. A separate website cannot read that local state directly. V1 uses sample data in this case to preserve opt-in sharing.
 
 ## Architecture
 
@@ -163,7 +163,7 @@ See the [audit, implementation contracts and local regression run](trans-0.md).
 - [x] Move pause visibility out of publishing while preserving timing, automatic accent and animations.
 - [x] Test validation, pause deadlines, progress and all existing themes.
 
-The renderer now receives track metadata and appearance separately. The [V1 schema](../shared/config.ts) validates configuration documents. Until extension migration, the extension still saves appearance locally and the [wire adapter](../shared/protocol.ts) carries it in legacy snapshots. The room preserves pause age across edits and seeks. Hiding a paused track only affects display.
+The renderer now receives track metadata and appearance separately. The [V1 schema](../shared/config.ts) validates configuration documents. The Phase 5C extension saves appearance locally and the [wire adapter](../shared/protocol.ts) carries it in legacy snapshots. The room preserves pause age across edits and seeks. Hiding a paused track only affects display.
 
 All five static themes match the TRANS-0 visual baseline. Live desktop checks remain part of TRANS-6.
 
@@ -179,7 +179,7 @@ All five static themes match the TRANS-0 visual baseline. Live desktop checks re
 
 Protocol 2 viewers receive a configuration snapshot before playback on every connection. Editors submit a request ID and base revision. A transaction checks the active session and revision before saving. The writer receives a matching acknowledgement, conflict or storage error. Other subscribers receive committed updates. Existing OBS URLs continue to work.
 
-Only server-side code can issue a 30-second, single-use ticket for a stored editor session. The extension still uses local preferences until dashboard parity.
+Only server-side code can issue a 30-second, single-use ticket for a stored editor session. TRANS-5 moves the remaining local preferences into the room.
 
 #### TRANS-3 — Dashboard pairing
 
@@ -207,12 +207,14 @@ The [dashboard](../src/Dashboard.tsx) uses shadcn components and the same NowPla
 
 #### TRANS-5 — Minimal extension
 
-- [ ] Wire the profile popup to Connect, Disconnect, Open Dashboard and connection status.
-- [ ] Migrate local appearance once. Preserve opt-in, reconnect and metadata filtering.
-- [ ] Remove embedded settings, preview, renderer dependencies and URL controls after dashboard parity is verified.
-- [ ] Check extension bundle size and confirm that routine playback carries no appearance data.
+- [x] Wire the profile popup to Connect, Disconnect, Open Dashboard and connection status.
+- [x] Migrate local appearance once. Preserve opt-in, reconnect and metadata filtering.
+- [x] Remove embedded settings, preview, renderer dependencies and URL controls after dashboard parity is verified.
+- [x] Check extension bundle size and confirm that routine playback carries no appearance data.
 
-**Exit when** every existing configuration action is available on the website and the extension only manages connection, pairing and playback.
+The [profile popup](../extension/modal.ts) opens the sample dashboard when sharing is off. Connect to pair a browser. The extension sends protocol 2 playback with metadata only. The production bundle measured 22,845 bytes after removing Preact and the embedded renderer, down from 67,859 bytes in TRANS-4.
+
+On first connection the room requests a separate `migrate` message. The [publisher import](../server/pairing.ts) verifies the viewer credential and saves valid local settings only if no web revision exists. A room flag records completion even without a valid preference. Retries receive `migrated` without another write. The extension retains the local copy for rollback and waits for acknowledgement before publishing. Older servers prompt for an upgrade.
 
 ### T4 — Release candidate
 

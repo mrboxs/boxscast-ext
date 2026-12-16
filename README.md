@@ -27,8 +27,8 @@ You need Spotify Desktop with [Spicetify](https://spicetify.app/) already applie
 
 ## Connect OBS
 
-1. In Spotify, open **Profile → Boxscast → Overlay settings**. Preview the design before sharing playback.
-2. Turn on **Broadcast now playing**. When the status reads **Connected**, choose **Open Dashboard**. In the paired browser, select **Copy OBS URL**.
+1. In Spotify, open **Profile → Boxscast**. With sharing off, **Open Dashboard** shows a sample.
+2. Choose **Connect**. When the status reads **Connected**, choose **Open Dashboard**. In the paired browser, select **Copy OBS URL**.
 3. In OBS, choose **Sources → + → Browser**. Leave **Local file** off. Paste the entire URL, including the part after `#`. Set the width to **480** and height to **120**.
 4. Play a Spotify music track. Ads, local files and podcast episodes clear the overlay.
 
@@ -46,7 +46,7 @@ You need Spotify Desktop with [Spicetify](https://spicetify.app/) already applie
 
 Choose an automatic or custom accent and toggle the album cover and progress bar. **Hide when paused** supports 5, 10 or 30 seconds. **Never** keeps a paused track visible while connected. The settings preview stays visible when paused and shows a sample if no supported track is available.
 
-During the V1 transition, Spotify stores local preferences for each server. Saving a theme in the dashboard makes its configuration authoritative for OBS. Further changes in the extension affect the local preview only. Use the dashboard to adjust all appearance settings. Changes preview immediately. Wait for **Saved** before closing the tab. Choose **Retry** after a failed save. If another tab changed the settings, choose **Use my changes** or **Use saved version**.
+On upgrade, Boxscast imports your previous Spotify settings once if the room has no saved configuration. Existing dashboard settings take priority. Use the dashboard to adjust all appearance settings. Changes preview immediately. Wait for **Saved** before closing the tab. Choose **Retry** after a failed save. If another tab changed the settings, choose **Use my changes** or **Use saved version**.
 
 Visit `/dashboard` on your server to try a sample without pairing or sharing playback. Sample changes stay in that tab. Bookmark the room dashboard after pairing to edit or manage your link with Spotify offline. Pairing expires after 30 days. To pair again, open the dashboard from the connected extension. Use **Sign out all browsers** to revoke dashboard access across devices.
 
@@ -81,4 +81,4 @@ Run `vp check`, `vp test`, `vp run build` and `vpx tests/bundle.ts`. For the loc
 
 ## License
 
-Boxscast code is available under the [MIT license](LICENSE). The extension includes notices for Preact and Void. Third-party software, fonts, album art and music retain their respective licenses and rights. Boxscast is an independent project and is not affiliated with Spotify or OBS.
+Boxscast code is available under the [MIT license](LICENSE). The extension includes the Void license notice. Third-party software, fonts, album art and music retain their respective licenses and rights. Boxscast is an independent project and is not affiliated with Spotify or OBS.

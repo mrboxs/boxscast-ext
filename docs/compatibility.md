@@ -12,17 +12,17 @@ Run these checks locally on Linux, Windows or macOS. They check the source, run 
 
 Record OS, Spotify, Spicetify, OBS and obs-browser versions with each run. Use a private test scene and avoid including credentials or the Browser Source URL in reports.
 
-| Action                                                               | Expected result                                                                            |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Start with broadcasting off and open Overlay settings                | Preview works and no room is created                                                       |
-| Enable broadcasting, copy the URL and add a 480 × 120 Browser Source | Track and progress appear, with transparency outside the overlay                           |
-| Seek, then refresh the Browser Source                                | Progress continues from the new position without restarting the track                      |
-| Pause and refresh partway through the hide delay                     | The original deadline still applies                                                        |
-| Choose Never and pause for more than 65 seconds                      | The track remains visible until playback changes or the connection closes                  |
-| Disable the network, then reconnect                                  | The overlay clears on disconnect and recovers current playback without duplicating updates |
-| Restart Spotify with broadcasting enabled                            | The same OBS URL receives the current track                                                |
-| Reset the URL                                                        | The old source clears and stays revoked after refresh                                      |
-| Turn broadcasting off during reconnect                               | Further retries stop and the preference survives restart                                   |
+| Action                                                            | Expected result                                                                            |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| With sharing off, choose Boxscast → Open Dashboard                | Preview works and no room is created                                                       |
+| Connect, copy the URL in the dashboard and add a 480 × 120 source | Track and progress appear, with transparency outside the overlay                           |
+| Seek, then refresh the Browser Source                             | Progress continues from the new position without restarting the track                      |
+| Pause and refresh partway through the hide delay                  | The original deadline still applies                                                        |
+| Choose Never and pause for more than 65 seconds                   | The track remains visible until playback changes or the connection closes                  |
+| Disable the network, then reconnect                               | The overlay clears on disconnect and recovers current playback without duplicating updates |
+| Restart Spotify with broadcasting enabled                         | The same OBS URL receives the current track                                                |
+| Reset the URL                                                     | The old source clears and stays revoked after refresh                                      |
+| Turn broadcasting off during reconnect                            | Further retries stop and the preference survives restart                                   |
 
 ## Desktop coverage
 

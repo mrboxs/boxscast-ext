@@ -66,7 +66,7 @@ it('resends credentials on recovery and resets the sequence without replaying st
 	sockets[1].authenticate()
 	room.publish(null)
 	expect(sockets[1].send.mock.calls).toEqual([
-		[JSON.stringify({ type: 'auth', token: 'test' })],
+		[JSON.stringify({ type: 'auth', token: 'test', protocol: 2 })],
 		[JSON.stringify({ type: 'playback', sequence: 1, track: null })],
 	])
 	vi.advanceTimersByTime(60000)

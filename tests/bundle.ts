@@ -11,11 +11,8 @@ const script = readFileSync(
 	local ? 'dist/extension-local/boxscast.js' : 'dist/extension/boxscast.js',
 	'utf8'
 )
-for (const file of [
-	'LICENSE',
-	'node_modules/preact/LICENSE',
-	'node_modules/void/LICENSE',
-]) {
+assert.doesNotMatch(script, /preact|now-playing|Overlay settings/i)
+for (const file of ['LICENSE', 'node_modules/void/LICENSE']) {
 	const notice = readFileSync(file, 'utf8').trim().replaceAll('\r\n', '\n')
 	assert(
 		script.replaceAll('\r\n', '\n').includes(notice),
@@ -55,14 +52,16 @@ class Socket extends EventTarget {
 	close() {
 		this.readyState = 3
 	}
-	ready(pairing = true) {
+	ready(migration?: boolean) {
 		this.dispatchEvent(new Event('open'))
 		this.dispatchEvent(
 			new MessageEvent('message', {
 				data: JSON.stringify({
 					type: 'ready',
 					role: 'publisher',
-					pairing: pairing || undefined,
+					protocol: 2,
+					pairing: migration === undefined ? undefined : true,
+					migration,
 				}),
 			})
 		)
@@ -71,26 +70,34 @@ class Socket extends EventTarget {
 async function launch() {
 	const entries = new Map<string, () => void>()
 	class Item {
-		isEnabled = false
-		constructor(name: string, enabled: boolean, click: () => void) {
-			this.isEnabled = enabled
+		constructor(name: string, _enabled: boolean, click: () => void) {
 			entries.set(name, click)
 		}
-		setState(enabled: boolean) {
-			this.isEnabled = enabled
-		}
-	}
-	class SubMenu {
 		register() {
-			assert(entries.has('Overlay settings'))
+			assert.deepEqual([...entries.keys()], ['Boxscast'])
 		}
 	}
+	class Element {
+		style = {}
+		children: Array<Element> = []
+		textContent = ''
+		disabled = false
+		onclick?: () => void
+		setAttribute(name: string, value: string) {
+			Object.assign(this, { [name]: value })
+		}
+		appendChild(child: Element) {
+			this.children.push(child)
+		}
+	}
+	let popup: Element | undefined
 	const network = new EventTarget()
 	const player = new EventTarget()
 	const item = { uri: 'spotify:track:example', name: 'Signal • テスト' }
 	runInNewContext(script, {
 		window: Object.assign(network, { open: (url: string) => opened.push(url) }),
 		WebSocket: Socket,
+		document: { createElement: () => new Element() },
 		URL,
 		AbortController,
 		AbortSignal,
@@ -102,8 +109,12 @@ async function launch() {
 			setItem: (name: string, value: string) => storage.set(name, value),
 		},
 		Spicetify: {
-			Menu: { Item, SubMenu },
-			PopupModal: {},
+			Menu: { Item },
+			PopupModal: {
+				display({ content }: { content: Element }) {
+					popup = content
+				},
+			},
 			showNotification(message: string) {
 				assert.match(message, /Update the Boxscast server/)
 			},
@@ -117,11 +128,16 @@ async function launch() {
 		},
 	})
 	await setImmediate()
-	const toggle = entries.get('Broadcast now playing')
-	assert(toggle)
+	entries.get('Boxscast')?.()
+	assert(popup)
+	const [label, connect, open] = popup.children
+	assert(connect.onclick && open.onclick)
 	return {
-		toggle,
-		dashboard: entries.get('Open Dashboard'),
+		label,
+		connect,
+		open,
+		toggle: connect.onclick,
+		dashboard: open.onclick,
 		network,
 		change(uri: string) {
 			item.uri = uri
@@ -131,38 +147,53 @@ async function launch() {
 }
 
 const app = await launch()
+assert.equal(app.connect.textContent, 'Connect')
+assert.equal(app.open.textContent, 'Open Dashboard')
+app.dashboard()
+assert.equal(opened.pop(), origin + '/dashboard')
 assert.equal(sockets.length, 0)
 app.toggle()
 await setImmediate()
 const first = sockets[0]
 assert.equal(first.url, origin.replace(/^http/, 'ws') + '/rooms/' + session.id)
-first.ready()
+first.ready(true)
 assert.equal(
 	first.sent[0],
-	JSON.stringify({ type: 'auth', token: session.publisherToken })
+	JSON.stringify({ type: 'auth', token: session.publisherToken, protocol: 2 })
 )
-assert.match(first.sent[1], /Signal • テスト/)
-// Phase 5C bundles settings into playback. Keep this fixture for migration.
-const initial = JSON.parse(first.sent[1]) as { track: { appearance: unknown } }
-assert.deepEqual(initial.track.appearance, appearance)
+assert.deepEqual(JSON.parse(first.sent[1]), {
+	type: 'migrate',
+	viewerToken: session.viewerToken,
+	appearance,
+})
+assert.equal(first.sent.length, 2)
+assert(app.open.disabled)
+first.dispatchEvent(
+	new MessageEvent('message', { data: JSON.stringify({ type: 'migrated' }) })
+)
+assert.equal(app.connect.textContent, 'Disconnect')
+assert.match(app.label.textContent, /Connected/)
+assert(!app.open.disabled)
+assert.match(first.sent[2], /Signal • テスト/)
+assert.doesNotMatch(first.sent[2], /appearance|viewerToken/)
+assert.equal(storage.get(key + ':appearance'), JSON.stringify(appearance))
 for (const uri of [
 	'spotify:ad:example',
 	'spotify:local:private',
 	'spotify:episode:example',
 ]) {
-	const count = first.sent.length
+	const count: number = first.sent.length
 	app.change(uri)
 	assert.equal(first.sent.length, count + 1)
 	assert.deepEqual(JSON.parse(first.sent[count]), {
 		type: 'playback',
-		sequence: count,
+		sequence: count - 1,
 		track: null,
 	})
 	app.change('spotify:track:example')
 	assert.equal(first.sent.length, count + 2)
 	assert.match(first.sent[count + 1], /Signal • テスト/)
 }
-assert(app.dashboard)
 assert.deepEqual(opened, [])
 app.dashboard()
 assert.deepEqual(JSON.parse(first.sent.at(-1)!), {
@@ -180,7 +211,6 @@ app.network.dispatchEvent(new Event('offline'))
 app.network.dispatchEvent(new Event('online'))
 const recovered = sockets[1]
 recovered.ready(false)
-app.dashboard()
 assert.equal(recovered.sent.length, 2)
 assert.equal(storage.get(key + ':enabled'), 'true')
 assert.equal(recovered.url, first.url)
@@ -190,7 +220,20 @@ recovered.close()
 const restart = await launch()
 assert.equal(sockets[2].url, first.url)
 sockets[2].ready()
+restart.dashboard()
+assert.equal(sockets[2].sent.length, 2)
 restart.toggle()
 assert.equal(storage.get(key + ':enabled'), 'false')
 assert.equal(sockets[2].readyState, 3)
-process.stdout.write('Bundle checks passed\n')
+storage.set(key + ':appearance', '{')
+restart.toggle()
+await setImmediate()
+sockets[3].ready(true)
+assert.deepEqual(JSON.parse(sockets[3].sent[1]), {
+	type: 'migrate',
+	viewerToken: session.viewerToken,
+})
+restart.toggle()
+process.stdout.write(
+	'Bundle checks passed (' + Buffer.byteLength(script) + ' bytes)\n'
+)

@@ -35,10 +35,10 @@ it('rejects invalid options before rendering CSS or storing a snapshot', () => {
 		expect(
 			overlayConfig.safeParse({ schemaVersion: 1, appearance: value }).success
 		).toBe(false)
-		expect(readAppearance(JSON.stringify(value))).toEqual(defaults)
+		expect(readAppearance(JSON.stringify(value))).toBeUndefined()
 	}
-	expect(readAppearance('{')).toEqual(defaults)
-	expect(readAppearance(null)).toEqual(defaults)
+	expect(readAppearance('{')).toBeUndefined()
+	expect(readAppearance(null)).toBeUndefined()
 })
 
 it('requires a complete version 1 document and rejects unknown fields', () => {
