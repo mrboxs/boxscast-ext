@@ -1,4 +1,4 @@
-import { showSettings, type Status } from './modal'
+import { menuIcon, showSettings, type Status } from './modal'
 import { readAppearance } from '../shared/appearance'
 import { artworkId } from './artwork'
 import type { Track } from '../shared/protocol'
@@ -198,10 +198,15 @@ function start() {
 		responseTimeout = setTimeout(() => socket?.reconnect(), 15000)
 		refresh()
 	}
-	new Menu.Item('Boxscast', false, () => {
-		render = showSettings(modal, toggle, dashboard)
-		refresh()
-	}).register()
+	new Menu.Item(
+		'Boxscast',
+		false,
+		() => {
+			render = showSettings(modal, toggle, dashboard)
+			refresh()
+		},
+		menuIcon
+	).register()
 	player.addEventListener('songchange', () => sync())
 	player.addEventListener('onplaypause', () => sync())
 	player.addEventListener('onprogress', () => sync())

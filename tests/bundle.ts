@@ -71,7 +71,14 @@ class Socket extends EventTarget {
 async function launch() {
 	const entries = new Map<string, () => void>()
 	class Item {
-		constructor(name: string, _enabled: boolean, click: () => void) {
+		constructor(
+			name: string,
+			_enabled: boolean,
+			click: () => void,
+			icon: string
+		) {
+			assert.match(icon, /width="16" height="16"/)
+			assert.match(icon, /fill="#fff"/)
 			entries.set(name, click)
 		}
 		register() {
@@ -79,7 +86,8 @@ async function launch() {
 		}
 	}
 	class Element {
-		style = {}
+		className = ''
+		role = ''
 		children: Array<Element> = []
 		textContent = ''
 		disabled = false
@@ -112,7 +120,8 @@ async function launch() {
 		Spicetify: {
 			Menu: { Item },
 			PopupModal: {
-				display({ content }: { content: Element }) {
+				display({ title, content }: { title: string; content: Element }) {
+					assert.equal(title, 'Boxscast')
 					popup = content
 				},
 			},
@@ -131,7 +140,12 @@ async function launch() {
 	await setImmediate()
 	entries.get('Boxscast')?.()
 	assert(popup)
-	const [label, connect, open] = popup.children
+	const [style, sharing, open] = popup.children
+	assert.match(style.textContent, /data:image\/svg\+xml,%3Csvg/)
+	const [details, connect] = sharing.children
+	const [heading, label] = details.children
+	assert.equal(heading.textContent, 'Playback sharing')
+	assert.equal(label.role, 'status')
 	assert(connect.onclick && open.onclick)
 	return {
 		label,
@@ -149,6 +163,7 @@ async function launch() {
 
 mock.timers.enable({ apis: ['setTimeout'] })
 const app = await launch()
+assert.equal(app.label.textContent, 'Off')
 assert.equal(app.connect.textContent, 'Connect')
 assert.equal(app.open.textContent, 'Open Dashboard')
 app.dashboard()

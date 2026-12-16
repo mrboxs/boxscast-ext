@@ -9,6 +9,16 @@ import { localServer } from './scripts/local-origin.ts'
 
 const local = localServer()
 
+// Spicetify installs one JS file. Inline both assets from the same white mark.
+const symbol = readFileSync(
+	resolve(import.meta.dirname, 'brand/logos/symbol-white.svg'),
+	'utf8'
+)
+const modalCss = readFileSync(
+	resolve(import.meta.dirname, 'extension/modal.css'),
+	'utf8'
+).replace('__BOXSCAST_LOGO__', encodeURIComponent(symbol))
+
 const ignorePatterns = [
 	'**/node_modules/**',
 	'**/dist/**',
@@ -41,6 +51,8 @@ export default defineConfig({
 	build: { license: { fileName: 'third-party-licenses.txt' } },
 	pack: {
 		define: {
+			__BOXSCAST_SYMBOL__: JSON.stringify(symbol),
+			__BOXSCAST_MODAL_CSS__: JSON.stringify(modalCss),
 			__BOXSCAST_ORIGIN__: JSON.stringify(
 				process.env.BOXSCAST_ORIGIN === 'local'
 					? local.origin
