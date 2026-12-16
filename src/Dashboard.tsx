@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import './dashboard.css'
 import { post } from './dashboard-session'
 import {
 	IconCopy,
+	IconLink,
 	IconRefresh,
 	IconBrandSpotify,
 	IconCheck,
@@ -264,21 +266,24 @@ export default function Dashboard({
 	}
 
 	const obs = online && (
-		<Card className="order-last lg:order-0 lg:col-start-1">
+		<Card className="order-last min-w-0 sm:[--card-spacing:--spacing(5)] lg:order-0">
 			<CardHeader>
-				<CardTitle>OBS Browser Source</CardTitle>
+				<CardTitle className="flex items-center gap-2">
+					<IconLink className="size-5 text-muted-foreground" />
+					OBS Browser Source
+				</CardTitle>
 			</CardHeader>
 			<CardContent>
-				<InputGroup aria-label="OBS Browser Source">
+				<InputGroup className="h-10" aria-label="OBS Browser Source">
 					<InputGroupInput
 						aria-label="Private OBS URL"
 						placeholder={location.origin + '/overlay/••••••••'}
 						readOnly
 					/>
-					<InputGroupAddon align="inline-end">
+					<InputGroupAddon align="inline-end" className="gap-1">
 						<Tooltip {...tooltipProps('copy')}>
 							<TooltipTrigger
-								render={<InputGroupButton size="icon-xs" />}
+								render={<InputGroupButton size="icon-sm" />}
 								aria-label="Copy OBS URL"
 								onClick={() => void copyUrl()}
 							>
@@ -299,7 +304,7 @@ export default function Dashboard({
 									<TooltipTrigger
 										render={
 											<AlertDialogTrigger
-												render={<InputGroupButton size="icon-xs" />}
+												render={<InputGroupButton size="icon-sm" />}
 											/>
 										}
 										aria-label="Reset URL"
@@ -322,13 +327,16 @@ export default function Dashboard({
 	)
 	const problem = state.status === 'Conflict' || state.status === 'Sync failed'
 	return (
-		<div className="min-h-dvh bg-background">
+		<div className="dashboard min-h-dvh bg-background">
 			<header className="border-b bg-background">
-				<div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-8">
+				<div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-8">
 					<BrandLogo />
-					<Badge variant="outline">
+					<Badge variant="outline" className="h-7 gap-1.5 px-2.5">
 						{online && connected ? (
-							<IconBrandSpotify data-icon="inline-start" />
+							<IconBrandSpotify
+								className="text-brand"
+								data-icon="inline-start"
+							/>
 						) : (
 							<IconPlugConnectedX data-icon="inline-start" />
 						)}
@@ -340,7 +348,7 @@ export default function Dashboard({
 					</Badge>
 				</div>
 			</header>
-			<main className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-7 sm:px-8 sm:py-10">
+			<main className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 py-6 sm:px-8 sm:py-9">
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
 						Overlay settings
@@ -407,22 +415,27 @@ export default function Dashboard({
 								</div>
 							</Alert>
 						)}
-						<div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
-							<OverlayPreview track={track} appearance={state.appearance} />
-							{obs}
+						<div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+							<div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-5">
+								<OverlayPreview track={track} appearance={state.appearance} />
+								{obs}
+							</div>
 							<AppearanceControls appearance={state.appearance} edit={edit} />
 						</div>
 					</>
 				)}
-				<footer className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-					<a href="/privacy" className="underline underline-offset-4">
+				<footer className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t pt-4 text-sm text-muted-foreground">
+					<a href="/privacy" className="hover:text-foreground hover:underline">
 						Privacy policy
 					</a>
-					<a href="/licenses" className="mr-auto underline underline-offset-4">
+					<a
+						href="/licenses"
+						className="mr-auto hover:text-foreground hover:underline"
+					>
 						Licenses
 					</a>
 					{online && (
-						<>
+						<div className="flex flex-wrap items-center gap-2 max-sm:-ml-2 max-sm:w-full">
 							{(notice?.action === 'logout' ||
 								notice?.action === 'revokeAll') && (
 								<span>{notice.message}</span>
@@ -439,7 +452,7 @@ export default function Dashboard({
 								description="All paired browsers will lose access, including this one. Your OBS link will keep working."
 								confirm={() => void manage('revokeAll')}
 							/>
-						</>
+						</div>
 					)}
 				</footer>
 			</main>

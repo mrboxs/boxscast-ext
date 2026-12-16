@@ -1,0 +1,103 @@
+@layer components {
+	.dashboard {
+		--brand: #6441e8;
+		--primary: var(--brand);
+		--ring: var(--brand);
+	}
+	.dark .dashboard {
+		--brand: #d3fa68;
+		--primary-foreground: #18152d;
+	}
+	.dashboard [data-slot='card-title'] {
+		font-weight: 600;
+	}
+	.dashboard .text-brand {
+		color: var(--brand);
+	}
+	.dashboard [aria-pressed='true'] {
+		color: var(--brand);
+		background: color-mix(in srgb, var(--brand) 10%, transparent);
+	}
+	.theme-picker button {
+		font-size: 0.75rem;
+	}
+	.theme-picker [aria-pressed='true'] {
+		box-shadow: inset 0 0 0 1.5px var(--brand);
+	}
+	@media (width < 64rem) and (height >= 720px) {
+		.dashboard .preview-card {
+			position: sticky;
+			top: 0;
+			z-index: 1;
+		}
+		.dashboard main :is(button, input, select) {
+			scroll-margin-top: 20rem;
+		}
+	}
+	.theme-sample {
+		display: grid;
+		place-items: center;
+		width: 100%;
+		height: 3rem;
+		border-radius: 5px;
+		background: linear-gradient(135deg, #454076, #b699de 58%, #f5b994);
+	}
+	.theme-sample > span {
+		display: flex;
+		align-items: center;
+		width: 83%;
+		padding: 6%;
+		gap: 10%;
+		border-radius: 5px;
+		background: #101113;
+		color: white;
+	}
+	.theme-sample > span::before {
+		content: '';
+		width: 30%;
+		aspect-ratio: 1;
+		border-radius: 2px;
+		background: linear-gradient(
+			135deg,
+			#f4d888,
+			#f08083 45%,
+			#653f9e 46%,
+			#312555
+		);
+	}
+	.theme-sample > span > span {
+		width: 49%;
+		height: 7px;
+		background:
+			linear-gradient(currentColor 0 0) top left/100% 2px no-repeat,
+			linear-gradient(currentColor 0 0) bottom left/67% 2px no-repeat;
+	}
+	.theme-sample[data-theme='Album'] > span {
+		background: linear-gradient(110deg, #663740, #281933);
+	}
+	.theme-sample[data-theme='Paper'] > span {
+		background: #faf9f6;
+		color: #191a1c;
+	}
+	.theme-sample[data-theme='Clear'] > span {
+		background: transparent;
+		filter: drop-shadow(0 1px 2px #18152d);
+	}
+	.theme-sample[data-theme='Liquid Glass'] > span {
+		background: linear-gradient(120deg, #fff6, #37245b66);
+		box-shadow: inset 0 0 0 1px #fff9;
+	}
+	.preview-stage[data-background='Landscape'] {
+		background: center / cover url('./components/dusk.svg');
+	}
+	.preview-stage[data-background='Transparency grid'] {
+		background: repeating-conic-gradient(#73737e 0 25%, #62626c 0 50%) 0 0 /
+			24px 24px;
+	}
+	.preview-stage[data-background='Light'] {
+		background: #f9f8f4;
+	}
+	.preview-stage[data-background='Dark'] {
+		background: #101113;
+	}
+}
