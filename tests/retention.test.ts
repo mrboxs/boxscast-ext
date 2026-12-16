@@ -1,3 +1,5 @@
+import { getRoom } from 'void/ws/server'
+import sweep from '../crons/rooms'
 import { expect, it, vi } from 'vite-plus/test'
 import room from '../routes/rooms/[id].ws'
 import { retentionMs } from '../server/retention'
@@ -43,4 +45,31 @@ it('leaves unindexed rooms alone and retires already cleared entries', async () 
 	const { context, deleteAll } = fixture(undefined)
 	expect(await actions.expire(context, 200)).toBeNull()
 	expect(deleteAll).not.toHaveBeenCalled()
+})
+
+it('finishes successful room and editor checks when one cleanup RPC fails', async () => {
+	const finish = vi.fn()
+	const due = () =>
+		Promise.resolve([
+			['a', 'busy'],
+			['b', 'idle'],
+			['c', 'editors:live'],
+		])
+	const expire = vi
+		.fn()
+		.mockRejectedValueOnce(new Error('Room unavailable'))
+		.mockResolvedValueOnce(null)
+	const expireEditors = () => Promise.resolve(500)
+	const get = vi.mocked(getRoom)
+	get.mockReturnValue({
+		actions: { due, finish, expire, expireEditors },
+	})
+	const args = [{ scheduledTime: 100 }, {}, {}] as unknown as Parameters<
+		typeof sweep
+	>
+	await expect(sweep(...args)).rejects.toThrow()
+	expect(finish).toHaveBeenCalledWith([
+		{ key: 'b', id: 'idle', next: null },
+		{ key: 'c', id: 'editors:live', next: 500 },
+	])
 })

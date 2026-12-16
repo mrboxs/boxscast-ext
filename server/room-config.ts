@@ -40,7 +40,7 @@ export async function issueEditorTicket(
 		const active = await activeSessions(tx)
 		const session = active.find((s) => s.digest === sessionDigest)
 		if (!session) return null
-		if (session.tickets.length >= 8) return null
+		if (session.tickets.length >= 8) return 'busy'
 		session.tickets.push({ hash, expiresAt: Date.now() + 30000 })
 		await tx.put('editorSessions', active)
 		return ticket

@@ -46,7 +46,9 @@ async function fixture() {
 	const storage = {
 		delete: (key: string) => Promise.resolve(records.delete(key)),
 		deleteAll: () => Promise.resolve(records.clear()),
-		get: (key: string) => Promise.resolve(structuredClone(records.get(key))),
+		get: vi.fn((key: string) =>
+			Promise.resolve(structuredClone(records.get(key)))
+		),
 		put: vi.fn((key: string, value: unknown) => {
 			records.set(key, structuredClone(value))
 			return Promise.resolve()
@@ -334,8 +336,16 @@ it('keeps saved appearance authoritative for legacy playback and late viewers', 
 		updatedAt: 0,
 		appearance: defaults,
 	}
+	f.storage.get.mockClear()
+	f.storage.put.mockClear()
 	await publisher.send({ type: 'playback', track, sequence: 1 })
+	expect(f.storage.get).toHaveBeenCalledExactlyOnceWith('editorSessions')
+	expect(f.storage.put).not.toHaveBeenCalled()
 	await editor.send(edit)
+	expect(f.storage.put).toHaveBeenCalledExactlyOnceWith(
+		'overlayConfig',
+		expect.objectContaining({ revision: 1 })
+	)
 	expect(viewer.messages.at(-1)).toMatchObject({
 		type: 'playback',
 		track: { appearance: edit.config.appearance },
@@ -478,6 +488,12 @@ it('expires editor sessions after 30 days and retires an idle socket on sweep', 
 	expect(await f.actions.resetViewer(f.ctx, hash)).toBe('denied')
 	expect(await f.actions.expireEditors(f.ctx)).toBeNull()
 	expect(live.close).toHaveBeenCalledWith(4401, 'Editor session expired')
+	const renewed = await f.browser()
+	expect(await f.actions.copyViewer(f.ctx, renewed)).toBe(f.viewer)
+	expect(
+		(await f.connect(await f.ticket(renewed), 2)).messages[0]
+	).toMatchObject({ role: 'editor' })
+	expect(await f.actions.editorTicket(f.ctx, hash)).toBeNull()
 })
 
 it('imports only the verified viewer URL, binds recovery to its room and keeps stale credentials from undoing a reset', async () => {
@@ -585,4 +601,35 @@ it('finishes migration without inventing a saved preference and rejects non-publ
 	expect((await f.connect(f.publisher, 2)).messages[0]).toMatchObject({
 		migration: false,
 	})
+})
+
+it('keeps the remaining OBS source and dashboard in sync when a viewer closes during disconnect', async () => {
+	const f = await fixture()
+	const publisher = await f.connect(f.publisher, 2)
+	const closing = await f.connect(f.viewer, 2)
+	const viewer = await f.connect(f.viewer, 2)
+	const editor = await f.editor()
+	vi.spyOn(closing.context.connection, 'send').mockRejectedValueOnce(
+		new Error('Socket closed')
+	)
+	await publisher.disconnect()
+	expect(viewer.messages).toHaveLength(4)
+	expect(viewer.messages.at(-1)).toEqual({ type: 'playback', track: null })
+	expect(editor.messages.at(-1)).toEqual({
+		type: 'publisher.status',
+		connected: false,
+	})
+})
+
+it('withholds playback on a temporary session lookup failure and permits editor reconnect', async () => {
+	const f = await fixture()
+	const publisher = await f.connect(f.publisher, 2)
+	const editor = await f.editor()
+	const viewer = await f.connect(f.viewer, 2)
+	f.storage.get.mockRejectedValueOnce(new Error('Storage unavailable'))
+	await publisher.send({ type: 'playback', sequence: 1, track: null })
+	expect(editor.close).toHaveBeenCalledWith(1011, 'Editor unavailable')
+	expect(editor.messages).toHaveLength(4)
+	expect(viewer.messages).toHaveLength(4)
+	expect((await f.editor()).messages[0]).toMatchObject({ role: 'editor' })
 })

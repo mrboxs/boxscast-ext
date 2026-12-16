@@ -9,7 +9,7 @@ export default defineScheduled(async (controller) => {
 	const index = getRoom('/rooms/[id]', { params: { id: indexId } }).actions
 	const due = await index.due(now)
 	// Only acknowledge completed checks. Failed RPCs remain due for retry.
-	const checked = await Promise.all(
+	const results = await Promise.allSettled(
 		due.map(async ([key, id]) => {
 			if (id.startsWith('editors:')) {
 				const next = await getRoom('/rooms/[id]', {
@@ -23,5 +23,10 @@ export default defineScheduled(async (controller) => {
 			return { key, id, next }
 		})
 	)
+	const checked = results.flatMap((result) =>
+		result.status === 'fulfilled' ? [result.value] : []
+	)
 	if (checked.length > 0) await index.finish(checked)
+	const failed = results.find((result) => result.status === 'rejected')
+	if (failed) throw failed.reason
 })

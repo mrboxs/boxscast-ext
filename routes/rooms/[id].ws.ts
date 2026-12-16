@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { defineRoom, type RoomController } from 'void/ws'
+import {
+	defineRoom,
+	type RoomController,
+	type WebSocketConnection,
+} from 'void/ws'
 import {
 	activeSessions,
 	initialConfig,
@@ -158,13 +162,25 @@ async function updateRetention(
 	if (deadline !== undefined) await storage.put('expiresAt', deadline)
 }
 
-async function* subscribers({ room, storage }: RoomSource) {
-	let sessions: Awaited<ReturnType<typeof activeSessions>> | undefined
+async function forEachSubscriber(
+	{ room, storage }: RoomSource,
+	deliver: (
+		client: WebSocketConnection<ServerMessage>,
+		state: Subscriber
+	) => Promise<void>
+) {
+	let sessions: Awaited<ReturnType<typeof activeSessions>> | null | undefined
 	for (const client of room.getConnections()) {
 		const state = peer(client.state)
 		if (!state || state.role === 'publisher') continue
 		if (state.role === 'editor') {
-			sessions ??= await activeSessions(storage).catch(() => [])
+			if (sessions === undefined) {
+				sessions = await activeSessions(storage).catch(() => null)
+			}
+			if (!sessions) {
+				client.close(1011, 'Editor unavailable')
+				continue
+			}
 			if (
 				state.expiresAt <= Date.now() ||
 				!sessions.some((s) => s.digest === state.sessionDigest)
@@ -174,7 +190,12 @@ async function* subscribers({ room, storage }: RoomSource) {
 				continue
 			}
 		}
-		yield { client, state }
+		// A closing socket must not interrupt delivery to the rest of the room.
+		try {
+			await deliver(client, state)
+		} catch {
+			client.close(1011, 'Room sync interrupted')
+		}
 	}
 }
 
@@ -184,7 +205,7 @@ async function publish(
 	pausedSince?: number,
 	appearanceChanged = false
 ) {
-	for await (const { client, state } of subscribers(source)) {
+	await forEachSubscriber(source, async (client, state) => {
 		if (state.protocol === 2 && !state.savedAppearance && appearanceChanged) {
 			await client.send({
 				type: 'config.snapshot',
@@ -193,7 +214,7 @@ async function publish(
 			})
 		}
 		await client.send(snapshot(state, track, pausedSince))
-	}
+	})
 }
 
 async function presence(
@@ -201,14 +222,14 @@ async function presence(
 	connected: boolean,
 	resetAppearance: boolean
 ) {
-	for await (const { client, state } of subscribers(source)) {
+	await forEachSubscriber(source, async (client, state) => {
 		if (resetAppearance && state.protocol === 2 && !state.savedAppearance) {
 			await client.send({ type: 'config.snapshot', ...initialConfig })
 		}
 		if (state.role === 'editor') {
 			await client.send({ type: 'publisher.status', connected })
 		}
-	}
+	})
 }
 
 async function broadcastConfig(
@@ -216,24 +237,19 @@ async function broadcastConfig(
 	update: Extract<ServerMessage, { type: 'config.updated' }>
 ) {
 	const current = currentPublisher(source.room)
-	for await (const { client, state } of subscribers(source)) {
-		try {
-			// Cache committed appearance in hibernating sockets for legacy playback.
-			state.savedAppearance = update.config.appearance
-			client.setState(state)
-			if (state.protocol === 2) await client.send(update)
-			else if (
-				current?.track &&
-				(!current.track.playing ||
-					positionAt(current.track, Date.now()) < current.track.durationMs)
-			) {
-				await client.send(snapshot(state, current.track, current.pausedSince))
-			}
-		} catch {
-			// A closing subscriber must not interrupt delivery of a committed change.
-			client.close(1011, 'Configuration sync interrupted')
+	await forEachSubscriber(source, async (client, state) => {
+		// Cache committed appearance in hibernating sockets for legacy playback.
+		state.savedAppearance = update.config.appearance
+		client.setState(state)
+		if (state.protocol === 2) await client.send(update)
+		else if (
+			current?.track &&
+			(!current.track.playing ||
+				positionAt(current.track, Date.now()) < current.track.durationMs)
+		) {
+			await client.send(snapshot(state, current.track, current.pausedSince))
 		}
-	}
+	})
 }
 
 function disconnectViewers(room: Room) {
@@ -312,11 +328,11 @@ export default defineRoom({
 			const result = await rotateViewer(ctx, hash)
 			if (typeof result === 'string') return result
 			disconnectViewers(ctx.room)
-			for await (const { client, state } of subscribers(ctx)) {
+			await forEachSubscriber(ctx, async (client, state) => {
 				if (state.role === 'editor') {
 					await client.send({ type: 'viewer.changed' })
 				}
-			}
+			})
 			return 'ok' as const
 		},
 		async editorTicket({ storage }, sessionDigest: string) {
