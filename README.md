@@ -14,7 +14,7 @@ You need Spotify Desktop with [Spicetify](https://spicetify.app/) applied and OB
 
 **V1 is in release preparation.** Until the hosted rollout is complete, use the [local test setup](docs/compatibility.md#local-worker). The steps below apply once the release asset is published.
 
-1. Download [boxscast.js](https://github.com/mrboxs/boxscast-ext/releases/latest/download/boxscast.js) and [boxscast.js.sha256](https://github.com/mrboxs/boxscast-ext/releases/latest/download/boxscast.js.sha256) to the same folder. [Verify the download](#verify-the-download) before installing.
+1. For the **latest release**, download [boxscast.js](https://github.com/mrboxs/boxscast-ext/releases/latest/download/boxscast.js) and [boxscast.js.sha256](https://github.com/mrboxs/boxscast-ext/releases/latest/download/boxscast.js.sha256) to the same folder. For a **specific version**, find it on [GitHub Releases](https://github.com/mrboxs/boxscast-ext/releases) and download both files from its **Assets** section. [Verify the download](#verify-the-download) before installing.
 2. On Windows, Linux or macOS, run `spicetify -c` in a terminal. Open the folder containing the configuration file it prints, then copy `boxscast.js` into the `Extensions` folder there. Create it if missing.
 3. Enable Boxscast and restart Spotify by running both commands.
 
