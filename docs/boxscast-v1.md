@@ -221,6 +221,8 @@ On first connection the room requests a separate `migrate` message. The [publish
 
 ### T4 — Release candidate
 
+**Done.** Boxscast V1 passed all twelve local acceptance scenarios and release candidate review.
+
 #### TRANS-6 — Integration and stabilization
 
 - [x] Run the twelve V1 acceptance scenarios locally.
@@ -228,7 +230,7 @@ On first connection the room requests a separate `migrate` message. The [publish
 - [x] Review permissions, credential handling, privacy, retention and recovery.
 - [x] Update installation, OBS, self-hosting and privacy documentation before public release.
 
-**Ready for release candidate review.** See [TRANS-6 results](trans-6.md) for evidence and limits. The GitHub Actions compatibility matrix was skipped. Production usage and native desktop coverage remain unverified in this run.
+See [TRANS-6 results](trans-6.md) for evidence and limits. The GitHub Actions compatibility matrix was skipped. Production usage and native desktop coverage remain unverified in this run.
 
 ## V1 acceptance scenarios
 

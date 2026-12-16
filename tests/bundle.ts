@@ -2,6 +2,7 @@
 // Exercise the actual Spicetify bundle without a desktop, credentials or network.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { mock } from 'node:test'
 import { setImmediate } from 'node:timers/promises'
 import { runInNewContext } from 'node:vm'
 import { localServer } from '../scripts/local-origin'
@@ -146,6 +147,7 @@ async function launch() {
 	}
 }
 
+mock.timers.enable({ apis: ['setTimeout'] })
 const app = await launch()
 assert.equal(app.connect.textContent, 'Connect')
 assert.equal(app.open.textContent, 'Open Dashboard')
@@ -201,11 +203,10 @@ assert.deepEqual(JSON.parse(first.sent.at(-1)!), {
 	viewerToken: session.viewerToken,
 })
 const grant = 'g'.repeat(72)
-first.dispatchEvent(
-	new MessageEvent('message', {
-		data: JSON.stringify({ type: 'pair.granted', grant }),
-	})
-)
+const granted = new MessageEvent('message', {
+	data: JSON.stringify({ type: 'pair.granted', grant }),
+})
+first.dispatchEvent(granted)
 assert.deepEqual(opened, [origin + '/dashboard/' + session.id + '#' + grant])
 app.network.dispatchEvent(new Event('offline'))
 app.network.dispatchEvent(new Event('online'))
@@ -216,20 +217,36 @@ assert.equal(storage.get(key + ':enabled'), 'true')
 assert.equal(recovered.url, first.url)
 assert.match(recovered.sent[1], /"sequence":1/)
 assert.match(recovered.sent[1], /"positionMs":42000/)
-recovered.close()
+// A stalled pairing must retire the socket and allow a fresh request.
+app.dashboard()
+mock.timers.tick(15000)
+mock.timers.tick(1500)
+assert.equal(recovered.readyState, 3)
+const retry = sockets[2]
+retry.ready(false)
+assert(!app.open.disabled)
+app.dashboard()
+recovered.dispatchEvent(granted)
+assert.equal(opened.length, 1)
+retry.dispatchEvent(granted)
+mock.timers.tick(15000)
+assert.equal(opened.length, 2)
+assert.equal(retry.readyState, 1)
+retry.close()
+mock.timers.reset()
 const restart = await launch()
-assert.equal(sockets[2].url, first.url)
-sockets[2].ready()
+assert.equal(sockets[3].url, first.url)
+sockets[3].ready()
 restart.dashboard()
-assert.equal(sockets[2].sent.length, 2)
+assert.equal(sockets[3].sent.length, 2)
 restart.toggle()
 assert.equal(storage.get(key + ':enabled'), 'false')
-assert.equal(sockets[2].readyState, 3)
+assert.equal(sockets[3].readyState, 3)
 storage.set(key + ':appearance', '{')
 restart.toggle()
 await setImmediate()
-sockets[3].ready(true)
-assert.deepEqual(JSON.parse(sockets[3].sent[1]), {
+sockets[4].ready(true)
+assert.deepEqual(JSON.parse(sockets[4].sent[1]), {
 	type: 'migrate',
 	viewerToken: session.viewerToken,
 })

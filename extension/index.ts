@@ -64,7 +64,7 @@ function start() {
 	let pairing = false
 	let supportsPairing = false
 	let render: ReturnType<typeof showSettings> | undefined
-	let migrationTimeout: ReturnType<typeof setTimeout> | undefined
+	let responseTimeout: ReturnType<typeof setTimeout> | undefined
 	const refresh = () => render?.(status, pairing)
 	const nextUpdate = createBroadcastState()
 	let request: AbortController | undefined
@@ -83,7 +83,7 @@ function start() {
 		pairing = false
 		socket?.close()
 		socket = undefined
-		clearTimeout(migrationTimeout)
+		clearTimeout(responseTimeout)
 		refresh()
 		localStorage.setItem(key + ':enabled', String(value))
 	}
@@ -111,7 +111,7 @@ function start() {
 							const appearance = readAppearance(
 								localStorage.getItem(key + ':appearance')
 							)
-							migrationTimeout = setTimeout(() => socket?.reconnect(), 15000)
+							responseTimeout = setTimeout(() => socket?.reconnect(), 15000)
 							socket?.migrate(active.viewerToken, appearance)
 							return
 						}
@@ -123,7 +123,7 @@ function start() {
 						}
 					}
 					if (event.type === 'ready' || event.type === 'migrated') {
-						clearTimeout(migrationTimeout)
+						clearTimeout(responseTimeout)
 						status = 'Connected'
 						refresh()
 						sync(true)
@@ -132,6 +132,7 @@ function start() {
 						pairing &&
 						(event.type === 'pair.granted' || event.type === 'pair.error')
 					) {
+						clearTimeout(responseTimeout)
 						pairing = false
 						refresh()
 						if (event.type === 'pair.error') {
@@ -146,7 +147,7 @@ function start() {
 					}
 				},
 				disconnected(terminal, expired) {
-					clearTimeout(migrationTimeout)
+					clearTimeout(responseTimeout)
 					pairing = false
 					if (!terminal) {
 						status = 'Reconnecting'
@@ -194,6 +195,7 @@ function start() {
 			return
 		}
 		pairing = true
+		responseTimeout = setTimeout(() => socket?.reconnect(), 15000)
 		refresh()
 	}
 	new Menu.Item('Boxscast', false, () => {
