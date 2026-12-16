@@ -65,14 +65,19 @@ Use Spotify Desktop with Spicetify, a separate browser and native OBS Studio. Re
 
 ## RELEASE-4 — Publish V1
 
-1. [ ] Merge `experiment/boxscast` into `dev`. Prepare the final README badges, installation note and changelog date. Run a final Sol review against `main` and verify any fixes.
-2. [ ] Before merging, confirm live playback in a private OBS source on the current production service. Keep its URL private and unchanged, and retain the publisher profile. Merge the reviewed candidate into `main` and confirm the production deployment succeeds. Roll out the Worker and dashboard before distributing the extension.
-3. [ ] Run `vpx tests/rooms.ts <production-origin>` against the deployed HTTPS origin. This checks pairing, URL recovery, playback and saved appearance in two new rooms. Separately, reconnect the original publisher, refresh the pre-deploy OBS source and verify a track change without replacing its URL. Check the privacy page and cleanup schedule. Stop publication if any check fails.
-4. [ ] Push tag `v1.0.0` on the verified production commit. Confirm the release workflow publishes the notes and attaches only `boxscast.js` and `boxscast.js.sha256`.
-5. [ ] Download the published file through the README link, verify its checksum and install it. Check that an older hosted build detects the stable release and the current build shows no update notice. Local builds skip automatic checks.
+1. [x] Merge `experiment/boxscast` into `dev`. Prepare the final README badges, installation note and changelog date. Run a final Sol review against `main` and verify any fixes.
+2. [x] Before merging, confirm live playback in a private OBS source on the current production service. Keep its URL private and unchanged, and retain the publisher profile. Merge the reviewed candidate into `main` and confirm the production deployment succeeds. Roll out the Worker and dashboard before distributing the extension.
+3. [x] Run `vpx tests/rooms.ts <production-origin>` against the deployed HTTPS origin. This checks pairing, URL recovery, playback and saved appearance in two new rooms. Separately, reconnect the original publisher, refresh the pre-deploy OBS source and verify a track change without replacing its URL. Check the privacy page and cleanup schedule. Stop publication if any check fails.
+4. [x] Push tag `v1.0.0` on the verified production commit. Confirm the release workflow publishes the notes and attaches only `boxscast.js` and `boxscast.js.sha256`.
+5. [x] Download the published file through the README link, verify its checksum and install it. Check that an older hosted build detects the stable release and the current build shows no update notice. Local builds skip automatic checks.
 6. [ ] Check deployment errors and compare the first full day of usage with the [Cloudflare forecast](cloudflare-cost.md#rollout-monitoring). Record the release URL, commit and verification results.
 
-**Exit when** users can download the published extension, connect to the hosted dashboard and display live playback in OBS.
+**Published 17 December 2026 (WIB)** · [v1.0.0](https://github.com/mrboxs/boxscast-ext/releases/tag/v1.0.0) · [42e0fd5](https://github.com/mrboxs/boxscast-ext/commit/42e0fd5bccd60db5d1586b94669e3d2983a320ad) · [Deployment](https://github.com/mrboxs/boxscast-ext/actions/runs/49889835079) · [Release workflow](https://github.com/mrboxs/boxscast-ext/actions/runs/49890383747)
+
+- Sol approved the Node version fix in round two. The first deployment stopped before upload. Pinning the existing Workers subdomain visibility, preview access and empty routes allowed Void to deploy without changing the hostname or storage.
+- The first production check reached the older publisher handshake during rollout. After the V1 dashboard became available, the two-room test passed. The original private OBS Browser Source showed both test tracks after refresh with pairing support confirmed. The privacy page, recovery binding and 15-minute cleanup schedule were present.
+- The README download matched the published SHA-256 and local build byte for byte. An isolated Spicetify installation retained those bytes. With a simulated player, the older hosted bundle displayed the live GitHub update and V1 did not. The installed V1 bundle paired with production, recovered the original URL and rendered in native OBS.
+- The initial one-hour window included rollout traffic and showed 107 Worker requests with zero Worker errors. Durable Objects reported three client disconnects and no CPU, memory or fatal internal errors. The first full day comparison is scheduled for 18 December 2026 at 03:15 WIB.
 
 ## After V1
 
