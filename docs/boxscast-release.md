@@ -67,8 +67,8 @@ Use Spotify Desktop with Spicetify, a separate browser and native OBS Studio. Re
 ## RELEASE-4 — Publish V1
 
 1. [ ] Merge `experiment/boxscast` into `dev`. Prepare the final README badges, installation note and changelog date. Run a final Sol review against `main` and verify any fixes.
-2. [ ] Merge the reviewed candidate into `main` and confirm the production deployment succeeds. Roll out the Worker and dashboard before distributing the extension.
-3. [ ] Run `vpx tests/rooms.ts <production-origin>` against the deployed HTTPS origin. This creates two private test rooms. Verify the privacy page, cleanup schedule, pairing, URL recovery, playback, saved appearance and existing OBS URL continuity. Stop publication if the smoke test fails.
+2. [ ] Before merging, confirm live playback in a private OBS source on the current production service. Keep its URL private and unchanged, and retain the publisher profile. Merge the reviewed candidate into `main` and confirm the production deployment succeeds. Roll out the Worker and dashboard before distributing the extension.
+3. [ ] Run `vpx tests/rooms.ts <production-origin>` against the deployed HTTPS origin. This checks pairing, URL recovery, playback and saved appearance in two new rooms. Separately, reconnect the original publisher, refresh the pre-deploy OBS source and verify a track change without replacing its URL. Check the privacy page and cleanup schedule. Stop publication if any check fails.
 4. [ ] Push tag `v1.0.0` on the verified production commit. Confirm the release workflow publishes the notes and attaches only `boxscast.js` and `boxscast.js.sha256`.
 5. [ ] Download the published file through the README link, verify its checksum and install it. Check that an older hosted build detects the stable release and the current build shows no update notice. Local builds skip automatic checks.
 6. [ ] Check deployment errors and compare the first full day of usage with the [Cloudflare forecast](cloudflare-cost.md#rollout-monitoring). Record the release URL, commit and verification results.

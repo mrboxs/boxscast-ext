@@ -29,6 +29,7 @@ query BoxscastUsage(
 				limit: 100
 			) {
 				dimensions {
+					type
 					status
 				}
 				sum {

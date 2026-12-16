@@ -8,8 +8,15 @@ import { serverMessage } from '../shared/protocol'
 import { localServer } from '../scripts/local-origin'
 
 const local = process.argv.at(2) === undefined
-const origin = new URL(process.argv.at(2) ?? localServer().origin).origin
-assert(origin.startsWith('https://') || origin === localServer().origin)
+const {
+	origin,
+	protocol: scheme,
+	hostname,
+} = new URL(process.argv.at(2) ?? localServer().origin)
+assert(
+	scheme === 'https:' ||
+		(scheme === 'http:' && ['127.0.0.1', 'localhost'].includes(hostname))
+)
 const session = z.object({
 	id: z.uuid(),
 	publisherToken: z.string().length(72),
