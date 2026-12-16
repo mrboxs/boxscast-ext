@@ -79,7 +79,11 @@ export function OverlayPreview({
 					className="preview-stage relative isolate grid min-h-40 flex-1 place-items-center overflow-hidden rounded-lg p-3 sm:min-h-52 sm:p-6 lg:min-h-72"
 				>
 					<div className="relative aspect-[4/1] w-full max-w-[480px] min-w-0 [container-type:inline-size]">
-						<NowPlaying appearance={appearance} track={track ?? sample} />
+						<NowPlaying
+							appearance={appearance}
+							track={track ?? sample}
+							sample={!track}
+						/>
 					</div>
 				</div>
 				<div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">

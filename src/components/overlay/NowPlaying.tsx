@@ -2,8 +2,10 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import type { Appearance } from '../../../shared/appearance'
 import type { Track } from '../../../shared/protocol'
 import { positionAt } from '../../../shared/playback'
+import type { MotionValue } from 'motion/react'
+import { Vinyl } from './Vinyl'
+import { useVinyl } from './use-vinyl'
 import { Marquee } from './Marquee'
-import { sampleCover } from './palette'
 
 function clock(ms: number) {
 	const seconds = Math.floor(ms / 1000)
@@ -34,58 +36,34 @@ function Timeline({ track }: { track: Track }) {
 export function NowPlaying({
 	track,
 	appearance: settings,
+	rotation,
+	sample = false,
 }: {
 	track: Track
 	appearance: Appearance
+	rotation?: MotionValue<number>
+	sample?: boolean
 }) {
-	const [cover, setCover] = useState<{ id: string; color?: string }>()
-	const id = track.artworkId
-	const loaded = cover && cover.id === id
+	const playing = track.playing || sample
+	const record = useVinyl(track.artworkId, playing && !!settings.vinyl)
 	return (
 		<section
 			className="now-playing"
 			data-theme={settings.theme}
-			aria-label={track.playing ? 'Now playing' : 'Paused'}
+			aria-label={playing ? 'Now playing' : 'Paused'}
 			style={
 				{
-					'--cover': loaded ? cover.color : undefined,
+					'--cover': record.state.cover?.color,
 					'--custom': settings.accent ?? undefined,
 				} as CSSProperties
 			}
 		>
-			<div className="sleeve" hidden={!settings.artwork}>
-				{!loaded && (
-					<svg
-						aria-hidden="true"
-						width="46"
-						height="46"
-						viewBox="0 0 48 48"
-						fill="none"
-						stroke="currentColor"
-						strokeWidth="3"
-					>
-						<circle cx="24" cy="24" r="20" />
-						<circle cx="24" cy="24" r="6" />
-						<path
-							d="M10 24a14 14 0 0 1 14-14m14 14a14 14 0 0 1-14 14"
-							strokeLinecap="round"
-						/>
-					</svg>
-				)}
-				{id && (
-					<img
-						key={id}
-						src={'https://i.scdn.co/image/' + id}
-						alt=""
-						crossOrigin="anonymous"
-						referrerPolicy="no-referrer"
-						onLoad={(event) =>
-							setCover({ id, color: sampleCover(event.currentTarget) })
-						}
-						className={loaded ? 'visible-cover' : ''}
-					/>
-				)}
-			</div>
+			<Vinyl
+				record={record}
+				rotation={rotation}
+				artwork={settings.artwork}
+				enabled={!!settings.vinyl}
+			/>
 			<div className="metadata">
 				<div className="identity">
 					<div className="min-w-0">
@@ -96,7 +74,7 @@ export function NowPlaying({
 							<Marquee text={track.artist} />
 						</p>
 					</div>
-					{track.playing ? (
+					{playing ? (
 						<div aria-hidden="true" className="levels">
 							<span />
 							<span />

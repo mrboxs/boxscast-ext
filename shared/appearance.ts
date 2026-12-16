@@ -11,6 +11,7 @@ export type Appearance = {
 	theme: (typeof themes)[number]
 	accent: string | null
 	artwork: boolean
+	vinyl?: boolean
 	progress: boolean
 	hideAfter: (typeof delays)[number]
 }
@@ -19,6 +20,7 @@ export const defaults: Appearance = {
 	theme: 'Album',
 	accent: null,
 	artwork: true,
+	vinyl: false,
 	progress: true,
 	hideAfter: 5,
 }
@@ -27,7 +29,8 @@ export function isAppearance(value: unknown): value is Appearance {
 	if (!value || typeof value !== 'object') return false
 	const appearance = value as Partial<Appearance>
 	return (
-		Object.keys(value).length === Object.keys(defaults).length &&
+		Object.keys(value).every((key) => Object.hasOwn(defaults, key)) &&
+		(!('vinyl' in appearance) || typeof appearance.vinyl === 'boolean') &&
 		themes.some((theme) => theme === appearance.theme) &&
 		(appearance.accent === null ||
 			(typeof appearance.accent === 'string' &&

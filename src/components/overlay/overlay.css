@@ -1,3 +1,5 @@
+@import './vinyl.css';
+
 .overlay {
 	position: relative;
 	width: min(480px, 100vw);
@@ -7,11 +9,13 @@
 }
 .now-playing {
 	--cover: 193 250 119;
+	--cover-width: 18.33cqw;
+	--cover-gap: 3.75cqw;
 	--tint: rgb(var(--cover));
 	position: absolute;
 	inset: 0;
 	display: flex;
-	gap: 3.75cqw;
+	gap: var(--cover-gap);
 	align-items: center;
 	padding: 3.33cqw 4.5cqw 3.33cqw 3.33cqw;
 	border-radius: 4.6cqw;
@@ -29,7 +33,7 @@
 	position: relative;
 	display: grid;
 	place-items: center;
-	width: 18.33cqw;
+	width: var(--cover-width);
 	aspect-ratio: 1;
 	border-radius: 2.3cqw;
 	overflow: hidden;

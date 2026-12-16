@@ -5,6 +5,7 @@ import {
 	IconRestore,
 	IconAdjustmentsHorizontal,
 	IconPhoto,
+	IconVinyl,
 	IconTimeline,
 	IconClockPause,
 	IconSparkles,
@@ -201,6 +202,17 @@ export function AppearanceControls({
 							id="artwork"
 							checked={appearance.artwork}
 							onCheckedChange={(artwork) => edit({ artwork })}
+						/>
+					</Field>
+					<Field orientation="horizontal">
+						<FieldLabel htmlFor="vinyl">
+							<IconVinyl className="size-4 text-muted-foreground" />
+							Vinyl
+						</FieldLabel>
+						<Switch
+							id="vinyl"
+							checked={appearance.vinyl ?? false}
+							onCheckedChange={(vinyl) => edit({ vinyl })}
 						/>
 					</Field>
 					<Field orientation="horizontal">
