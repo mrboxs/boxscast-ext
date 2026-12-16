@@ -72,3 +72,51 @@ it('preserves playing expiry on edits and restores legacy fallback on reconnect'
 	vi.advanceTimersByTime(3000)
 	expect(show).toHaveBeenLastCalledWith(null)
 })
+
+it.each([0, 5, 10, 30] as const)(
+	'keeps the %i second pause setting across reload, seek and a theme edit',
+	(hideAfter) => {
+		const { message, show, reset } = setup()
+		const config = {
+			schemaVersion: 1 as const,
+			appearance: { ...defaults, hideAfter },
+		}
+		message({ type: 'config.snapshot', config, revision: 1, updatedAt: 1 })
+		message({ type: 'playback', track, pausedForMs: 0 })
+		vi.advanceTimersByTime(3000)
+		reset()
+		message({ type: 'ready', role: 'viewer', protocol: 2 })
+		message({ type: 'config.snapshot', config, revision: 1, updatedAt: 1 })
+		message({
+			type: 'playback',
+			track: { ...track, positionMs: 45000 },
+			pausedForMs: 3000,
+			ageMs: 0,
+		})
+		vi.advanceTimersByTime(1000)
+		message({
+			type: 'config.updated',
+			config: {
+				...config,
+				appearance: { ...config.appearance, theme: 'Paper' },
+			},
+			revision: 2,
+			updatedAt: 2,
+		})
+		vi.advanceTimersByTime((hideAfter || 90) * 1000 - 4001)
+		expect(show).toHaveBeenLastCalledWith(
+			expect.objectContaining({ positionMs: 45000 })
+		)
+		vi.advanceTimersByTime(1)
+		if (hideAfter) expect(show).toHaveBeenLastCalledWith(null)
+		else {
+			expect(show).toHaveBeenLastCalledWith(
+				expect.objectContaining({ playing: false })
+			)
+		}
+		message({ type: 'playback', track: { ...track, playing: true } })
+		expect(show).toHaveBeenLastCalledWith(
+			expect.objectContaining({ playing: true })
+		)
+	}
+)

@@ -6,6 +6,8 @@ Show the current Spotify Desktop track in OBS. A Spicetify extension sends playb
 
 ## Install from source
 
+This branch is a V1 release candidate. Use a [matching local server](docs/self-hosting.md#test-on-loopback) or a V1 Worker with URL recovery configured. Building the extension does not update the hosted service.
+
 You need Spotify Desktop with [Spicetify](https://spicetify.app/) already applied, OBS Studio with Browser Source, and [Vite+](https://viteplus.dev/) for the build. The default build uses the hosted service at `https://boxscast-ext.isntboxs.workers.dev`. You can also [use your own server](docs/self-hosting.md).
 
 1. From the repository root, run the following commands.
@@ -33,6 +35,8 @@ You need Spotify Desktop with [Spicetify](https://spicetify.app/) already applie
 4. Play a Spotify music track. Ads, local files and podcast episodes clear the overlay.
 
 **Keep the URL private.** Anyone with the complete link can see current and future broadcasts to this room. If you expose it, select **Reset URL**, confirm and replace the URL in each OBS source. Resetting disconnects existing viewers. Turning broadcasting off stops updates but keeps the link valid.
+
+Choose **Disconnect** to clear the overlay. To edit while Spotify is closed, bookmark the paired dashboard after it opens. The plain `/dashboard` page always uses a sample. In OBS, refreshing a source during a pause keeps the original hide deadline. Choose **Never** in the dashboard to keep paused tracks visible.
 
 ## Customize the overlay
 
@@ -64,9 +68,9 @@ Before reporting a problem, check the [desktop test steps](docs/compatibility.md
 
 ## Update or remove
 
-To update, rebuild the extension, overwrite the installed `boxscast.js` and run `spicetify apply`. Keep the same server origin to reuse your room.
+To update, wait for **Saved** in any open dashboard tabs. Rebuild the extension, overwrite the installed `boxscast.js` and run `spicetify apply`. Keep the same server origin to reuse your room.
 
-To remove Boxscast, reset the URL first if you shared it. Turn broadcasting off, remove the Browser Source, then run the [Spicetify removal commands](https://spicetify.app/docs/customization/extensions/). The trailing minus sign removes the extension from the configuration.
+To remove Boxscast, reset the URL first if you shared it. Choose **Disconnect**, remove the Browser Source, then run the [Spicetify removal commands](https://spicetify.app/docs/customization/extensions/). The trailing minus sign removes the extension from the configuration.
 
 ```sh
 spicetify config extensions boxscast.js-
@@ -77,7 +81,7 @@ You can now delete the installed `boxscast.js`. Uninstalling does not immediatel
 
 ## Development
 
-Run `vp check`, `vp test`, `vp run build` and `vpx tests/bundle.ts`. For the local Worker, deployment instructions and room tests, see [Self-hosting](docs/self-hosting.md). See [Cloudflare capacity and cost](docs/cloudflare-cost.md) for usage assumptions and limits.
+See the [V1 acceptance results](docs/trans-6.md). Run `vp check`, `vp test`, `vp run build` and `vpx tests/bundle.ts`. For the local Worker, deployment instructions and room tests, see [Self-hosting](docs/self-hosting.md). See [Cloudflare capacity and cost](docs/cloudflare-cost.md) for usage assumptions and limits.
 
 ## License
 

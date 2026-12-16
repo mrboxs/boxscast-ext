@@ -255,7 +255,10 @@ try {
 			z
 				.object({ ticket: z.string() })
 				.parse(await (await post({ action: 'ticket' })).json()).ticket
-		const credential = await getTicket()
+		// Dropped handshakes can temporarily fill the ticket window.
+		const tickets = await Promise.all(Array.from({ length: 8 }, getTicket))
+		assert.equal((await post({ action: 'ticket' })).status, 429)
+		const credential = tickets[0]
 		await (await join(b.id, credential, 2)).expectClose(4401)
 		const editor = await join(room.id, credential, 2)
 		assert.deepEqual(await editor.next(), {
@@ -323,8 +326,23 @@ try {
 		await oldViewer.expectClose(4401)
 		assert.equal((await editor.next()).type, 'viewer.changed')
 		await (await join(room.id, room.viewerToken)).expectClose(4401)
-		const newViewer = await join(room.id, new URL(await copy()).hash.slice(1))
+		const replacementUrl = await copy()
+		const newViewer = await join(room.id, new URL(replacementUrl).hash.slice(1))
+
 		assert.equal((await newViewer.next()).type, 'ready')
+		assert.deepEqual(await newViewer.next(), { type: 'playback', track: null })
+		const returning = await join(room.id, room.publisherToken, 2)
+		const resumedRoom = await returning.next()
+		assert(resumedRoom.type === 'ready' && resumedRoom.migration === false)
+		returning.send({ type: 'playback', sequence: 1, track: trackData })
+		const liveTrack = await newViewer.next()
+		assert(
+			liveTrack.type === 'playback' && liveTrack.track?.title === track.title
+		)
+		assert.deepEqual(liveTrack.track.appearance, defaults)
+		assert((await copy()) === replacementUrl)
+		returning.close()
+		await newViewer.next()
 		const restored = await join(room.id, await getTicket(), 2)
 		await restored.next()
 		const restoredConfig = await restored.next()

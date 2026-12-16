@@ -59,6 +59,7 @@ export const POST = defineHandler(async (c) => {
 	if (!hash) return c.text('Pair again', 401)
 	if (input.action === 'ticket') {
 		const ticket = await actions.editorTicket(hash)
+		if (ticket === 'busy') return c.text('Try again later', 429)
 		return ticket ? c.json({ ticket }) : c.text('Pair again', 401)
 	}
 	if (input.action === 'copy') {

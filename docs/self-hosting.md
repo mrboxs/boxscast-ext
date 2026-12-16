@@ -6,7 +6,7 @@ Use this guide to run the OBS overlay and room service on your own Cloudflare ac
 
 Set `BOXSCAST_RECOVERY_KEY_V1` to 32 random bytes encoded as 64 hexadecimal characters. Generate independent values for local and production use, for example with `openssl rand -hex 32`. For local tests put `BOXSCAST_RECOVERY_KEY_V1=<local value>` in the ignored root `.env` before starting Void. For production provision the value as a Worker secret before enabling dashboard access. Keep it out of Git, client variables and build artifacts.
 
-The room encrypts the viewer credential with AES-GCM and authenticates the room ID and URL generation. Keep the original key available until all records have been re-encrypted under a newer version. Losing the key prevents copying stored links. It does not invalidate working OBS sources. A room without a recovery copy can import a matching credential when pairing from the original extension. A confirmed dashboard reset requires a configured key and disconnects existing viewers.
+The room encrypts the viewer credential with AES-GCM and authenticates the room ID and URL generation. Keep the original key available until all records have been re-encrypted under a newer version. Losing the key prevents copying stored links. It does not invalidate working OBS sources. The room can import a matching credential during migration or pairing from the original extension. If the key is missing, restore it before attempting a reset. If the original key is lost permanently, configure a replacement and confirm a reset in the paired dashboard to issue a new URL. Replace every OBS source using the old URL. A confirmed dashboard reset requires a configured key and disconnects existing viewers.
 
 ## Test on loopback
 
@@ -20,7 +20,7 @@ vp run dev
 This builds `dist/extension-local/boxscast.js` and starts Void at `http://127.0.0.1:5173` by default. Keep the server running. In a second terminal run `vp run test:local` to verify the extension's socket address and simulate playback, pause, disconnect, offline edits and URL resets against local rooms.
 
 1. Back up your installed `boxscast.js`. Follow the [installation guide](../README.md#install-from-source) from step 2 using the **extension-local** file. Apply Spicetify on the same computer as Void.
-2. Turn on broadcasting for the local origin in Spotify and select **Open Dashboard**. Play a song, pause and switch tracks. Compare Spotify with the dashboard’s live preview and a temporary OBS source using the dashboard's **Copy OBS URL** action.
+2. In Spotify choose **Profile → Boxscast → Connect**, then **Open Dashboard**. Play a song, pause and switch tracks. Compare Spotify with the dashboard’s live preview and a temporary OBS source using the dashboard's **Copy OBS URL** action.
 3. Restore your original extension and reapply Spicetify after testing. The hosted and local rooms use separate credentials and broadcast preferences.
 
 To rebuild only the local extension run `vp run build:extension:local`. The normal `vp run build:extension` still targets the hosted service unless you set `BOXSCAST_ORIGIN` explicitly.
@@ -57,7 +57,14 @@ BOXSCAST_ORIGIN=https://boxscast.example.com vpx tests/bundle.ts
 
 In PowerShell, use the same environment variable syntax as the loopback example and run both commands before removing the variable. The bundle test uses simulated APIs. It checks the build without contacting your server.
 
-Copy `dist/extension/boxscast.js` into Spicetify's `Extensions` directory and apply the configuration. Turn on broadcasting for the new origin and copy its URL into OBS. Check the hostname before pasting. A build without `BOXSCAST_ORIGIN` uses the upstream service, including after a later `vp run build`.
+Copy `dist/extension/boxscast.js` into Spicetify's `Extensions` directory and apply the configuration. Choose **Connect** on the new origin, then **Open Dashboard** and **Copy OBS URL**. Paste the full URL into OBS. Check the hostname before pasting. A build without `BOXSCAST_ORIGIN` uses the upstream service, including after a later `vp run build`.
+
+## Upgrade an existing room service
+
+1. Keep the Worker origin, Durable Object class, storage and [recovery key](#viewer-recovery-key) stable. Store the key as a [Worker secret](https://developers.cloudflare.com/workers/configuration/secrets/). A local `.env` does not configure production.
+2. Upgrade the room service and dashboard before distributing the extension. Verify pairing, URL copy and playback in a private test room. Check that the existing OBS URL still works after the first connection.
+3. Replace the extension. The room accepts local preferences once if no configuration was saved. A saved default also counts. After migration, use the paired dashboard for URL changes.
+4. If the extension needs rollback, keep the V1 server and use a build with dashboard URL actions. A legacy build with a local Copy button can return a revoked link. Preserve the room data and credentials.
 
 ## Verify and maintain the deployment
 

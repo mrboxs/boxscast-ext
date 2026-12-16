@@ -111,11 +111,12 @@ A connected publisher requests a short-lived pairing credential when the user op
 
 ### Synchronization
 
-Proposed messages extend the [existing protocol](../shared/protocol.ts). See the [TRANS-0 contracts](trans-0.md#trans-1-and-trans-2-contracts) for version negotiation and conflicts.
+V1 messages extend the [existing protocol](../shared/protocol.ts). See the [TRANS-0 contracts](trans-0.md#trans-1-and-trans-2-contracts) for version negotiation and conflicts.
 
 | Message                           | Direction                            | Purpose                                                       |
 | --------------------------------- | ------------------------------------ | ------------------------------------------------------------- |
 | `auth`, `ready`                   | Client ↔ room                        | Authenticate and establish role                               |
+| `migrate`, `migrated`             | Publisher ↔ room                     | Import valid local settings once and acknowledge completion   |
 | `publisher.status`                | Room → editor                        | Report publisher presence independently of track availability |
 | `playback`                        | Publisher → room → editor and viewer | Deliver current track or clear state                          |
 | `config.snapshot`                 | Room → editor and viewer             | Load configuration and revision on connection or reconnect    |
@@ -222,12 +223,12 @@ On first connection the room requests a separate `migrate` message. The [publish
 
 #### TRANS-6 — Integration and stabilization
 
-- [ ] Run the acceptance scenarios below and the [compatibility checks](compatibility.md) adapted to V1.
-- [ ] Verify legacy migration, reconnects, room cleanup and Cloudflare usage.
-- [ ] Review permissions, credential handling, privacy, retention and recovery.
-- [ ] Update installation, OBS, self-hosting and privacy documentation before public release.
+- [x] Run the twelve V1 acceptance scenarios locally.
+- [x] Verify legacy migration, reconnects, room cleanup and the Cloudflare usage model.
+- [x] Review permissions, credential handling, privacy, retention and recovery.
+- [x] Update installation, OBS, self-hosting and privacy documentation before public release.
 
-**Exit when** the complete Spotify → dashboard → OBS workflow passes review and a V1 release candidate is ready.
+**Ready for release candidate review.** See [TRANS-6 results](trans-6.md) for evidence and limits. The GitHub Actions compatibility matrix was skipped. Production usage and native desktop coverage remain unverified in this run.
 
 ## V1 acceptance scenarios
 
