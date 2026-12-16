@@ -36,7 +36,7 @@ const lintJsPlugins = [
 
 // https://vite.dev/config/
 export default defineConfig({
-	publicDir: false,
+	publicDir: 'brand/web',
 	server: { host: local.host, port: local.port, strictPort: true },
 	build: { license: { fileName: 'third-party-licenses.txt' } },
 	pack: {

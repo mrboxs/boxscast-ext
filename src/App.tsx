@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { joinRoom } from '../shared/connection'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
+import { BrandLogo } from './components/BrandLogo'
 import { NowPlaying } from './components/overlay/NowPlaying'
 import './components/overlay/overlay.css'
 import { createOverlayState } from './overlay-state'
@@ -69,7 +70,9 @@ function OverlayPage() {
 	}
 	return (
 		<main className="p-6">
-			<h1 className="text-xl font-semibold">Boxscast</h1>
+			<h1 className="mb-3">
+				<BrandLogo />
+			</h1>
 			<p>
 				In Spotify, open Profile → Boxscast. Choose Connect, then Open Dashboard
 				to copy the OBS URL.
