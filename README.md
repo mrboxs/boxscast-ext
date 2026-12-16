@@ -1,6 +1,6 @@
 # ![Boxscast](brand/banners/github-banner.png)
 
-[![Release candidate 1.0.0](https://img.shields.io/badge/release-v1.0.0%20candidate-b9a7ff)](CHANGELOG.md)
+[![Release v1.0.0](https://img.shields.io/badge/release-v1.0.0-b9a7ff)](https://github.com/mrboxs/boxscast-ext/releases/tag/v1.0.0)
 [![Downloads on GitHub Releases](https://img.shields.io/badge/download-GitHub%20Releases-c1fa77)](https://github.com/mrboxs/boxscast-ext/releases)
 [![MIT license](https://img.shields.io/badge/license-MIT-18152d)](LICENSE)
 
@@ -12,7 +12,7 @@ Show the current Spotify Desktop track in OBS with a transparent **480 × 120** 
 
 You need Spotify Desktop with [Spicetify](https://spicetify.app/) applied and OBS Studio with Browser Source.
 
-**V1 is in release preparation.** Until the hosted rollout is complete, use the [local test setup](docs/compatibility.md#local-worker). The steps below apply once the release asset is published.
+Boxscast connects to the hosted dashboard and overlay. Install only the extension in Spotify. For upgrades, see the [release notes](CHANGELOG.md).
 
 1. For the **latest release**, download [boxscast.js](https://github.com/mrboxs/boxscast-ext/releases/latest/download/boxscast.js) and [boxscast.js.sha256](https://github.com/mrboxs/boxscast-ext/releases/latest/download/boxscast.js.sha256) to the same folder. For a **specific version**, find it on [GitHub Releases](https://github.com/mrboxs/boxscast-ext/releases) and download both files from its **Assets** section. [Verify the download](#verify-the-download) before installing.
 2. On Windows, Linux or macOS, run `spicetify -c` in a terminal. Open the folder containing the configuration file it prints, then copy `boxscast.js` into the `Extensions` folder there. Create it if missing.

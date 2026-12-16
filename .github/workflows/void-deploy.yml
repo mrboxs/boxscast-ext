@@ -22,7 +22,7 @@ jobs:
           bun-version: 1.4.5
       - uses: actions/setup-node@v6
         with:
-          node-version: 24
+          node-version: '^24.22.0'
           check-latest: true
       - run: bun install --frozen-lockfile
       - name: Deploy

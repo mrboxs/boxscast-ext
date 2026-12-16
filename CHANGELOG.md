@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 (unreleased)
+## 1.0.0 (2026-12-17)
 
 Show the current Spotify Desktop track in OBS and customize it from a paired browser.
 
