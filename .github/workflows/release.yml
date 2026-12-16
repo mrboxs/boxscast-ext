@@ -34,3 +34,7 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --verify-tag --title "Boxscast $GITHUB_REF_NAME" \
             --notes-file release-notes.md boxscast.js boxscast.js.sha256
+
+  marketplace:
+    needs: release
+    uses: ./.github/workflows/marketplace.yml

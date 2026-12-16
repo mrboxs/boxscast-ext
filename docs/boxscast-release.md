@@ -79,6 +79,16 @@ Use Spotify Desktop with Spicetify, a separate browser and native OBS Studio. Re
 - The README download matched the published SHA-256 and local build byte for byte. An isolated Spicetify installation retained those bytes. With a simulated player, the older hosted bundle displayed the live GitHub update and V1 did not. The installed V1 bundle paired with production, recovered the original URL and rendered in native OBS.
 - The initial one-hour window included rollout traffic and showed 107 Worker requests with zero Worker errors. Durable Objects reported three client disconnects and no CPU, memory or fatal internal errors. The first full day comparison is scheduled for 18 December 2026 at 03:15 WIB.
 
+## RELEASE-5 — Spicetify Marketplace
+
+- [x] Prepare the root [manifest](../manifest.json), preview, [Marketplace guide](../marketplace/README.md) and manual installation fallback.
+- [x] Validate the manifest against the [Marketplace schema](https://github.com/spicetify/marketplace/blob/0bd5f54/src/logic/Schemas.ts). In a local Git remote, verify that the distributed `v1.0.0` matches the GitHub asset and hosted build byte for byte, a repeat sync creates no commit, a guide change publishes and an invalid checksum leaves the branch unchanged.
+- [ ] Merge to `main` and confirm **Sync Spicetify Marketplace** publishes the existing stable release to the `marketplace` branch. Compare the SHA-256 of `https://cdn.jsdelivr.net/gh/mrboxs/boxscast-ext@marketplace/boxscast.js` with the release checksum.
+- [ ] Once the script and listing assets resolve, add the [required topic](https://github.com/spicetify/marketplace/wiki/Publishing-to-Marketplace) with `gh repo edit mrboxs/boxscast-ext --add-topic spicetify-extensions`.
+- [ ] Find Boxscast under **Marketplace → Extensions**. With the manual copy disabled, install, reload Spotify, check the popup version, connect and verify playback in OBS. Uninstall and confirm the menu entry disappears after reload.
+
+Each successful stable release runs the same [sync workflow](../.github/workflows/marketplace.yml). It downloads the latest published JS and checksum, verifies the bytes and updates only the distribution branch. If sync fails, fix the cause and run **Sync Spicetify Marketplace** manually from `main`. No new tag is needed. Allow time for the CDN and Marketplace to refresh.
+
 ## After V1
 
-Defer Spicetify Marketplace distribution, a one-command installer, automatic installation of updates, additional themes, BPM-synced vinyl, advanced customization and the [Boxscast Studio experiment](boxscast-studio.md) until after V1 is stable.
+Defer a one-command installer, automatic installation of updates, additional themes, BPM-synced vinyl, advanced customization and the [Boxscast Studio experiment](boxscast-studio.md) until after V1 is stable.
