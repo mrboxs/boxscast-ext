@@ -14,7 +14,7 @@ First public release candidate for Boxscast. Show the current Spotify Desktop tr
 
 ### Upgrading from a preview build
 
-1. Wait for **Saved** in the dashboard. Keep your existing Spotify profile and use the same Boxscast service.
+1. If you have pending dashboard edits, wait for **Saved**. Keep your existing Spotify profile and use the same Boxscast service.
 2. Replace `boxscast.js` in the active Spicetify Extensions folder and run `spicetify apply`.
 3. Connect and open the dashboard from Spotify. The first connection imports previous appearance settings only if the room has no saved configuration.
 4. Keep the existing OBS URL. If the source shows an older layout, refresh it once. Resetting the URL revokes all existing sources.

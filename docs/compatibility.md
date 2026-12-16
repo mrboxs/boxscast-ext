@@ -17,6 +17,8 @@ The bundle test simulates Spicetify and WebSocket events. The visual test checks
 
 ## Local Worker
 
+Install [Vite+](https://viteplus.dev/) and run `vp install` from the repository root before starting the Worker.
+
 1. Set `BOXSCAST_RECOVERY_KEY_V1` once in the ignored root `.env`. Generate a local value with `openssl rand -hex 32`. Keep the production key separate.
 2. Run `vp run dev` to build `dist/extension-local/boxscast.js` and start the Worker at `http://127.0.0.1:5173`. If you change `VITE_BOXSCAST_LOCAL_PORT`, restart the server and reinstall the local bundle.
 3. In a second terminal, run `vp run test:local` to check the bundle, viewer revocation, reconnects and offline edits.

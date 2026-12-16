@@ -44,7 +44,7 @@ Choose **Album**, **Midnight**, **Paper**, **Clear** or **Liquid Glass**. Pick a
 
 ![Dashboard showing a sample track, live preview, masked OBS URL and appearance controls](docs/images/dashboard.png)
 
-Changes preview immediately. Wait for **Saved** before closing the tab. If another tab edited the same settings, choose **Use my changes** or **Use saved version**.
+Changes preview immediately. If edits are pending, wait for **Saved** before closing the tab. If another tab edited the same settings, choose **Use my changes** or **Use saved version**.
 
 Bookmark the paired dashboard to edit while Spotify is closed. Pairing lasts 30 days. Reopen the dashboard from the connected extension to pair again. **Sign out all browsers** revokes dashboard access across devices. The plain `/dashboard` page shows a sample and keeps edits in that tab.
 

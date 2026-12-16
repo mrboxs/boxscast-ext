@@ -25,7 +25,7 @@ const origin = local
 	? localServer().origin
 	: (process.env.BOXSCAST_ORIGIN ?? 'https://boxscast-ext.isntboxs.workers.dev')
 const official = origin === 'https://boxscast-ext.isntboxs.workers.dev'
-if (official) {
+if (!local) {
 	assert(
 		!/(?:https?|wss?):\/\/(?:localhost|127\.0\.0\.1|\[::1\])/i.test(script),
 		'Hosted bundle contains a loopback URL'
