@@ -1,10 +1,13 @@
-import { menuIcon, showSettings, type Status } from './modal'
+import { menuIcon, showSettings, updateMenu, type Status } from './modal'
 import { readAppearance } from '../shared/appearance'
 import { artworkId } from './artwork'
 import type { Track } from '../shared/protocol'
 import { joinRoom } from '../shared/connection'
 import { getSession, key, origin, type Session } from './session'
 import { createBroadcastState } from '../shared/playback'
+import { cachedRelease, checkRelease } from './updates'
+
+declare const __BOXSCAST_UPDATES__: boolean
 
 // Spotify can load or clear the player before a track is available.
 type Player = Pick<
@@ -78,7 +81,27 @@ function start() {
 	let responseTimeout: ReturnType<typeof setTimeout> | undefined
 	let playback = ''
 	let error = ''
-	const refresh = () => render?.(status, pairing, playback, error)
+	let release = __BOXSCAST_UPDATES__ ? cachedRelease() : undefined
+	let menuStatus: Status | undefined
+	const refresh = () => {
+		if (menuStatus !== status) {
+			menuStatus = status
+			updateMenu(menu, status)
+		}
+		render?.(status, pairing, playback, error, release)
+	}
+	const checkUpdates = async () => {
+		if (!__BOXSCAST_UPDATES__ || status !== 'Connected') return
+		const latest = await checkRelease()
+		if (!latest) return
+		release = latest
+		refresh()
+		notify(
+			'Boxscast v' +
+				latest +
+				' is available. Open Profile → Boxscast to update.'
+		)
+	}
 	const report = (message: string) => {
 		error = message
 		refresh()
@@ -169,6 +192,7 @@ function start() {
 						clearTimeout(responseTimeout)
 						status = 'Connected'
 						sync(true)
+						void checkUpdates()
 					}
 					if (
 						pairing &&
@@ -232,15 +256,18 @@ function start() {
 		responseTimeout = setTimeout(() => socket?.reconnect(), 15000)
 		refresh()
 	}
-	new Menu.Item(
+	const menu = new Menu.Item(
 		'Boxscast',
 		false,
 		() => {
 			render = showSettings(modal, toggle, dashboard)
 			refresh()
+			void checkUpdates()
 		},
 		menuIcon
-	).register()
+	)
+	menu.register()
+	refresh()
 	player.addEventListener('songchange', () => sync())
 	player.addEventListener('onplaypause', () => sync())
 	player.addEventListener('onprogress', () => sync())

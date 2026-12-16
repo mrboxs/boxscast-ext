@@ -18,6 +18,23 @@ const actions = {
 
 export type Status = keyof typeof actions
 
+const indicators = {
+	Off: 'var(--spice-subtext, #b3b3b3)',
+	Connecting: 'var(--text-warning, #ffbf47)',
+	Reconnecting: 'var(--text-warning, #ffbf47)',
+	Connected: 'var(--spice-button, #1ed760)',
+	Disconnected: 'var(--text-negative, #ff827f)',
+}
+
+export function updateMenu(item: Spicetify.Menu.Item, status: Status) {
+	// Newer Spicetify menus expose a trailing icon independently of the logo.
+	if ('trailingIcon' in item) {
+		item.trailingIcon = `<svg width="16" height="16" viewBox="0 0 16 16" role="img" aria-label="${status}"><circle cx="8" cy="8" r="4" fill="${indicators[status]}"/></svg>`
+	} else {
+		item.setState(status === 'Connected')
+	}
+}
+
 export function showSettings(
 	modal: typeof globalThis.Spicetify.PopupModal,
 	toggle: () => void,
@@ -58,6 +75,11 @@ export function showSettings(
 		badge.textContent = 'Local'
 		footer.appendChild(badge)
 	}
+	const update = document.createElement('a')
+	update.target = '_blank'
+	update.rel = 'noopener noreferrer'
+	update.hidden = true
+	footer.appendChild(update)
 	content.appendChild(style)
 	content.appendChild(sharing)
 	content.appendChild(open)
@@ -68,8 +90,14 @@ export function showSettings(
 		status: Status,
 		pairing: boolean,
 		playback: string,
-		error: string
+		error: string,
+		release?: string
 	) => {
+		if (release) {
+			update.href = 'https://github.com/mrboxs/boxscast-ext/releases/latest'
+			update.textContent = 'Update available · v' + release + ' ↗'
+			update.hidden = false
+		}
 		const busy = status === 'Connecting' || status === 'Reconnecting'
 		content.setAttribute('data-status', status)
 		label.textContent =

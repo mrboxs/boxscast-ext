@@ -68,9 +68,15 @@ class Socket extends EventTarget {
 		)
 	}
 }
+const official = origin === 'https://boxscast-ext.isntboxs.workers.dev'
+const releaseRequests: Array<string> = []
 async function launch() {
+	let indicator = ''
 	const entries = new Map<string, () => void>()
 	class Item {
+		set trailingIcon(value: string) {
+			indicator = value
+		}
 		constructor(
 			name: string,
 			_enabled: boolean,
@@ -108,6 +114,18 @@ async function launch() {
 	const player = new EventTarget()
 	const item = { uri: 'spotify:track:example', name: 'Signal • テスト' }
 	runInNewContext(script, {
+		fetch: (url: string, options: RequestInit) => {
+			releaseRequests.push(url)
+			assert.equal(options.credentials, 'omit')
+			assert.equal(options.referrerPolicy, 'no-referrer')
+			return Promise.resolve(
+				Response.json({
+					tag_name: 'v100.10.0',
+					draft: false,
+					prerelease: false,
+				})
+			)
+		},
 		navigator,
 		window: Object.assign(network, {
 			open: (url: string) => {
@@ -155,16 +173,19 @@ async function launch() {
 	const [style, sharing, open, hint, footer] = popup.children
 	assert.match(footer.textContent, /^v\d+\.\d+\.\d+/)
 	assert.equal(
-		footer.children[0]?.textContent,
-		new URL(origin).hostname === '127.0.0.1' ? 'Local' : undefined
+		footer.children.some((child) => child.textContent === 'Local'),
+		new URL(origin).hostname === '127.0.0.1'
 	)
 	assert.match(style.textContent, /data:image\/svg\+xml,%3Csvg/)
+	const update = footer.children.at(-1)!
 	const [details, connect] = sharing.children
 	const [heading, label] = details.children
 	assert.equal(heading.textContent, 'Playback sharing')
 	assert.equal(label.role, 'status')
 	assert(connect.onclick && open.onclick)
 	return {
+		update,
+		indicator: () => indicator,
 		label,
 		connect,
 		open,
@@ -190,6 +211,7 @@ async function launch() {
 
 mock.timers.enable({ apis: ['setTimeout'] })
 const app = await launch()
+assert.match(app.indicator(), /aria-label="Off"/)
 assert.equal(app.label.textContent, 'Off')
 assert.equal(app.connect.textContent, 'Connect')
 assert.equal(app.open.textContent, 'Open Dashboard')
@@ -209,6 +231,8 @@ await setImmediate()
 assert.equal(sockets.length, 0)
 app.toggle()
 await setImmediate()
+assert.match(app.indicator(), /aria-label="Connecting"/)
+assert.equal(releaseRequests.length, 0)
 const first = sockets[0]
 assert.equal(first.url, origin.replace(/^http/, 'ws') + '/rooms/' + session.id)
 first.ready(true)
@@ -225,6 +249,23 @@ assert.equal(first.sent.length, 2)
 assert(app.open.disabled)
 first.dispatchEvent(
 	new MessageEvent('message', { data: JSON.stringify({ type: 'migrated' }) })
+)
+await setImmediate()
+assert.match(app.indicator(), /aria-label="Connected"/)
+assert.match(app.indicator(), /--spice-button/)
+assert.deepEqual(
+	releaseRequests,
+	official
+		? ['https://api.github.com/repos/mrboxs/boxscast-ext/releases/latest']
+		: []
+)
+assert.equal(
+	app.update.textContent,
+	official ? 'Update available · v100.10.0 ↗' : ''
+)
+assert.equal(
+	app.notices.filter((message) => message.includes('v100.10.0')).length,
+	official ? 1 : 0
 )
 assert.equal(app.connect.textContent, 'Disconnect')
 assert.match(app.label.textContent, /Connected/)
@@ -283,6 +324,7 @@ assert.deepEqual(opened, [origin + '/dashboard/' + session.id + '#' + grant])
 assert.doesNotMatch(app.hint.textContent, /Could not pair/)
 app.navigator.onLine = false
 app.network.dispatchEvent(new Event('offline'))
+assert.match(app.indicator(), /aria-label="Reconnecting"/)
 assert.match(app.hint.textContent, /offline/)
 assert.equal(app.connect.textContent, 'Cancel')
 app.navigator.onLine = true
@@ -317,6 +359,7 @@ assert.equal(retry.readyState, 1)
 retry.close()
 mock.timers.reset()
 const restart = await launch()
+assert.equal(restart.update.textContent, app.update.textContent)
 assert.equal(sockets[3].url, first.url)
 sockets[3].ready()
 restart.dashboard()
@@ -336,6 +379,8 @@ assert.deepEqual(JSON.parse(sockets[4].sent[1]), {
 sockets[4].dispatchEvent(
 	Object.assign(new Event('close'), { code: 4401, reason: 'Room expired' })
 )
+assert.equal(releaseRequests.length, official ? 1 : 0)
+assert.match(restart.indicator(), /aria-label="Disconnected"/)
 assert.equal(restart.connect.textContent, 'Retry')
 assert.match(restart.hint.textContent, /room expired/)
 assert(!storage.has(key))

@@ -1,6 +1,6 @@
 # Boxscast privacy policy
 
-Effective 16 December 2026
+Effective 17 December 2026
 
 This policy covers the Boxscast Spicetify extension and the default overlay service at https://boxscast-ext.isntboxs.workers.dev, operated by mrboxs. If you install a build that uses another server, that operator handles your data. Check the host in your OBS URL before sharing playback.
 
@@ -21,6 +21,10 @@ The URL contains a room ID and a viewer token after the # character. The browser
 Cloudflare hosts the default service. Boxscast uses the connecting IP address to limit requests. Network and operational logs may include IP addresses, request paths with room IDs, timestamps, errors and browser information. Cloudflare describes its practices at https://www.cloudflare.com/privacypolicy/. Boxscast does not include advertising trackers.
 
 The settings preview and OBS can request artwork directly from Spotify's image service at i.scdn.co, even with broadcasting off in the preview or with the cover hidden for color sampling. Spotify's service receives the artwork request and network information such as your IP address.
+
+## Extension updates
+
+After connecting, the default extension checks api.github.com for the latest public Boxscast release at most once every 24 hours. GitHub receives network information such as your IP address. The check omits credentials and sends no playback, room information or installed version. Spotify’s local storage keeps the check time and the last version announced. Local and custom-server builds skip this check. Opening the release link visits GitHub in your browser.
 
 ## Dashboard access
 

@@ -217,3 +217,13 @@
 		animation: boxscast-pulse 1.6s ease-in-out infinite;
 	}
 }
+
+.boxscast-version a {
+	color: var(--accent);
+	font-weight: 600;
+	text-underline-offset: 3px;
+}
+
+.boxscast-version a:hover {
+	text-decoration: underline;
+}
