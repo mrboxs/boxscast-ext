@@ -217,16 +217,21 @@ async function broadcastConfig(
 ) {
 	const current = currentPublisher(source.room)
 	for await (const { client, state } of subscribers(source)) {
-		// Cache committed appearance in hibernating sockets for legacy playback.
-		state.savedAppearance = update.config.appearance
-		client.setState(state)
-		if (state.protocol === 2) await client.send(update)
-		else if (
-			current?.track &&
-			(!current.track.playing ||
-				positionAt(current.track, Date.now()) < current.track.durationMs)
-		) {
-			await client.send(snapshot(state, current.track, current.pausedSince))
+		try {
+			// Cache committed appearance in hibernating sockets for legacy playback.
+			state.savedAppearance = update.config.appearance
+			client.setState(state)
+			if (state.protocol === 2) await client.send(update)
+			else if (
+				current?.track &&
+				(!current.track.playing ||
+					positionAt(current.track, Date.now()) < current.track.durationMs)
+			) {
+				await client.send(snapshot(state, current.track, current.pausedSince))
+			}
+		} catch {
+			// A closing subscriber must not interrupt delivery of a committed change.
+			client.close(1011, 'Configuration sync interrupted')
 		}
 	}
 }

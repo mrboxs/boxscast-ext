@@ -520,6 +520,10 @@ it('imports only the verified viewer URL, binds recovery to its room and keeps s
 
 it('imports local settings and the existing OBS URL once, even if the acknowledgement is lost', async () => {
 	const f = await fixture()
+	const closing = await f.connect(f.viewer, 2)
+	vi.spyOn(closing.context.connection, 'send').mockRejectedValueOnce(
+		new Error('Socket closed')
+	)
 	const viewer = await f.connect(f.viewer, 2)
 	const owner = await f.connect(f.publisher, 2)
 	expect(owner.messages[0]).toMatchObject({ migration: true })
@@ -529,6 +533,7 @@ it('imports local settings and the existing OBS URL once, even if the acknowledg
 		appearance: edit.config.appearance,
 	}
 	await owner.send(migrate)
+	expect(owner.messages.at(-1)).toEqual({ type: 'migrated' })
 	expect(viewer.messages.at(-1)).toMatchObject({
 		type: 'config.updated',
 		revision: 1,

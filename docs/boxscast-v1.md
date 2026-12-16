@@ -195,6 +195,8 @@ The initial [dashboard](../src/Dashboard.tsx) supports a theme change, URL manag
 
 ### T3 — User experience
 
+**Done.** All overlay settings and OBS URL actions are available in the dashboard. After the one-time migration, the extension handles connection, pairing and playback.
+
 #### TRANS-4 — Web configuration
 
 - [x] Build the responsive page, status indicator, live and sample previews, and all existing controls.
