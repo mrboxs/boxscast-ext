@@ -1,0 +1,9 @@
+{
+	"name": "Boxscast",
+	"description": "Show your current Spotify track in OBS with custom themes, animated vinyl and a live progress bar.",
+	"preview": "brand/banners/open-graph.png",
+	"main": "boxscast.js",
+	"readme": "marketplace/README.md",
+	"branch": "marketplace",
+	"tags": ["obs", "overlay", "now playing", "streaming"]
+}

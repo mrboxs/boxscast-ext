@@ -12,7 +12,13 @@ Show the current Spotify Desktop track in OBS with a transparent **480 × 120** 
 
 You need Spotify Desktop with [Spicetify](https://spicetify.app/) applied and OBS Studio with Browser Source.
 
-Boxscast connects to the hosted dashboard and overlay. Install only the extension in Spotify. For upgrades, see the [release notes](CHANGELOG.md).
+Boxscast connects to the hosted dashboard and overlay. Use one installation method at a time to avoid running two copies. For upgrades, see the [release notes](CHANGELOG.md).
+
+### Spicetify Marketplace
+
+In [Marketplace](https://github.com/spicetify/marketplace), open **Extensions**, search for **Boxscast** by **mrboxs**, choose **Install** and reload Spotify. Open **Profile → Boxscast** and [connect OBS](#connect-obs). If the listing is still being indexed, use the manual installation below.
+
+### Manual installation
 
 1. For the **latest release**, download [boxscast.js](https://github.com/mrboxs/boxscast-ext/releases/latest/download/boxscast.js) and [boxscast.js.sha256](https://github.com/mrboxs/boxscast-ext/releases/latest/download/boxscast.js.sha256) to the same folder. For a **specific version**, find it on [GitHub Releases](https://github.com/mrboxs/boxscast-ext/releases) and download both files from its **Assets** section. [Verify the download](#verify-the-download) before installing.
 2. On Windows, Linux or macOS, run `spicetify -c` in a terminal. Open the folder containing the configuration file it prints, then copy `boxscast.js` into the `Extensions` folder there. Create it if missing.
@@ -37,7 +43,7 @@ Run the command for your system in the download folder. If verification fails, s
 
 ## Install from source
 
-With [Vite+](https://viteplus.dev/) installed, run `vp install` and `vp run build:extension` from the repository root. Follow [steps 2 and 3](#install) using `dist/extension/boxscast.js`. This build connects to the hosted service.
+With [Vite+](https://viteplus.dev/) installed, run `vp install` and `vp run build:extension` from the repository root. Follow [steps 2 and 3](#manual-installation) using `dist/extension/boxscast.js`. This build connects to the hosted service.
 
 ## Connect OBS
 
@@ -64,7 +70,7 @@ Bookmark the paired dashboard to edit while Spotify is closed. Pairing lasts 30 
 
 | Problem                    | Try this                                                                                                                       |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Missing profile menu entry | Check the filename and active Extensions folder, then run `spicetify apply`.                                                   |
+| Missing profile menu entry | Reload Spotify. For manual installs, check the Extensions folder and run `spicetify apply`.                                    |
 | Blank OBS source           | Check **Connected**, play a music track and paste a fresh copy of the full URL. The dashboard can preview sample data offline. |
 | Reconnecting               | Leave sharing on. After a rate limit, allow a minute for recovery.                                                             |
 | Expired room               | Choose **Retry** and replace the OBS URL. Rooms can expire after 90 days of inactivity.                                        |
@@ -76,9 +82,11 @@ Remove private links and credentials from screenshots and logs before reporting 
 
 Click the version in the popup to open [GitHub Releases](https://github.com/mrboxs/boxscast-ext/releases). The default build checks for updates while connected, at most once a day. Local builds skip automatic checks.
 
-**Update** by replacing the installed `boxscast.js` and running `spicetify apply`. See the [changelog and upgrade notes](CHANGELOG.md) before switching from a preview build.
+**Marketplace** loads the published extension when Spotify starts. Reload Spotify to pick up an update. If the old version is still cached, try again later. To remove it, reset any shared URL, choose **Disconnect**, remove the OBS source and uninstall Boxscast in Marketplace.
 
-**Remove** by resetting any shared URL, choosing **Disconnect** and removing the OBS source. Run these commands, then delete the installed `boxscast.js`. See the [privacy policy](PRIVACY.md) for data retention.
+**Manual installs** can update by replacing the installed `boxscast.js` and running `spicetify apply`. See the [changelog and upgrade notes](CHANGELOG.md) before switching from a preview build.
+
+**Remove a manual install** by resetting any shared URL, choosing **Disconnect** and removing the OBS source. Run these commands, then delete the installed `boxscast.js`. See the [privacy policy](PRIVACY.md) for data retention.
 
 ```sh
 spicetify config extensions boxscast.js-

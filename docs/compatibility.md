@@ -22,7 +22,7 @@ Install [Vite+](https://viteplus.dev/) and run `vp install` from the repository 
 1. Set `BOXSCAST_RECOVERY_KEY_V1` once in the ignored root `.env`. Generate a local value with `openssl rand -hex 32`. Keep the production key separate.
 2. Run `vp run dev` to build `dist/extension-local/boxscast.js` and start the Worker at `http://127.0.0.1:5173`. If you change `VITE_BOXSCAST_LOCAL_PORT`, restart the server and reinstall the local bundle.
 3. In a second terminal, run `vp run test:local` to check the bundle, viewer revocation, reconnects and offline edits.
-4. For desktop testing, back up the installed extension and follow the [installation steps](../README.md#install) from step 2 using the local bundle. Restore the original file and run `spicetify apply` when finished. Local and hosted rooms have separate credentials.
+4. For desktop testing, back up the installed extension and follow the [manual installation steps](../README.md#manual-installation) from step 2 using the local bundle. Restore the original file and run `spicetify apply` when finished. Local and hosted rooms have separate credentials.
 
 ## Desktop checks
 

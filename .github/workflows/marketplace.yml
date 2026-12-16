@@ -1,0 +1,33 @@
+name: Sync Spicetify Marketplace
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - manifest.json
+      - marketplace/README.md
+      - brand/banners/open-graph.png
+      - LICENSE
+      - scripts/sync-marketplace.sh
+      - .github/workflows/marketplace.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: spicetify-marketplace
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - name: Publish the latest verified release to the marketplace branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/sync-marketplace.sh
