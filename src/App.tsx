@@ -69,7 +69,7 @@ function OverlayPage() {
 		)
 	}
 	return (
-		<main className="p-6">
+		<main className="min-h-dvh bg-background p-6">
 			<h1 className="mb-3">
 				<BrandLogo />
 			</h1>
