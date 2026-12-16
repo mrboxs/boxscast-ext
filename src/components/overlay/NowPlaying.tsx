@@ -3,13 +3,36 @@ import type { Appearance } from '../../../shared/appearance'
 import type { Track } from '../../../shared/protocol'
 import { positionAt } from '../../../shared/playback'
 import type { MotionValue } from 'motion/react'
+import { SlidingNumber } from '../ui/sliding-number'
 import { Vinyl } from './Vinyl'
 import { useVinyl } from './use-vinyl'
 import { Marquee } from './Marquee'
 
-function clock(ms: number) {
-	const seconds = Math.floor(ms / 1000)
-	return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+function Clock({
+	seconds,
+	playing,
+	countdown = false,
+}: {
+	seconds: number
+	playing: boolean
+	countdown?: boolean
+}) {
+	const minutes = Math.floor(seconds / 60)
+	const remainder = seconds % 60
+	const direction = countdown ? 'down' : 'up'
+	if (!playing) {
+		return (
+			<span>
+				{minutes}:{String(remainder).padStart(2, '0')}
+			</span>
+		)
+	}
+	return (
+		<span className="inline-flex">
+			<SlidingNumber value={minutes} direction={direction} />:
+			<SlidingNumber value={remainder} direction={direction} padStart />
+		</span>
+	)
 }
 
 function Timeline({ track }: { track: Track }) {
@@ -20,15 +43,26 @@ function Timeline({ track }: { track: Track }) {
 		return () => clearInterval(timer)
 	}, [track.playing])
 	const position = positionAt(track, now)
+	const elapsed = Math.floor(position / 1000)
+	const remaining = Math.ceil((track.durationMs - position) / 1000)
 	return (
 		<div className="timeline">
-			<span>{clock(position)}</span>
+			<Clock
+				key={'elapsed-' + track.id}
+				seconds={elapsed}
+				playing={track.playing}
+			/>
 			<div className="rail">
 				<div
 					style={{ transform: 'scaleX(' + position / track.durationMs + ')' }}
 				/>
 			</div>
-			<span>{clock(track.durationMs)}</span>
+			<Clock
+				key={'remaining-' + track.id}
+				seconds={remaining}
+				playing={track.playing}
+				countdown
+			/>
 		</div>
 	)
 }
