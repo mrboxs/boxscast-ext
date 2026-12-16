@@ -36,6 +36,8 @@ You need Spotify Desktop with [Spicetify](https://spicetify.app/) already applie
 
 **Keep the URL private.** Anyone with the complete link can see current and future broadcasts to this room. If you expose it, select **Reset URL**, confirm and replace the URL in each OBS source. Resetting disconnects existing viewers. Turning broadcasting off stops updates but keeps the link valid.
 
+In the Spotify profile menu, the dot beside Boxscast shows the connection state. Gray means off, amber means connecting or retrying, green means connected and red means disconnected. Older Spicetify versions may show a check mark only while connected. Open the popup for the full status.
+
 Choose **Disconnect** to clear the overlay. To edit while Spotify is closed, bookmark the paired dashboard after it opens. The plain `/dashboard` page always uses a sample. In OBS, refreshing a source during a pause keeps the original hide deadline. Choose **Never** in the dashboard to keep paused tracks visible.
 
 ## Customize the overlay
@@ -67,6 +69,8 @@ Visit `/dashboard` on your server to try a sample without pairing or sharing pla
 Before reporting a problem, check the [desktop test steps](docs/compatibility.md). Remove private URLs and credentials from screenshots and logs.
 
 ## Update or remove
+
+The default build checks [GitHub Releases](https://github.com/mrboxs/boxscast-ext/releases) when it connects or you open the popup while connected, at most once every 24 hours. Spotify announces each newer stable version once. Choose the version number in the popup to browse GitHub Releases. An update link appears beside it when a newer version is available. Local and custom-server builds skip these checks. Updates are manual.
 
 To update, wait for **Saved** in any open dashboard tabs. Rebuild the extension, overwrite the installed `boxscast.js` and run `spicetify apply`. Keep the same server origin to reuse your room.
 

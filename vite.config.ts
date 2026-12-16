@@ -8,6 +8,21 @@ import { voidPlugin } from 'void'
 import { localServer } from './scripts/local-origin.ts'
 
 const local = localServer()
+const hostedOrigin = 'https://boxscast-ext.isntboxs.workers.dev'
+const extensionOrigin =
+	process.env.BOXSCAST_ORIGIN === 'local'
+		? local.origin
+		: (process.env.BOXSCAST_ORIGIN ?? hostedOrigin)
+
+// Spicetify installs one JS file. Inline both assets from the same white mark.
+const symbol = readFileSync(
+	resolve(import.meta.dirname, 'brand/logos/symbol-white.svg'),
+	'utf8'
+)
+const modalCss = readFileSync(
+	resolve(import.meta.dirname, 'extension/modal.css'),
+	'utf8'
+).replace('__BOXSCAST_LOGO__', encodeURIComponent(symbol))
 
 const ignorePatterns = [
 	'**/node_modules/**',
@@ -41,12 +56,10 @@ export default defineConfig({
 	build: { license: { fileName: 'third-party-licenses.txt' } },
 	pack: {
 		define: {
-			__BOXSCAST_ORIGIN__: JSON.stringify(
-				process.env.BOXSCAST_ORIGIN === 'local'
-					? local.origin
-					: (process.env.BOXSCAST_ORIGIN ??
-							'https://boxscast-ext.isntboxs.workers.dev')
-			),
+			__BOXSCAST_SYMBOL__: JSON.stringify(symbol),
+			__BOXSCAST_MODAL_CSS__: JSON.stringify(modalCss),
+			__BOXSCAST_ORIGIN__: JSON.stringify(extensionOrigin),
+			__BOXSCAST_UPDATES__: JSON.stringify(extensionOrigin === hostedOrigin),
 		},
 		entry: { boxscast: 'extension/index.ts' },
 		format: 'iife',

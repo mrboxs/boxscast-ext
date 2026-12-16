@@ -1,0 +1,234 @@
+.spicetify-popup-container:has(.boxscast-settings) .spicetify-popup-title {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	letter-spacing: -0.04em;
+}
+
+.spicetify-popup-container:has(.boxscast-settings)
+	.spicetify-popup-title::before {
+	content: '';
+	width: 30px;
+	height: 30px;
+	background: url('data:image/svg+xml,__BOXSCAST_LOGO__') center / contain
+		no-repeat;
+}
+
+.boxscast-settings {
+	--accent: var(--spice-button, #1ed760);
+	--muted: var(--spice-subtext, #b3b3b3);
+	display: grid;
+	gap: 12px;
+	font-size: 14px;
+	line-height: 1.4;
+}
+
+.boxscast-sharing {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 12px;
+	padding: 16px;
+	margin-bottom: 8px;
+	border-radius: 10px;
+	background: color-mix(in srgb, currentColor 7%, transparent);
+}
+
+@media (max-width: 360px) {
+	.boxscast-sharing button {
+		width: 100%;
+	}
+}
+
+.boxscast-sharing strong {
+	font-size: 16px;
+	font-weight: 700;
+}
+
+.boxscast-sharing .boxscast-status {
+	position: relative;
+	padding-inline-start: 20px;
+	margin-top: 4px;
+	color: var(--muted);
+}
+
+.boxscast-sharing .boxscast-status::before {
+	position: absolute;
+	inset-inline-start: 6px;
+	top: 0.7em;
+	translate: -50% -50%;
+	content: '';
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: currentColor;
+}
+
+.boxscast-settings[data-status='Connected'] .boxscast-status {
+	color: var(--accent);
+}
+
+.boxscast-settings button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-height: 38px;
+	padding: 8px 18px;
+	border: 1px solid var(--muted);
+	border-radius: 999px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.boxscast-settings > button {
+	min-height: 48px;
+	font-size: 16px;
+}
+
+.boxscast-settings > button[aria-disabled='false']::after {
+	content: '';
+	width: 16px;
+	height: 16px;
+	background: currentColor;
+	clip-path: polygon(
+		22% 10%,
+		90% 10%,
+		90% 78%,
+		78% 78%,
+		78% 31%,
+		16% 93%,
+		7% 84%,
+		69% 22%,
+		22% 22%
+	);
+}
+
+.boxscast-settings[data-status='Connected'] > button,
+.boxscast-settings:is([data-status='Off'], [data-status='Disconnected'])
+	.boxscast-sharing
+	button {
+	background: var(--accent);
+	color: var(--spice-main, #121212);
+	border-color: transparent;
+}
+
+.boxscast-settings button:enabled:not([aria-disabled='true']):hover {
+	border-color: currentColor;
+	filter: brightness(1.1);
+}
+
+.boxscast-settings button:focus-visible {
+	outline: 2px solid var(--spice-text, white);
+	outline-offset: 3px;
+}
+
+.boxscast-settings button[aria-disabled='true'] {
+	cursor: default;
+	opacity: 0.55;
+}
+
+.boxscast-hint {
+	text-align: center;
+	font-size: 13px;
+	color: var(--muted);
+}
+
+.boxscast-sharing > div {
+	flex: 1 1 180px;
+}
+
+.boxscast-settings:is([data-status='Connecting'], [data-status='Reconnecting'])
+	.boxscast-status {
+	color: var(--text-warning, #ffbf47);
+}
+
+.boxscast-settings[data-status='Disconnected'] .boxscast-status,
+.boxscast-hint[data-error='true'] {
+	color: var(--text-negative, #ff827f);
+}
+
+.boxscast-settings:is([data-status='Connecting'], [data-status='Reconnecting'])
+	.boxscast-status::before,
+.boxscast-settings > button[aria-busy='true']::after {
+	content: '';
+	width: 12px;
+	height: 12px;
+	background: transparent;
+	border: 2px solid currentColor;
+	border-right-color: transparent;
+	border-radius: 50%;
+}
+
+.boxscast-version {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	font-size: 12px;
+	color: var(--muted);
+}
+
+.boxscast-version span {
+	font-weight: 600;
+	border: 1px solid currentColor;
+	padding: 0 6px;
+	border-radius: 5px;
+}
+
+@keyframes boxscast-spin {
+	to {
+		transform: rotate(1turn);
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.boxscast-settings button,
+	.boxscast-sharing .boxscast-status,
+	.boxscast-hint {
+		transition:
+			color 160ms,
+			background-color 160ms,
+			border-color 160ms,
+			opacity 160ms,
+			transform 120ms,
+			filter 120ms;
+	}
+
+	.boxscast-settings button:enabled:not([aria-disabled='true']):active {
+		transform: scale(0.97);
+	}
+
+	.boxscast-settings:is(
+			[data-status='Connecting'],
+			[data-status='Reconnecting']
+		)
+		.boxscast-status::before,
+	.boxscast-settings > button[aria-busy='true']::after {
+		animation: boxscast-spin 800ms linear infinite;
+	}
+}
+
+.boxscast-version a:first-child {
+	color: inherit;
+	font-weight: inherit;
+}
+
+.boxscast-version a:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 3px;
+}
+
+.boxscast-version a {
+	color: var(--accent);
+	font-weight: 600;
+	text-underline-offset: 3px;
+}
+
+.boxscast-version a:hover {
+	text-decoration: underline;
+}
