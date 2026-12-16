@@ -191,15 +191,19 @@ Only server-side code can issue a 30-second, single-use ticket for a stored edit
 
 The [editor endpoint](../routes/api/editor/%5Bid%5D.ts) handles pairing, tickets, copying, confirmed reset and sign-out by same-origin POST. After pairing, only editors can reset the link. Unpaired legacy installations retain publisher rotation. Provision the [recovery key](self-hosting.md#viewer-recovery-key) before rollout.
 
-The initial [dashboard](../src/Dashboard.tsx) supports a theme change, URL management and sign-out with Spotify offline. A saved revision takes precedence over local appearance. Full controls and preview follow in TRANS-4.
+The initial [dashboard](../src/Dashboard.tsx) supports a theme change, URL management and sign-out with Spotify offline. A saved revision takes precedence over local appearance.
 
 ### T3 — User experience
 
 #### TRANS-4 — Web configuration
 
-- [ ] Build the responsive page, status indicator, live and sample previews, and all existing controls.
-- [ ] Add restore defaults, copy URL, reset confirmation, autosave and sync feedback.
-- [ ] Handle loading, disconnected, unpaired, expired and failed states.
+- [x] Build the responsive page, status indicator, live and sample previews, and all existing controls.
+- [x] Add restore defaults, copy URL, reset confirmation, autosave and sync feedback.
+- [x] Handle loading, disconnected, unpaired, expired and failed states.
+
+The [dashboard](../src/Dashboard.tsx) uses shadcn components and the same NowPlaying renderer as OBS. Open `/dashboard` for an unpaired sample. A paired room shows live Spotify playback when available and a sample when idle. The preview stays visible while paused and indicates when OBS hides the track.
+
+[Autosave](../src/dashboard-sync.ts) previews edits immediately, waits 150 ms after changes and allows one request in flight. A matching acknowledgement releases the next queued edit. Failed edits stay in the current tab. On conflict choose **Use my changes** to replace the latest configuration or **Use saved version** to discard the draft. Reloading discards unsaved edits.
 
 #### TRANS-5 — Minimal extension
 

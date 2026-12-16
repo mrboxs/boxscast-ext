@@ -30,3 +30,24 @@ it('strips the pairing fragment before exchange and reloads using only the cooki
 		})
 	)
 })
+
+it('opens the sample dashboard without making a pairing request', async () => {
+	const send = vi.fn()
+	vi.stubGlobal('location', { pathname: '/dashboard', hash: '' })
+	vi.stubGlobal('fetch', send)
+	expect(await startPairing()).toBeNull()
+	expect(send).not.toHaveBeenCalled()
+})
+
+it.each([
+	[401, 'expired'],
+	[503, 'failed'],
+] as const)('distinguishes a %i pairing response', async (status, result) => {
+	vi.stubGlobal('location', {
+		pathname: '/dashboard/' + crypto.randomUUID(),
+		hash: '#grant',
+	})
+	vi.stubGlobal('history', { replaceState: vi.fn() })
+	vi.stubGlobal('fetch', () => Promise.resolve(new Response(null, { status })))
+	expect(await startPairing()).toBe(result)
+})

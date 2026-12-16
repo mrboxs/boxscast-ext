@@ -20,7 +20,7 @@ vp run dev
 This builds `dist/extension-local/boxscast.js` and starts Void at `http://127.0.0.1:5173` by default. Keep the server running. In a second terminal run `vp run test:local` to verify the extension's socket address and simulate playback, pause, disconnect, offline edits and URL resets against local rooms.
 
 1. Back up your installed `boxscast.js`. Follow the [installation guide](../README.md#install-from-source) from step 2 using the **extension-local** file. Apply Spicetify on the same computer as Void.
-2. Turn on broadcasting for the local origin in Spotify and select **Open Dashboard**. Play a song, pause and switch tracks. Compare Spotify with the dashboard's development-only playback indicator and a temporary OBS source using the dashboard's **Copy OBS URL** action.
+2. Turn on broadcasting for the local origin in Spotify and select **Open Dashboard**. Play a song, pause and switch tracks. Compare Spotify with the dashboard’s live preview and a temporary OBS source using the dashboard's **Copy OBS URL** action.
 3. Restore your original extension and reapply Spicetify after testing. The hosted and local rooms use separate credentials and broadcast preferences.
 
 To rebuild only the local extension run `vp run build:extension:local`. The normal `vp run build:extension` still targets the hosted service unless you set `BOXSCAST_ORIGIN` explicitly.

@@ -9,9 +9,11 @@ import type { Track } from '../shared/protocol'
 import { startPairing } from './dashboard-session'
 
 const Dashboard = lazy(() => import('./Dashboard'))
-const pairing = location.pathname.startsWith('/dashboard/')
-	? startPairing()
-	: null
+const pairing =
+	location.pathname === '/dashboard' ||
+	location.pathname.startsWith('/dashboard/')
+		? startPairing()
+		: null
 
 export default function App() {
 	if (!pairing) return <OverlayPage />
@@ -73,6 +75,9 @@ function OverlayPage() {
 				broadcasting, then choose Open Dashboard to copy the OBS URL.
 			</p>
 			<nav className="mt-3 flex gap-4 text-sm">
+				<a className="underline" href="/dashboard">
+					Preview themes
+				</a>
 				<a className="underline" href="/privacy">
 					Privacy policy
 				</a>
