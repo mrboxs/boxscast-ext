@@ -1,0 +1,73 @@
+query BoxscastUsage(
+	$account: String!
+	$namespace: String!
+	$start: Time!
+	$end: Time!
+) {
+	viewer {
+		accounts(filter: { accountTag: $account }) {
+			workersInvocationsAdaptive(
+				filter: {
+					scriptName: "boxscast-ext"
+					datetime_geq: $start
+					datetime_lt: $end
+				}
+				limit: 1
+			) {
+				sum {
+					requests
+					errors
+					cpuTimeUs
+				}
+			}
+			durableObjectsInvocationsAdaptiveGroups(
+				filter: {
+					namespaceId: $namespace
+					datetime_geq: $start
+					datetime_lt: $end
+				}
+				limit: 100
+			) {
+				dimensions {
+					type
+					status
+				}
+				sum {
+					requests
+					errors
+				}
+			}
+			durableObjectsPeriodicGroups(
+				filter: {
+					namespaceId: $namespace
+					datetime_geq: $start
+					datetime_lt: $end
+				}
+				limit: 1
+			) {
+				sum {
+					duration
+					cpuTime
+					inboundWebsocketMsgCount
+					rowsRead
+					rowsWritten
+					exceededCpuErrors
+					exceededMemoryErrors
+					fatalInternalErrors
+				}
+			}
+			durableObjectsStorageGroups(
+				filter: {
+					namespaceIds_has: $namespace
+					datetime_geq: $start
+					datetime_lt: $end
+				}
+				limit: 1
+			) {
+				max {
+					storedBytes
+				}
+			}
+		}
+	}
+}

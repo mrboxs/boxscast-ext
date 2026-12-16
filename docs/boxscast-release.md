@@ -33,14 +33,19 @@ Run `vpx scripts/prepare-release.ts v1.0.0` from the repository root after `vp i
 
 ## RELEASE-2 — Production readiness
 
-- [ ] Confirm the final dashboard and overlay origin before distributing the extension. Preserve existing room access and OBS URLs if the hostname changes.
-- [ ] Review the [Cloudflare deploy workflow](../.github/workflows/void-deploy.yml), deployment target, permissions and CI configuration **before merging to main**. A push to `main` triggers deployment.
-- [ ] Verify the production Worker secret `BOXSCAST_RECOVERY_KEY_V1` contains 32 random bytes encoded as 64 hex characters. Keep it separate from local keys, logs and release assets. Retain the original key until all stored viewer links have been re-encrypted.
-- [ ] Check Durable Object bindings, migration history and the scheduled cleanup job. Prepare checks for origin restrictions, WebSocket connections, pairing and session persistence.
-- [ ] Set up monitoring for errors, requests, CPU, storage and cost. Compare actual usage after rollout with the [Cloudflare forecast](cloudflare-cost.md).
-- [ ] Rehearse rolling back the extension to a build with dashboard URL actions. Preserve the V1 room service, storage and recovery key. Older builds can copy revoked URLs from local storage.
+- [x] Confirm the final dashboard and overlay origin before distributing the extension. Preserve existing room access and OBS URLs if the hostname changes.
+- [x] Review the [Cloudflare deploy workflow](../.github/workflows/void-deploy.yml), deployment target, permissions and CI configuration **before merging to main**. A push to `main` triggers deployment.
+- [x] Verify the production Worker secret `BOXSCAST_RECOVERY_KEY_V1` contains 32 random bytes encoded as 64 hex characters. Keep it separate from local keys, logs and release assets. Retain the original key until all stored viewer links have been re-encrypted.
+- [x] Check Durable Object bindings, migration history and the scheduled cleanup job. Prepare checks for origin restrictions, WebSocket connections, pairing and session persistence.
+- [x] Set up monitoring for errors, requests, CPU, storage and cost. See [usage checks](cloudflare-cost.md#rollout-monitoring).
+- [x] Rehearse rolling back the extension to a build with dashboard URL actions. Preserve the V1 room service, storage and recovery key. Older builds can copy revoked URLs from local storage.
 
-**Exit when** the deployment target, recovery material, monitoring and rollback steps have been verified. If the final origin changes, rebuild and retest the candidate.
+**Verified 17 December 2026** on Linux, branch `release/v1-production-readiness` based on `9771ba4`. The live Worker and bundle both use `https://boxscast-ext.isntboxs.workers.dev`. Keep this hostname to preserve origin-scoped credentials and OBS links. GitHub Actions has a dedicated account-scoped Workers Scripts Write token. Only pushes to `main` deploy. The token read the live bindings, secret names and 15-minute schedule. No V1 code was deployed.
+
+- **Recovery.** The Worker had no secrets. A new 32-byte random key was backed up privately outside the repo, checked against the local key and installed through Void. The binding is present. Run `vpx void env check --remote` after connecting to Cloudflare. This checks names only. The V1 Worker validates the format at runtime. Never regenerate the key during deploy or rollback.
+- **Storage.** The [lockfile](../void.lock.json) retains the original `void-ws-v1` migration from `a285c29`. All ten live versions exported the same SQLite class, `RoomsIdWs`. Cloudflare did not report a migration tag. Preserve the existing namespace and stop deployment if asked to recreate it. The local scheduled cleanup returned HTTP 200.
+- **Smoke test.** The two-room test passed on loopback with the V1 Worker, including origin rejection, pairing, offline saves, editor reconnect, URL recovery and revocation. Limit tests run only without an origin argument. Repeat against production in RELEASE-4.
+- **Extension rollback.** Build `487c7f7` in an isolated checkout with `vp install`, `vp run build:extension` and `vpx tests/bundle.ts`. Replace only the extension, keep the profile and run `spicetify apply`. Reopen the dashboard and verify **Copy OBS URL** returns the current link. In a simulated Spicetify session against the local V1 Worker, this build recovered the replacement URL after a V1 reset. Keep the V1 backend, data and key in place.
 
 ## RELEASE-3 — Desktop acceptance
 
@@ -62,11 +67,11 @@ Use Spotify Desktop with Spicetify, a separate browser and native OBS Studio. Re
 ## RELEASE-4 — Publish V1
 
 1. [ ] Merge `experiment/boxscast` into `dev`. Prepare the final README badges, installation note and changelog date. Run a final Sol review against `main` and verify any fixes.
-2. [ ] Merge the reviewed candidate into `main` and confirm the production deployment succeeds. Roll out the Worker and dashboard before distributing the extension.
-3. [ ] Run `vpx tests/rooms.ts <production-origin>` against the deployed HTTPS origin. This creates two private test rooms. Verify the privacy page, cleanup schedule, pairing, URL recovery, playback, saved appearance and existing OBS URL continuity. Stop publication if the smoke test fails.
+2. [ ] Before merging, confirm live playback in a private OBS source on the current production service. Keep its URL private and unchanged, and retain the publisher profile. Merge the reviewed candidate into `main` and confirm the production deployment succeeds. Roll out the Worker and dashboard before distributing the extension.
+3. [ ] Run `vpx tests/rooms.ts <production-origin>` against the deployed HTTPS origin. This checks pairing, URL recovery, playback and saved appearance in two new rooms. Separately, reconnect the original publisher, refresh the pre-deploy OBS source and verify a track change without replacing its URL. Check the privacy page and cleanup schedule. Stop publication if any check fails.
 4. [ ] Push tag `v1.0.0` on the verified production commit. Confirm the release workflow publishes the notes and attaches only `boxscast.js` and `boxscast.js.sha256`.
 5. [ ] Download the published file through the README link, verify its checksum and install it. Check that an older hosted build detects the stable release and the current build shows no update notice. Local builds skip automatic checks.
-6. [ ] Check deployment errors and Cloudflare usage after rollout. Record the release URL, commit and verification results.
+6. [ ] Check deployment errors and compare the first full day of usage with the [Cloudflare forecast](cloudflare-cost.md#rollout-monitoring). Record the release URL, commit and verification results.
 
 **Exit when** users can download the published extension, connect to the hosted dashboard and display live playback in OBS.
 

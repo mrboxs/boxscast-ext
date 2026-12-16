@@ -7,7 +7,16 @@ import { defaults } from '../shared/appearance'
 import { serverMessage } from '../shared/protocol'
 import { localServer } from '../scripts/local-origin'
 
-const origin = process.argv.at(2) ?? localServer().origin
+const local = process.argv.at(2) === undefined
+const {
+	origin,
+	protocol: scheme,
+	hostname,
+} = new URL(process.argv.at(2) ?? localServer().origin)
+assert(
+	scheme === 'https:' ||
+		(scheme === 'http:' && ['127.0.0.1', 'localhost'].includes(hostname))
+)
 const session = z.object({
 	id: z.uuid(),
 	publisherToken: z.string().length(72),
@@ -27,7 +36,7 @@ async function create() {
 }
 
 const clients = new Set<WebSocket>()
-const signal = AbortSignal.timeout(45000)
+const signal = AbortSignal.timeout(90000)
 async function join(id: string, token?: string, protocol?: 2) {
 	const socket = new WebSocket(origin.replace(/^http/, 'ws') + '/rooms/' + id)
 	clients.add(socket)
@@ -198,8 +207,10 @@ try {
 	assert.deepEqual(await idle.next(), { type: 'ready', role: 'viewer' })
 	assert.deepEqual(await idle.next(), { type: 'playback', track: null })
 	idle.close()
-	if (origin === localServer().origin) {
-		const room = await create()
+	// Reuse the other synthetic room for dashboard checks.
+	{
+		const room = local ? await create() : b
+		const other = local ? b : a
 		const ownerSocket = await join(room.id, room.publisherToken, 2)
 		const ready = await ownerSocket.next()
 		assert(ready.type === 'ready' && ready.migration)
@@ -238,11 +249,12 @@ try {
 			(await post(grant, room.id, 'https://open.spotify.com')).status,
 			403
 		)
-		assert.equal((await post(grant, b.id)).status, 401)
+		assert.equal((await post(grant, other.id)).status, 401)
 		const exchange = await post(grant)
 		assert.equal(exchange.status, 200)
 		const header = exchange.headers.get('set-cookie')
 		assert(header)
+		if (origin.startsWith('https://')) assert(header.includes('; Secure'))
 		assert(
 			header.includes('HttpOnly') &&
 				header.includes('SameSite=Strict') &&
@@ -250,16 +262,18 @@ try {
 		)
 		cookie = header.split(';')[0]
 		assert.equal((await post(grant)).status, 401)
-		assert.equal((await post({ action: 'ticket' }, b.id)).status, 401)
+		assert.equal((await post({ action: 'ticket' }, other.id)).status, 401)
 		const getTicket = async () =>
 			z
 				.object({ ticket: z.string() })
 				.parse(await (await post({ action: 'ticket' })).json()).ticket
 		// Dropped handshakes can temporarily fill the ticket window.
-		const tickets = await Promise.all(Array.from({ length: 8 }, getTicket))
-		assert.equal((await post({ action: 'ticket' })).status, 429)
-		const credential = tickets[0]
-		await (await join(b.id, credential, 2)).expectClose(4401)
+		const credential = await getTicket()
+		if (local) {
+			await Promise.all(Array.from({ length: 7 }, getTicket))
+			assert.equal((await post({ action: 'ticket' })).status, 429)
+		}
+		await (await join(other.id, credential, 2)).expectClose(4401)
 		const editor = await join(room.id, credential, 2)
 		assert.deepEqual(await editor.next(), {
 			type: 'ready',
@@ -354,6 +368,10 @@ try {
 		await restored.expectClose(4401)
 		assert.equal((await post({ action: 'ticket' })).status, 401)
 
+		newViewer.close()
+	}
+
+	if (local) {
 		// Exercise limits only in the local emulator.
 		const waiting = await Promise.all(
 			Array.from({ length: 4 }, () => join(b.id))
