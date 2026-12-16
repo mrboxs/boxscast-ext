@@ -200,8 +200,16 @@ try {
 	idle.close()
 	if (origin === localServer().origin) {
 		const room = await create()
-		const ownerSocket = await join(room.id, room.publisherToken)
-		await ownerSocket.next()
+		const ownerSocket = await join(room.id, room.publisherToken, 2)
+		const ready = await ownerSocket.next()
+		assert(ready.type === 'ready' && ready.migration)
+		const { appearance, ...trackData } = track
+		ownerSocket.send({
+			type: 'migrate',
+			viewerToken: room.viewerToken,
+			appearance,
+		})
+		assert.deepEqual(await ownerSocket.next(), { type: 'migrated' })
 		const pair = { type: 'pair', viewerToken: room.viewerToken }
 		const obs = await join(room.id, room.viewerToken)
 		await obs.next()
@@ -264,28 +272,23 @@ try {
 		await (await join(room.id, credential, 2)).expectClose(4401)
 		const monitor = await join(room.id, room.viewerToken, 2)
 		assert.equal((await monitor.next()).type, 'ready')
-		assert.equal((await monitor.next()).type, 'config.snapshot')
+		const imported = await monitor.next()
+		assert(imported.type === 'config.snapshot' && imported.revision === 1)
+		assert.deepEqual(imported.config.appearance, appearance)
 		assert.deepEqual(await monitor.next(), { type: 'playback', track: null })
 		for (const [i, playing] of [true, false].entries()) {
 			ownerSocket.send({
 				...update,
 				sequence: i + 1,
-				track: { ...track, playing },
+				track: { ...trackData, playing },
 			})
-			// The transitional publisher sends its local theme with the first track.
-			if (i === 0) {
-				for (const client of [editor, monitor]) {
-					const theme = await client.next()
-					assert(theme.type === 'config.snapshot')
-					assert.deepEqual(theme.config.appearance, track.appearance)
-				}
-			}
 			const dashboardEvent = await editor.next()
 			const obsEvent = await monitor.next()
 			for (const event of [dashboardEvent, obsEvent]) {
 				assert(
 					event.type === 'playback' &&
 						event.track?.title === track.title &&
+						!('appearance' in event.track) &&
 						event.track.playing === playing
 				)
 			}
@@ -293,7 +296,6 @@ try {
 		ownerSocket.close()
 		assert.deepEqual(await editor.next(), { type: 'playback', track: null })
 		assert.deepEqual(await monitor.next(), { type: 'playback', track: null })
-		assert.equal((await editor.next()).type, 'config.snapshot')
 		monitor.close()
 		assert.deepEqual(await editor.next(), {
 			type: 'publisher.status',
@@ -301,7 +303,7 @@ try {
 		})
 		editor.send({
 			type: 'config.update',
-			baseRevision: 0,
+			baseRevision: 1,
 			requestId: 'offline',
 			config: { schemaVersion: 1, appearance: defaults },
 		})
@@ -327,7 +329,7 @@ try {
 		await restored.next()
 		const restoredConfig = await restored.next()
 		assert(
-			restoredConfig.type === 'config.snapshot' && restoredConfig.revision === 1
+			restoredConfig.type === 'config.snapshot' && restoredConfig.revision === 2
 		)
 		assert.equal((await post({ action: 'logout' })).status, 200)
 		await editor.expectClose(4401)

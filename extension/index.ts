@@ -1,6 +1,5 @@
-import { showSettings } from './modal'
-import type { Status } from './settings'
-import { readAppearance, type Appearance } from '../shared/appearance'
+import { showSettings, type Status } from './modal'
+import { readAppearance } from '../shared/appearance'
 import { artworkId } from './artwork'
 import type { Track } from '../shared/protocol'
 import { joinRoom } from '../shared/connection'
@@ -61,21 +60,19 @@ function start() {
 
 	let socket: ReturnType<typeof joinRoom> | undefined
 	let session: Session | undefined
-	const appearanceKey = key + ':appearance'
-	let appearance = readAppearance(localStorage.getItem(appearanceKey))
 	let status: Status = 'Off'
 	let pairing = false
 	let supportsPairing = false
-	let refresh: (() => void) | undefined
-	let pending: ReturnType<typeof setTimeout> | undefined
-	const preview = () => readTrack(player)
+	let render: ReturnType<typeof showSettings> | undefined
+	let migrationTimeout: ReturnType<typeof setTimeout> | undefined
+	const refresh = () => render?.(status, pairing)
 	const nextUpdate = createBroadcastState()
 	let request: AbortController | undefined
 	const sync = (force = false) => {
 		if (status !== 'Connected') return
 		const track = nextUpdate(readTrack(player), force)
 		if (track !== undefined) {
-			socket?.publish(track, appearance)
+			socket?.publish(track)
 		}
 	}
 
@@ -86,8 +83,8 @@ function start() {
 		pairing = false
 		socket?.close()
 		socket = undefined
-		toggle.setState(value)
-		refresh?.()
+		clearTimeout(migrationTimeout)
+		refresh()
 		localStorage.setItem(key + ':enabled', String(value))
 	}
 
@@ -98,7 +95,7 @@ function start() {
 		try {
 			const active = await getSession(current.signal, () => {
 				status = 'Reconnecting'
-				refresh?.()
+				refresh()
 			})
 			if (current.signal.aborted) return
 			session = active
@@ -110,8 +107,25 @@ function start() {
 				message(event) {
 					if (event.type === 'ready') {
 						supportsPairing = event.pairing === true
+						if (event.migration) {
+							const appearance = readAppearance(
+								localStorage.getItem(key + ':appearance')
+							)
+							migrationTimeout = setTimeout(() => socket?.reconnect(), 15000)
+							socket?.migrate(active.viewerToken, appearance)
+							return
+						}
+						if (event.migration === undefined) {
+							notify(
+								'Update the Boxscast server to migrate your settings.',
+								true
+							)
+						}
+					}
+					if (event.type === 'ready' || event.type === 'migrated') {
+						clearTimeout(migrationTimeout)
 						status = 'Connected'
-						refresh?.()
+						refresh()
 						sync(true)
 					}
 					if (
@@ -119,7 +133,7 @@ function start() {
 						(event.type === 'pair.granted' || event.type === 'pair.error')
 					) {
 						pairing = false
-						refresh?.()
+						refresh()
 						if (event.type === 'pair.error') {
 							notify('Could not pair. Try again in a few seconds.', true)
 						} else {
@@ -132,10 +146,11 @@ function start() {
 					}
 				},
 				disconnected(terminal, expired) {
+					clearTimeout(migrationTimeout)
 					pairing = false
 					if (!terminal) {
 						status = 'Reconnecting'
-						refresh?.()
+						refresh()
 						return
 					}
 					setEnabled(false, true)
@@ -143,15 +158,12 @@ function start() {
 						localStorage.removeItem(key)
 						session = undefined
 						notify(
-							'Boxscast room expired. Enable broadcasting again and copy the new URL into OBS.',
+							'Boxscast room expired. Reconnect and copy the new URL from the dashboard.',
 							true
 						)
 						return
 					}
-					notify(
-						'Boxscast session ended. Enable broadcasting to reconnect.',
-						true
-					)
+					notify('Boxscast session ended. Choose Connect to try again.', true)
 				},
 			})
 		} catch {
@@ -163,13 +175,17 @@ function start() {
 			)
 		}
 	}
-	const enable = (value: boolean) => {
-		if (value) void broadcast()
+	const toggle = () => {
+		if (status === 'Off' || status === 'Disconnected') void broadcast()
 		else setEnabled(false)
 	}
 	const dashboard = () => {
 		if (pairing) return
-		if (status === 'Connected' && !supportsPairing) {
+		if (status !== 'Connected') {
+			window.open(origin + '/dashboard', '_blank', 'noopener,noreferrer')
+			return
+		}
+		if (!supportsPairing) {
 			notify('Update the Boxscast server to enable dashboard pairing.', true)
 			return
 		}
@@ -178,32 +194,12 @@ function start() {
 			return
 		}
 		pairing = true
-		refresh?.()
+		refresh()
 	}
-	const update = (value: Appearance) => {
-		appearance = value
-		localStorage.setItem(appearanceKey, JSON.stringify(value))
-		refresh?.()
-		clearTimeout(pending)
-		pending = setTimeout(() => sync(true), 150)
-	}
-	const openSettings = () => {
-		refresh = showSettings(modal, () => ({
-			status,
-			pairing,
-			appearance,
-			track: preview,
-			broadcast: enable,
-			dashboard,
-			update,
-		}))
-	}
-	const settings = new Menu.Item('Overlay settings', false, openSettings)
-	const toggle = new Menu.Item('Broadcast now playing', false, () =>
-		enable(!toggle.isEnabled)
-	)
-	const open = new Menu.Item('Open Dashboard', false, dashboard)
-	new Menu.SubMenu('Boxscast', [settings, toggle, open]).register()
+	new Menu.Item('Boxscast', false, () => {
+		render = showSettings(modal, toggle, dashboard)
+		refresh()
+	}).register()
 	player.addEventListener('songchange', () => sync())
 	player.addEventListener('onplaypause', () => sync())
 	player.addEventListener('onprogress', () => sync())

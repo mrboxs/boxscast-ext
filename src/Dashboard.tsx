@@ -302,7 +302,7 @@ export default function Dashboard({
 								<AlertDescription>
 									{access === 'Reconnecting'
 										? 'Reconnecting automatically. Unsaved changes stay in this tab.'
-										: 'In Spotify, open Profile → Boxscast, turn on broadcasting and choose Open Dashboard. Changes in this preview stay in this tab.'}
+										: 'In Spotify, open Profile → Boxscast, choose Connect, then Open Dashboard. Changes in this preview stay in this tab.'}
 								</AlertDescription>
 							</Alert>
 						)}

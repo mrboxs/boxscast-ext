@@ -36,6 +36,11 @@ export const clientMessage = z.discriminatedUnion('type', [
 	}),
 	legacyPlayback.extend({ sequence: z.number().int().positive() }),
 	configUpdate,
+	z.strictObject({
+		type: z.literal('migrate'),
+		viewerToken: z.string().length(72),
+		appearance: overlayConfig.shape.appearance.optional(),
+	}),
 	z.object({ type: z.literal('pair'), viewerToken: z.string().length(72) }),
 	z.object({ type: z.literal('rotate') }),
 ])
@@ -51,8 +56,10 @@ export const serverMessage = z.discriminatedUnion('type', [
 		type: z.literal('ready'),
 		role: z.enum(['viewer', 'publisher', 'editor']),
 		pairing: z.literal(true).optional(),
+		migration: z.boolean().optional(),
 		protocol: z.literal(2).optional(),
 	}),
+	z.object({ type: z.literal('migrated') }),
 	snapshot.extend({ type: z.literal('config.snapshot') }),
 	savedConfig.extend({ type: z.literal('config.updated') }),
 	snapshot.extend({ type: z.literal('config.conflict'), requestId }),

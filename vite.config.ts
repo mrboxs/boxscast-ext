@@ -54,28 +54,9 @@ export default defineConfig({
 		target: 'es2022',
 		dts: false,
 		outDir: 'dist/extension',
-		alias: {
-			'react-dom/client': 'preact/compat/client',
-			'react/jsx-runtime': 'preact/jsx-runtime',
-			react: 'preact/compat',
-		},
-		inputOptions: {
-			plugins: [
-				{
-					name: 'inline-extension-styles',
-					load(id) {
-						if (!id.endsWith('.css?raw')) return
-						const file = id.slice(0, -4)
-						this.addWatchFile(file)
-						return { code: readFileSync(file, 'utf8'), moduleType: 'text' }
-					},
-				},
-			],
-			transform: { jsx: { importSource: 'preact' } },
-		},
 		deps: {
-			onlyBundle: ['void', 'preact'],
-			alwaysBundle: ['react', 'react-dom/client', /^void\//, /^preact(?:\/|$)/],
+			onlyBundle: ['void'],
+			alwaysBundle: [/^void\//],
 		},
 		outputOptions: {
 			entryFileNames: 'boxscast.js',
@@ -83,7 +64,7 @@ export default defineConfig({
 			// Spicetify installs only the JS file, so keep notices in the bundle.
 			banner:
 				'/*!\n' +
-				['LICENSE', 'node_modules/preact/LICENSE', 'node_modules/void/LICENSE']
+				['LICENSE', 'node_modules/void/LICENSE']
 					.map((file) =>
 						readFileSync(resolve(import.meta.dirname, file), 'utf8').trim()
 					)

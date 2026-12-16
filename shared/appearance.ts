@@ -39,12 +39,11 @@ export function isAppearance(value: unknown): value is Appearance {
 }
 
 export function readAppearance(raw: string | null) {
-	if (!raw) return defaults
+	if (!raw) return
 	try {
 		const value: unknown = JSON.parse(raw)
 		if (isAppearance(value)) return value
 	} catch {
-		// Fall back when a local preference was interrupted or corrupted.
+		// Missing or corrupt preferences must not create a saved revision.
 	}
-	return defaults
 }

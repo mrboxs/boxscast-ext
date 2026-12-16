@@ -12,6 +12,7 @@ import { defaults, type Appearance } from '../../shared/appearance'
 import {
 	exchange,
 	grantAccess,
+	migratePublisher,
 	revoke,
 	sessionSeconds,
 } from '../../server/pairing'
@@ -216,16 +217,21 @@ async function broadcastConfig(
 ) {
 	const current = currentPublisher(source.room)
 	for await (const { client, state } of subscribers(source)) {
-		// Cache committed appearance in hibernating sockets for legacy playback.
-		state.savedAppearance = update.config.appearance
-		client.setState(state)
-		if (state.protocol === 2) await client.send(update)
-		else if (
-			current?.track &&
-			(!current.track.playing ||
-				positionAt(current.track, Date.now()) < current.track.durationMs)
-		) {
-			await client.send(snapshot(state, current.track, current.pausedSince))
+		try {
+			// Cache committed appearance in hibernating sockets for legacy playback.
+			state.savedAppearance = update.config.appearance
+			client.setState(state)
+			if (state.protocol === 2) await client.send(update)
+			else if (
+				current?.track &&
+				(!current.track.playing ||
+					positionAt(current.track, Date.now()) < current.track.durationMs)
+			) {
+				await client.send(snapshot(state, current.track, current.pausedSince))
+			}
+		} catch {
+			// A closing subscriber must not interrupt delivery of a committed change.
+			client.close(1011, 'Configuration sync interrupted')
 		}
 	}
 }
@@ -531,6 +537,7 @@ export default defineRoom({
 				role: 'publisher',
 				protocol,
 				pairing: true,
+				migration: protocol === 2 ? !keys.migrated : undefined,
 			})
 		}
 		if (event.type === 'config.update') {
@@ -584,10 +591,32 @@ export default defineRoom({
 			state.count = 0
 		}
 		if (++state.count > 20) return connection.close(4429, 'Too many messages')
-		if (event.type === 'pair' || event.type === 'rotate') {
+		if (
+			event.type === 'pair' ||
+			event.type === 'rotate' ||
+			event.type === 'migrate'
+		) {
 			connection.setState(state)
 			const connected = () =>
 				peer(room.getConnection(connection.id)?.state)?.role === 'publisher'
+			if (event.type === 'migrate') {
+				if (state.protocol !== 2) {
+					return connection.close(4403, 'Upgrade required')
+				}
+				try {
+					const update = await migratePublisher(
+						ctx,
+						connected,
+						event.viewerToken,
+						event.appearance
+					)
+					if (update) await broadcastConfig(ctx, update)
+					if (connected()) await connection.send({ type: 'migrated' })
+				} catch {
+					connection.close(1011, 'Migration unavailable')
+				}
+				return
+			}
 			if (event.type === 'pair') {
 				const grant = await grantAccess(
 					ctx,

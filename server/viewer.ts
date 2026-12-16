@@ -9,6 +9,7 @@ export type Keys = {
 	generation?: number
 	recovery?: Recovery
 	paired?: boolean
+	migrated?: boolean
 }
 
 async function key(secret?: string) {
@@ -112,7 +113,9 @@ export async function rotateViewer(
 				return 'denied'
 			}
 			if (!recovery) return 'unavailable'
-		} else if (current.paired || !authorized()) return 'denied'
+		} else if (current.paired || current.migrated || !authorized()) {
+			return 'denied'
+		}
 		const now = Date.now()
 		if (
 			current.viewer !== keys.viewer ||

@@ -517,3 +517,72 @@ it('imports only the verified viewer URL, binds recovery to its room and keeps s
 		'Dashboard required'
 	)
 })
+
+it('imports local settings and the existing OBS URL once, even if the acknowledgement is lost', async () => {
+	const f = await fixture()
+	const closing = await f.connect(f.viewer, 2)
+	vi.spyOn(closing.context.connection, 'send').mockRejectedValueOnce(
+		new Error('Socket closed')
+	)
+	const viewer = await f.connect(f.viewer, 2)
+	const owner = await f.connect(f.publisher, 2)
+	expect(owner.messages[0]).toMatchObject({ migration: true })
+	const migrate = {
+		type: 'migrate',
+		viewerToken: f.viewer,
+		appearance: edit.config.appearance,
+	}
+	await owner.send(migrate)
+	expect(owner.messages.at(-1)).toEqual({ type: 'migrated' })
+	expect(viewer.messages.at(-1)).toMatchObject({
+		type: 'config.updated',
+		revision: 1,
+		config: edit.config,
+	})
+	expect(await route.actions?.copyViewer(owner.context, f.session)).toBe(
+		f.viewer
+	)
+	const retry = await f.connect(f.publisher, 2)
+	expect(retry.messages[0]).toMatchObject({ migration: false })
+	await retry.send({ ...migrate, appearance: defaults })
+	expect(retry.messages.at(-1)).toEqual({ type: 'migrated' })
+	expect(f.records.get('overlayConfig')).toMatchObject({
+		revision: 1,
+		config: edit.config,
+	})
+	await retry.send({ type: 'rotate' })
+	expect(retry.close).toHaveBeenCalledWith(4403, 'Dashboard required')
+})
+
+it('keeps explicitly saved defaults when an editor saves during import', async () => {
+	const f = await fixture()
+	const owner = await f.connect(f.publisher, 2)
+	const editor = await f.editor()
+	const config = { schemaVersion: 1, appearance: defaults }
+	await Promise.all([
+		editor.send({ ...edit, config }),
+		owner.send({
+			type: 'migrate',
+			viewerToken: token(),
+			appearance: edit.config.appearance,
+		}),
+	])
+	expect(owner.messages.at(-1)).toEqual({ type: 'migrated' })
+	expect(f.records.get('overlayConfig')).toMatchObject({ revision: 1, config })
+	expect(await route.actions?.copyViewer(owner.context, f.session)).toBeNull()
+})
+
+it('finishes migration without inventing a saved preference and rejects non-publisher imports', async () => {
+	const f = await fixture()
+	const migrate = { type: 'migrate', viewerToken: f.viewer }
+	const viewer = await f.connect(f.viewer, 2)
+	await viewer.send(migrate)
+	expect(viewer.close).toHaveBeenCalledWith(4403, 'Forbidden')
+	const owner = await f.connect(f.publisher, 2)
+	await owner.send(migrate)
+	await owner.send({ ...migrate, appearance: defaults })
+	expect(f.records.has('overlayConfig')).toBe(false)
+	expect((await f.connect(f.publisher, 2)).messages[0]).toMatchObject({
+		migration: false,
+	})
+})
