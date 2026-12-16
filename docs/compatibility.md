@@ -38,6 +38,13 @@ Use the [V1 desktop acceptance checklist](boxscast-release.md#release-3--desktop
 
 ## Desktop coverage
 
-The [TRANS-6 run](https://github.com/mrboxs/boxscast-ext/blob/487c7f72f2f2cf18fcbb8539840524f8f97b19f9/docs/trans-6.md) on 16 December 2026 used Chromium, a simulated player and a local Worker. It covered pairing, editing, simultaneous saves, migration, reset and reconnect. The full V1 workflow still needs a native desktop run.
+**17 December 2026 · `f2d027e` · Omarchy Linux (x86-64)**
 
-Linux was exercised with Spotify 1.3.12.2781, Spicetify 2.46.7, OBS 33.0.3 and obs-browser 2.27.6. An isolated OBS scene received synthetic playback, retained progress on refresh, cleared on publisher disconnect and displayed the next publisher's track. Offline events and dropped handshakes were simulated. Windows and macOS still need native Spotify and OBS checks.
+Spotify Desktop 1.3.12.2781 with Spicetify 2.46.7, Chromium 159.0.8154.58 and OBS Studio 33.0.3 with obs-browser 2.27.6 ran on a virtual X11 display. The test used a fresh Spicetify configuration, a separate Spotify profile with a signed-in session, an isolated OBS scene and the local V1 bundle. Automation routed the dashboard link into a separate Chromium profile. OBS rendered a 480 × 120 Browser Source. No public stream was started.
+
+- **Setup and playback.** On first launch, Spicetify menus appeared after a Spotify UI reload. Later restarts loaded them automatically. Sharing started off and opening the sample created no room. Pairing and copying the URL worked. Native OBS frames showed transparent corners, live theme and vinyl changes, advancing elapsed time and decreasing remaining time.
+- **Pause and seek.** Seeking to 48 seconds updated OBS. With a five-second delay, refreshing the source 2.5 seconds into a pause left the card visible at four seconds and blank by 6.1 seconds. With **Never**, the card remained visible after 70 seconds and an OBS restart.
+- **Recovery.** Restarting the local Worker interrupted the connection. The publisher reauthenticated and sent one initial playback snapshot. Cancelling a second reconnect kept sharing off after a Spotify restart. A paired browser saved theme changes with Spotify closed. Restarting Spotify restored the overlay at the same URL.
+- **URL lifecycle.** After a reset, the old source was transparent before and after refresh. The replacement showed live playback. A second room used a scripted legacy publisher and seeded local preferences. The desktop extension migrated once, retained the original URL and preserved the newer dashboard theme. The next handshake skipped migration.
+
+This run covers local functional behavior. It does not measure long-session memory growth or drift, OS-level browser dispatch, other desktop platforms or production connectivity.

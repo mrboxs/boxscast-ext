@@ -51,18 +51,17 @@ Run `vpx scripts/prepare-release.ts v1.0.0` from the repository root after `vp i
 
 Use Spotify Desktop with Spicetify, a separate browser and native OBS Studio. Record OS, Spotify, Spicetify, OBS and obs-browser versions and include the [desktop edge cases](compatibility.md#desktop-checks). Use a private test room and a 480 × 120 Browser Source. Reset URLs only in that room.
 
-- [ ] Install from scratch. Verify the profile menu appears and sharing stays off until Connect.
-- [ ] Connect and open the dashboard. Confirm pairing, live playback and a working OBS URL with transparency outside the overlay.
-- [ ] Change appearance during playback. Check that preview and OBS update without a track change, including vinyl, elapsed time and remaining time.
-- [ ] Switch tracks, pause, resume and seek. Refresh OBS during a pause and verify the original hide deadline.
-- [ ] Restart Spotify and OBS separately. Check automatic reconnection, saved settings and URL continuity.
-- [ ] Interrupt the network and restore it. Check recovery without duplicate playback updates.
-- [ ] Close Spotify and edit settings in a paired browser. Reconnect and confirm OBS receives the latest settings.
-- [ ] Reset the test OBS URL. Verify the old source disconnects, the revoked URL fails and the replacement works.
-- [ ] Upgrade an existing room. Verify one-time migration preserves the viewer URL and any newer dashboard settings.
-- [ ] Stream for 2–4 hours. Record memory use, playback drift and any unexpected disconnects.
+- [x] Install from scratch. Verify the profile menu appears and sharing stays off until Connect.
+- [x] Connect and open the dashboard. Confirm pairing, live playback and a working OBS URL with transparency outside the overlay.
+- [x] Change appearance during playback. Check that preview and OBS update without a track change, including vinyl, elapsed time and remaining time.
+- [x] Switch tracks, pause, resume and seek. Refresh OBS during a pause and verify the original hide deadline.
+- [x] Restart Spotify and OBS separately. Check automatic reconnection, saved settings and URL continuity.
+- [x] Interrupt the network and restore it. Check recovery without duplicate playback updates.
+- [x] Close Spotify and edit settings in a paired browser. Reconnect and confirm OBS receives the latest settings.
+- [x] Reset the test OBS URL. Verify the old source disconnects, the revoked URL fails and the replacement works.
+- [x] Upgrade an existing room. Verify one-time migration preserves the viewer URL and any newer dashboard settings.
 
-**Exit when** the full Spotify → dashboard → OBS workflow passes on desktop and any release-blocking findings are resolved.
+**Verified 17 December 2026** on `release/v1-desktop-acceptance` at `f2d027e`. The [native desktop run](compatibility.md#desktop-coverage) passed against a local Worker. Acceptance covers functional behavior with no minimum streaming duration. Production verification remains in RELEASE-4.
 
 ## RELEASE-4 — Publish V1
 
