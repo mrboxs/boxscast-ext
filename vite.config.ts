@@ -5,6 +5,9 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import { voidPlugin } from 'void'
+import { localServer } from './scripts/local-origin.ts'
+
+const local = localServer()
 
 const ignorePatterns = [
 	'**/node_modules/**',
@@ -34,12 +37,15 @@ const lintJsPlugins = [
 // https://vite.dev/config/
 export default defineConfig({
 	publicDir: false,
+	server: { host: local.host, port: local.port, strictPort: true },
 	build: { license: { fileName: 'third-party-licenses.txt' } },
 	pack: {
 		define: {
 			__BOXSCAST_ORIGIN__: JSON.stringify(
-				process.env.BOXSCAST_ORIGIN ??
-					'https://boxscast-ext.isntboxs.workers.dev'
+				process.env.BOXSCAST_ORIGIN === 'local'
+					? local.origin
+					: (process.env.BOXSCAST_ORIGIN ??
+							'https://boxscast-ext.isntboxs.workers.dev')
 			),
 		},
 		entry: { boxscast: 'extension/index.ts' },

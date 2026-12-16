@@ -9,10 +9,18 @@ import {
 	type ServerMessage,
 } from '../shared/protocol'
 
-vi.mock('void/ws/server', () => ({ getRoom: vi.fn() }))
+const schedule = vi.hoisted(() =>
+	vi.fn<(id: string, at: number) => Promise<void>>()
+)
+vi.mock('void/ws/server', () => ({
+	getRoom: () => ({ actions: { schedule } }),
+}))
 
 type Context = Parameters<NonNullable<typeof route.onMessage>>[0]
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+	vi.useRealTimers()
+	schedule.mockReset()
+})
 
 const edit = {
 	type: 'config.update',
@@ -21,8 +29,7 @@ const edit = {
 	config: { schemaVersion: 1, appearance: { ...defaults, theme: 'Paper' } },
 }
 
-// Exercise the real room hooks with isolated, serialized storage. Pairing will
-// create these session records in TRANS-3. No test credentials enter the app.
+// Exercise the real room hooks with isolated, serialized storage.
 async function fixture() {
 	const viewer = token()
 	const publisher = token()
@@ -37,6 +44,7 @@ async function fixture() {
 	])
 	let tail = Promise.resolve()
 	const storage = {
+		delete: (key: string) => Promise.resolve(records.delete(key)),
 		deleteAll: () => Promise.resolve(records.clear()),
 		get: (key: string) => Promise.resolve(structuredClone(records.get(key))),
 		put: vi.fn((key: string, value: unknown) => {
@@ -81,17 +89,28 @@ async function fixture() {
 			connection,
 			storage,
 			params: { id: 'test' },
+			request: new Request('https://example.test'),
+			env: { BOXSCAST_RECOVERY_KEY_V1: 'ab'.repeat(32) },
 		} as unknown as Context
 		const send = (value: unknown) =>
 			route.onMessage?.(context, clientMessage.parse(value))
 		await route.onConnect?.(context)
 		await send({ type: 'auth', token: credential, protocol })
-		return { send, messages, close }
+		return {
+			context,
+			send,
+			messages,
+			close,
+			disconnect: () => {
+				close()
+				return route.onClose?.(context)
+			},
+		}
 	}
-	const ticket = async () => {
+	const ticket = async (sessionDigest = session) => {
 		const value: unknown = await route.actions?.editorTicket(
 			{ storage } as unknown as Context,
-			session
+			sessionDigest
 		)
 		if (typeof value !== 'string') throw new Error('Expected editor ticket')
 		return value
@@ -102,6 +121,7 @@ async function fixture() {
 				{ room, storage } as unknown as Context,
 				Date.now()
 			),
+		session,
 		records,
 		storage,
 		clients,
@@ -199,6 +219,86 @@ it('rejects ticket replay, unauthorized writes and revoked sessions', async () =
 	expect(f.records.has('overlayConfig')).toBe(false)
 })
 
+it('releases the pending slot on registration failure and accepts a fresh ticket', async () => {
+	const f = await fixture()
+	f.records.delete('expiresAt')
+	schedule.mockRejectedValueOnce(new Error('Index unavailable'))
+	const failed = await f.editor()
+	expect(failed.close).toHaveBeenCalledWith(1011, 'Editor unavailable')
+	expect(f.clients.size).toBe(0)
+	expect((await f.editor()).messages[0]).toMatchObject({
+		type: 'ready',
+		role: 'editor',
+	})
+})
+
+it('keeps one early check across repeated editor reconnects', async () => {
+	vi.useFakeTimers()
+	const f = await fixture()
+	f.records.delete('expiresAt')
+	const check = Date.now() + retentionMs
+	for (let i = 0; i < 5; i++) {
+		const editor = await f.editor()
+		expect(await f.expire()).toBe(Date.now() + retentionMs)
+		vi.advanceTimersByTime(1000)
+		await editor.disconnect()
+		expect(f.records.get('expiresAt')).toBe(Date.now() + retentionMs)
+	}
+	expect(schedule).toHaveBeenCalledExactlyOnceWith('test', check)
+})
+
+it('rechecks connected editors after a delayed first registration', async () => {
+	vi.useFakeTimers()
+	const f = await fixture()
+	f.records.delete('expiresAt')
+	const longer = await digest(token())
+	const expiry = Date.now() + 120000
+	f.records.set('editorSessions', [
+		{ digest: f.session, expiresAt: Date.now() + 60000 },
+		{ digest: longer, expiresAt: expiry },
+	])
+	schedule.mockImplementationOnce(async () => {
+		vi.advanceTimersByTime(50)
+		const second = await f.connect(await f.ticket(longer), 2)
+		await second.send(edit)
+	})
+	await f.editor()
+	expect(new Set(schedule.mock.calls.map(([, at]) => at)).size).toBe(1)
+	vi.setSystemTime(expiry + retentionMs - 1)
+	expect(await f.expire()).toBe(expiry + retentionMs)
+	expect(f.records.get('overlayConfig')).toMatchObject({ revision: 1 })
+})
+
+it('finishes first registration before sending the editor a live snapshot', async () => {
+	const f = await fixture()
+	f.records.delete('expiresAt')
+	schedule.mockImplementationOnce(async () => {
+		const publisher = await f.connect(f.publisher)
+		await publisher.send({
+			type: 'playback',
+			sequence: 1,
+			track: {
+				id: 'live',
+				artist: 'A',
+				title: 'Now',
+				playing: true,
+				positionMs: 0,
+				durationMs: 90000,
+				updatedAt: 0,
+			},
+		})
+	})
+	const editor = await f.editor()
+	expect(editor.messages.map((m) => m.type)).toEqual([
+		'ready',
+		'config.snapshot',
+		'publisher.status',
+		'playback',
+	])
+	expect(editor.messages[2]).toMatchObject({ connected: true })
+	expect(editor.messages[3]).toMatchObject({ track: { id: 'live' } })
+})
+
 it('retains a recent save for 90 days after the last connected editor expires', async () => {
 	vi.useFakeTimers()
 	const f = await fixture()
@@ -294,4 +394,126 @@ it('expires unused tickets and stops delivery to revoked editors without disrupt
 	expect(editor.messages).toHaveLength(4)
 	await publisher.send({ type: 'playback', sequence: 1, track: null })
 	expect(viewer.messages).toHaveLength(4)
+})
+
+async function pairing() {
+	const f = await fixture()
+	f.records.delete('editorSessions')
+	const publisher = await f.connect(f.publisher)
+	const ctx = publisher.context
+	const actions = route.actions
+	if (!actions) throw new Error('Missing actions')
+	async function grant(viewerToken = f.viewer) {
+		await publisher.send({ type: 'pair', viewerToken })
+		const event = publisher.messages.at(-1)
+		if (event?.type !== 'pair.granted') throw new Error('Missing grant')
+		return digest(event.grant)
+	}
+	const exchange = (hash: string): Promise<unknown> =>
+		actions.pair(ctx, hash, '')
+	async function browser() {
+		const session = await exchange(await grant())
+		if (typeof session !== 'string') throw new Error('Missing session')
+		return digest(session)
+	}
+	return {
+		...f,
+		publisherSocket: publisher,
+		ctx,
+		actions,
+		grant,
+		exchange,
+		browser,
+	}
+}
+
+it('rejects expired, superseded and disconnected publisher grants', async () => {
+	vi.useFakeTimers()
+	const f = await pairing()
+	const first = await f.grant()
+	vi.advanceTimersByTime(2000)
+	const second = await f.grant()
+	expect(await f.exchange(first)).toBeNull()
+	vi.advanceTimersByTime(60000)
+	expect(await f.exchange(second)).toBeNull()
+	const pending = await f.grant()
+	await f.connect(f.publisher)
+	expect(await f.exchange(pending)).toBeNull()
+	const other = await pairing()
+	const last = await other.grant()
+	await other.publisherSocket.disconnect()
+	expect(await other.exchange(last)).toBeNull()
+})
+
+it('consumes a grant exactly once and closes the oldest of five browsers, then revokes all', async () => {
+	vi.useFakeTimers()
+	const f = await pairing()
+	const hash = await f.grant()
+	const results = await Promise.all([f.exchange(hash), f.exchange(hash)])
+	expect(results.filter(Boolean)).toHaveLength(1)
+	const first = await digest(String(results.find(Boolean)))
+	const old = await f.connect(await f.ticket(first), 2)
+	let current = first
+	for (let i = 0; i < 4; i++) {
+		vi.advanceTimersByTime(3000)
+		current = await f.browser()
+	}
+	expect(old.close).toHaveBeenCalledWith(4401, 'Editor session expired')
+	expect(f.records.get('editorSessions')).toHaveLength(4)
+	const live = await f.connect(await f.ticket(current), 2)
+	expect(await f.actions.logout(f.ctx, first, true)).toBe(false)
+	expect(await f.actions.logout(f.ctx, current, true)).toBe(true)
+	expect(live.close).toHaveBeenCalledWith(4401, 'Editor session expired')
+	expect(f.records.get('editorSessions')).toEqual([])
+})
+
+it('expires editor sessions after 30 days and retires an idle socket on sweep', async () => {
+	vi.useFakeTimers()
+	const f = await pairing()
+	const hash = await f.browser()
+	const live = await f.connect(await f.ticket(hash), 2)
+	vi.advanceTimersByTime(30 * 86400000)
+	expect(await f.actions.editorTicket(f.ctx, hash)).toBeNull()
+	expect(await f.actions.copyViewer(f.ctx, hash)).toBeNull()
+	expect(await f.actions.resetViewer(f.ctx, hash)).toBe('denied')
+	expect(await f.actions.expireEditors(f.ctx)).toBeNull()
+	expect(live.close).toHaveBeenCalledWith(4401, 'Editor session expired')
+})
+
+it('imports only the verified viewer URL, binds recovery to its room and keeps stale credentials from undoing a reset', async () => {
+	vi.useFakeTimers()
+	const f = await pairing()
+	const session = await f.exchange(await f.grant(token()))
+	const hash = await digest(String(session))
+	expect(await f.actions.copyViewer(f.ctx, hash)).toBeNull()
+	vi.advanceTimersByTime(3000)
+	await f.grant()
+	expect(await f.actions.copyViewer(f.ctx, hash)).toBe(f.viewer)
+	expect(
+		await f.actions.copyViewer({ ...f.ctx, params: { id: 'other' } }, hash)
+	).toBeNull()
+	expect(JSON.stringify(f.records.get('keys'))).not.toContain(f.viewer)
+	vi.advanceTimersByTime(3000)
+	const repeat = await f.grant()
+	expect(await f.actions.pair(f.ctx, repeat, hash)).toBe(true)
+	expect(await f.exchange(repeat)).toBeNull()
+	const noKey = {
+		...f.ctx,
+		env: { ...f.ctx.env, BOXSCAST_RECOVERY_KEY_V1: undefined },
+	}
+	expect(await f.actions.resetViewer(noKey, hash)).toBe('unavailable')
+	expect(await f.actions.copyViewer(f.ctx, hash)).toBe(f.viewer)
+	expect(await f.actions.resetViewer(f.ctx, hash)).toBe('ok')
+	expect(await f.actions.resetViewer(f.ctx, hash)).toBe('cooldown')
+	const next: unknown = await f.actions.copyViewer(f.ctx, hash)
+	expect(next).toHaveLength(72)
+	expect(next).not.toBe(f.viewer)
+	vi.advanceTimersByTime(5000)
+	await f.grant()
+	expect(await f.actions.copyViewer(f.ctx, hash)).toBe(next)
+	await f.publisherSocket.send({ type: 'rotate' })
+	expect(f.publisherSocket.close).toHaveBeenCalledWith(
+		4403,
+		'Dashboard required'
+	)
 })

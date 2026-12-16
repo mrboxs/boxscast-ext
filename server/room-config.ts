@@ -13,8 +13,6 @@ export async function readConfig(storage: Pick<DurableObjectStorage, 'get'>) {
 	return value === undefined ? initialConfig : savedConfig.parse(value)
 }
 
-// TRANS-3 creates and revokes these records after browser pairing. No client
-// message can mint a session or elevate a publisher/viewer to editor.
 type Session = {
 	digest: string
 	expiresAt: number

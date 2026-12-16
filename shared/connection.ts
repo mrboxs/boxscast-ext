@@ -1,12 +1,14 @@
+import type { ConfigUpdate } from './config'
 import type { Appearance } from './appearance'
 import { connect } from 'void/ws'
 import type { ServerMessage, Track } from './protocol'
 
-type Options = {
+type Options = (
+	| { role: 'publisher' | 'viewer'; token: string }
+	| { role: 'editor'; ticket: () => Promise<string | null> }
+) & {
 	origin: string
 	id: string
-	token: string
-	role: 'publisher' | 'viewer'
 	message: (event: ServerMessage) => void
 	disconnected: (terminal: boolean, expired: boolean) => void
 }
@@ -41,7 +43,14 @@ export function joinRoom(options: Options) {
 		socket = undefined
 		ready = false
 		clearTimeout(timer)
-		if (code === 4401 || code === 4403 || code === 4409 || code === 1007) {
+		const timedOut =
+			options.role === 'editor' && reason === 'Authentication timeout'
+		if (
+			(code === 4401 && !timedOut) ||
+			code === 4403 ||
+			code === 4409 ||
+			code === 1007
+		) {
 			stop()
 		} else {
 			timer = setTimeout(open, retryDelay(attempts++))
@@ -70,19 +79,34 @@ export function joinRoom(options: Options) {
 		}
 		const client = socket
 		timer = setTimeout(disconnect, 15000)
-		client.on('open', () => {
-			if (client === socket) {
+		const authenticate = async () => {
+			if (client !== socket) return
+			try {
+				const token =
+					options.role === 'editor' ? await options.ticket() : options.token
+				if (client !== socket) return
+				if (!token) {
+					disconnect(4401)
+					client.close(4401, 'Pair again')
+					return
+				}
 				client.send({
 					type: 'auth',
-					token: options.token,
-					protocol: options.role === 'viewer' ? 2 : undefined,
+					token,
+					protocol: options.role === 'publisher' ? undefined : 2,
 				})
+			} catch {
+				if (client === socket) disconnect()
 			}
-		})
+		}
+		client.on('open', () => void authenticate())
 		client.on('message', (event) => {
 			if (client !== socket) return
 			if (event.type === 'ready') {
-				if (event.role !== options.role) {
+				if (
+					event.role !== options.role ||
+					(options.role === 'editor' && event.protocol !== 2)
+				) {
 					disconnect(4403)
 					client.close(4403, 'Wrong role')
 					return
@@ -111,8 +135,12 @@ export function joinRoom(options: Options) {
 				})
 			}
 		},
-		rotate() {
-			if (ready) socket?.send({ type: 'rotate' })
+		save(update: ConfigUpdate) {
+			if (ready) socket?.send(update)
+			return ready
+		},
+		pair(viewerToken: string) {
+			if (ready) socket?.send({ type: 'pair', viewerToken })
 			return ready
 		},
 		close() {

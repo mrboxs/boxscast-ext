@@ -25,6 +25,7 @@
 	},
 	"include": [
 		"globals.d.ts",
+		"env.ts",
 		"extension",
 		"shared",
 		"server",

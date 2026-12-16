@@ -51,7 +51,7 @@ it('retires a stalled handshake even when close never arrives', () => {
 	sockets[0].drop(4409)
 	expect(options.message).not.toHaveBeenCalled()
 	sockets[1].authenticate()
-	expect(room.rotate()).toBe(true)
+	expect(room.pair('viewer')).toBe(true)
 	room.close()
 })
 
@@ -61,7 +61,7 @@ it('resends credentials on recovery and resets the sequence without replaying st
 	room.publish(null)
 	window.dispatchEvent(new Event('offline'))
 	room.publish(null)
-	expect(room.rotate()).toBe(false)
+	expect(room.pair('viewer')).toBe(false)
 	window.dispatchEvent(new Event('online'))
 	sockets[1].authenticate()
 	room.publish(null)
@@ -97,4 +97,26 @@ it('backs off after a network failure and cancels pending retries on disable', (
 	window.dispatchEvent(new Event('online'))
 	vi.advanceTimersByTime(60000)
 	expect(sockets).toHaveLength(2)
+})
+
+it('requests a new editor ticket after each reconnect', async () => {
+	const ticket = vi
+		.fn()
+		.mockResolvedValueOnce('first')
+		.mockResolvedValueOnce('second')
+	const room = joinRoom({ ...options, role: 'editor', ticket })
+	for (const [index, token] of ['first', 'second'].entries()) {
+		sockets[index].dispatchEvent(new Event('open'))
+		await vi.advanceTimersByTimeAsync(0)
+		expect(sockets[index].send).toHaveBeenCalledWith(
+			JSON.stringify({ type: 'auth', token, protocol: 2 })
+		)
+		sockets[index].drop(
+			4401,
+			index === 0 ? 'Authentication timeout' : 'Invalid session'
+		)
+		vi.advanceTimersByTime(1500)
+	}
+	expect(sockets).toHaveLength(2)
+	room.close()
 })

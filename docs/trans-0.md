@@ -69,7 +69,7 @@ Keep the current viewer digest for socket validation. Store a separate encrypted
 
 ## Local regression run
 
-Use a dedicated checkout with no production credentials. Run from the repository root. The origin override matters because the default extension build targets the hosted service. These commands use synthetic data and do not install an extension or deploy a Worker.
+Use a dedicated checkout with no production credentials. Configure a [local viewer recovery key](self-hosting.md#viewer-recovery-key) before running the room checks. Run from the repository root. The origin override matters because the default extension build targets the hosted service. These commands use synthetic data and do not install an extension or deploy a Worker.
 
 ```sh
 vp install

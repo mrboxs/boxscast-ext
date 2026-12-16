@@ -107,7 +107,7 @@ A connected publisher requests a short-lived pairing credential when the user op
 | Editor    | Read playback and configuration, update configuration, copy and reset the OBS URL |
 | Viewer    | Read playback and configuration for rendering                                     |
 
-**URL recovery** — [TRANS-0](trans-0.md#copying-the-same-obs-url-with-spotify-offline) specifies a verified one-time import and encrypted recovery copy. Existing URLs remain valid during migration. Implementation follows in TRANS-3.
+**URL recovery** — [TRANS-0](trans-0.md#copying-the-same-obs-url-with-spotify-offline) specifies a verified one-time import and encrypted recovery copy. Existing URLs remain valid during migration. TRANS-3 imports the verified credential when the publisher requests pairing.
 
 ### Synchronization
 
@@ -122,7 +122,8 @@ Proposed messages extend the [existing protocol](../shared/protocol.ts). See the
 | `config.update`                   | Editor → room                        | Submit a validated change against a known revision            |
 | `config.updated`                  | Room → editor and viewer             | Distribute the persisted revision                             |
 | `config.saved`, `config.conflict` | Room → writing editor                | Acknowledge or reject a specific save by request ID           |
-| `rotate`, `rotated`               | Editor ↔ room                        | Revoke the old viewer URL and issue a replacement             |
+| `pair`, `pair.granted`            | Publisher ↔ room                     | Request a single-use browser grant                            |
+| `viewer.changed`                  | Room → editors                       | Invalidate prior links after a confirmed dashboard reset      |
 
 - Send playback and configuration snapshots independently, including configuration when no track is active.
 - Debounce rapid color changes, validate writes server-side and enforce rate limits. Persist before acknowledging or broadcasting the new revision.
@@ -178,15 +179,19 @@ All five static themes match the TRANS-0 visual baseline. Live desktop checks re
 
 Protocol 2 viewers receive a configuration snapshot before playback on every connection. Editors submit a request ID and base revision. A transaction checks the active session and revision before saving. The writer receives a matching acknowledgement, conflict or storage error. Other subscribers receive committed updates. Existing OBS URLs continue to work.
 
-Only server-side code can issue a 30-second, single-use ticket for a stored editor session. Browser pairing and session creation remain in TRANS-3. The extension still uses local preferences. Tests seed synthetic editor sessions without exposing a public write endpoint.
+Only server-side code can issue a 30-second, single-use ticket for a stored editor session. The extension still uses local preferences until dashboard parity.
 
 #### TRANS-3 — Dashboard pairing
 
-- [ ] Implement one-time pairing, editor authorization, session restoration, expiry and revocation.
-- [ ] Support new browsers and authorized OBS URL copying and rotation.
-- [ ] Test replay, expired credentials, cross-room access and viewer isolation.
+- [x] Implement one-time pairing, editor authorization, session restoration, expiry and revocation.
+- [x] Support new browsers and authorized OBS URL copying and rotation.
+- [x] Test replay, expired credentials, cross-room access and viewer isolation.
 
-**Exit when** a paired browser can manage a saved configuration and OBS URL even while Spotify is disconnected.
+**Open Dashboard** requests a one-time 60-second grant from the connected publisher. The dashboard strips the fragment and exchanges it for a 30-day room cookie. Each browser connection requests a fresh ticket. Pairing a fifth browser revokes the oldest. Session checks block access at expiry, and the scheduled sweep closes idle expired sockets.
+
+The [editor endpoint](../routes/api/editor/%5Bid%5D.ts) handles pairing, tickets, copying, confirmed reset and sign-out by same-origin POST. After pairing, only editors can reset the link. Unpaired legacy installations retain publisher rotation. Provision the [recovery key](self-hosting.md#viewer-recovery-key) before rollout.
+
+The initial [dashboard](../src/Dashboard.tsx) supports a theme change, URL management and sign-out with Spotify offline. A saved revision takes precedence over local appearance. Full controls and preview follow in TRANS-4.
 
 ### T3 — User experience
 

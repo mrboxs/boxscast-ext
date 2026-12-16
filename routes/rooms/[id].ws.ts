@@ -9,7 +9,14 @@ import {
 	saveConfig,
 } from '../../server/room-config'
 import { defaults, type Appearance } from '../../shared/appearance'
-import { allowedOrigin, digest, token } from '../../server/credentials'
+import {
+	exchange,
+	grantAccess,
+	revoke,
+	sessionSeconds,
+} from '../../server/pairing'
+import { recover, rotateViewer, seal, type Keys } from '../../server/viewer'
+import { allowedOrigin, digest } from '../../server/credentials'
 import {
 	clientMessage,
 	serverMessage,
@@ -23,16 +30,16 @@ const maxViewers = 8
 const maxEditors = 8
 const maxConfigUpdatesPerSecond = 10
 const maxPending = 4
-const resetCooldownMs = 5000
+const spotifyConnections = new Set<string>()
 
 // Active timers keep a Durable Object from hibernating. Never persist timer IDs.
 const deadlines = new Map<string, ReturnType<typeof setTimeout>>()
 function clearDeadline(id: string) {
 	clearTimeout(deadlines.get(id))
 	deadlines.delete(id)
+	spotifyConnections.delete(id)
 }
 
-type Keys = { publisher: string; viewer: string; rotatedAt?: number }
 type Subscriber = {
 	protocol?: 2
 	savedAppearance?: Appearance
@@ -109,13 +116,28 @@ function snapshot(
 
 type RoomSource = { room: Room; storage: DurableObjectStorage }
 
-// Editor sessions can expire without a socket close. Schedule from the last
-// active session's expiry and recompute if a tab disconnects early.
-async function updateRetention(
-	{ room, storage }: RoomSource,
-	id: string,
-	closingId?: string
-) {
+// Legacy rooms may have no cleanup index entry. Finish the cross-room RPC
+// before admitting a socket or computing a deadline from the current peers.
+async function ensureIndexed(storage: DurableObjectStorage, id: string) {
+	if ((await storage.get('expiresAt')) !== undefined) return
+	// Concurrent first joins and RPC retries must target the same index key.
+	const firstCheck = await storage.transaction(async (tx) => {
+		const existing = await tx.get<number>('firstCheck')
+		if (existing !== undefined) return existing
+		const at = Date.now() + retentionMs
+		await tx.put('firstCheck', at)
+		return at
+	})
+	await registerRoom(id, firstCheck)
+	await storage.transaction(async (tx) => {
+		if ((await tx.get('expiresAt')) === undefined) {
+			await tx.put('expiresAt', firstCheck)
+		}
+	})
+}
+
+// Socket admission and deadline calculation must not be separated by an await.
+function retentionDeadline(room: Room, closingId?: string) {
 	let lastActive = Date.now()
 	for (const client of room.getConnections()) {
 		if (client.id === closingId) continue
@@ -124,11 +146,15 @@ async function updateRetention(
 		if (state.role !== 'editor') return
 		lastActive = Math.max(lastActive, state.expiresAt)
 	}
-	const expiresAt = lastActive + retentionMs
-	if ((await storage.get('expiresAt')) === undefined) {
-		await registerRoom(id, expiresAt)
-	}
-	await storage.put('expiresAt', expiresAt)
+	return lastActive + retentionMs
+}
+
+async function updateRetention(
+	{ room, storage }: RoomSource,
+	closingId?: string
+) {
+	const deadline = retentionDeadline(room, closingId)
+	if (deadline !== undefined) await storage.put('expiresAt', deadline)
 }
 
 async function* subscribers({ room, storage }: RoomSource) {
@@ -204,9 +230,89 @@ async function broadcastConfig(
 	}
 }
 
+function disconnectViewers(room: Room) {
+	for (const client of room.getConnections()) {
+		if (peer(client.state)?.role === 'viewer') {
+			client.setState(null)
+			client.close(4401, 'URL revoked')
+		}
+	}
+}
+
+async function pruneEditors(ctx: RoomSource) {
+	const sessions = await activeSessions(ctx.storage)
+	let revoked = false
+	for (const client of ctx.room.getConnections()) {
+		const state = peer(client.state)
+		if (
+			state?.role === 'editor' &&
+			!sessions.some((s) => s.digest === state.sessionDigest)
+		) {
+			revoked ||= state.expiresAt > Date.now()
+			client.setState(null)
+			client.close(4401, 'Editor session expired')
+		}
+	}
+	if (revoked) await updateRetention(ctx)
+}
+
 export default defineRoom({
 	messages: { client: clientMessage, server: serverMessage },
 	actions: {
+		async pair(ctx, grantHash: string, previous: string) {
+			const { room, storage, params } = ctx
+			const grant = await storage.get<{ hash: string; expiresAt: number }>(
+				'grant'
+			)
+			if (grant?.hash !== grantHash || grant.expiresAt <= Date.now()) {
+				return null
+			}
+			// One expiry sweep per room, independent of its 90-day retention check.
+			if (!(await storage.get('editorCheck'))) {
+				const at = grant.expiresAt + sessionSeconds * 1000
+				await registerRoom('editors:' + params.id, at)
+				await storage.put('editorCheck', at)
+			}
+			const result = await exchange(
+				storage,
+				grantHash,
+				previous,
+				(id) => peer(room.getConnection(id)?.state)?.role === 'publisher'
+			)
+			if (result) await pruneEditors(ctx)
+			return result
+		},
+		async expireEditors(ctx) {
+			await pruneEditors(ctx)
+			return ctx.storage.transaction(async (tx) => {
+				const active = await activeSessions(tx)
+				await tx.put('editorSessions', active)
+				if (active.length === 0) {
+					await tx.delete('editorCheck')
+					return null
+				}
+				return Math.min(...active.map((s) => s.expiresAt))
+			})
+		},
+		async logout(ctx, hash: string, all: boolean) {
+			const result = await revoke(ctx.storage, hash, all)
+			if (result) await pruneEditors(ctx)
+			return result
+		},
+		async copyViewer(ctx, hash: string) {
+			return recover(ctx, hash)
+		},
+		async resetViewer(ctx, hash: string) {
+			const result = await rotateViewer(ctx, hash)
+			if (typeof result === 'string') return result
+			disconnectViewers(ctx.room)
+			for await (const { client, state } of subscribers(ctx)) {
+				if (state.role === 'editor') {
+					await client.send({ type: 'viewer.changed' })
+				}
+			}
+			return 'ok' as const
+		},
 		async editorTicket({ storage }, sessionDigest: string) {
 			return issueEditorTicket(storage, sessionDigest)
 		},
@@ -235,7 +341,9 @@ export default defineRoom({
 		async expire({ storage, room }, now: number): Promise<number | null> {
 			const expiresAt = await storage.get<number>('expiresAt')
 			if (expiresAt === undefined) return null
-			if (expiresAt > now) return expiresAt
+			// An early editor disconnect can shorten the deadline to 90 days
+			// from disconnect. Keep the next check early enough without re-enqueuing.
+			if (expiresAt > now) return Math.min(expiresAt, now + retentionMs)
 			if (
 				[...room.getConnections()].some((client) =>
 					activePeer(client.state, now)
@@ -246,11 +354,25 @@ export default defineRoom({
 			await storage.deleteAll()
 			return null
 		},
-		async initialize({ storage, params }, publisher: string, viewer: string) {
+		async initialize(
+			{ storage, params, env },
+			publisher: string,
+			viewerToken: string
+		) {
+			const viewer = await digest(viewerToken)
+			const recovery = await seal(
+				params.id,
+				0,
+				viewerToken,
+				env.BOXSCAST_RECOVERY_KEY_V1
+			)
 			if (await storage.get('keys')) throw new Error('Room already exists')
 			const expiresAt = Date.now() + retentionMs
 			await registerRoom(params.id, expiresAt)
-			await storage.put({ keys: { publisher, viewer }, expiresAt })
+			await storage.put({
+				keys: { publisher, viewer, generation: 0, recovery },
+				expiresAt,
+			})
 		},
 	},
 	async onBeforeConnect({ request, params, env }) {
@@ -262,15 +384,23 @@ export default defineRoom({
 		})
 		if (!success) return new Response(null, { status: 429 })
 	},
-	onConnect({ connection, room }) {
+	onConnect({ connection, room, request }) {
 		// Count after acceptance so simultaneous upgrades see each other.
 		const waiting = [...room.getConnections()].filter((client) => !client.state)
 		if (waiting.length > maxPending) return connection.close(4429, 'Room busy')
 		const id = connection.id
+		const origin = request.headers.get('Origin')
+		if (
+			origin === 'https://xpui.app.spotify.com' ||
+			origin === 'https://open.spotify.com'
+		) {
+			spotifyConnections.add(id)
+		}
 		deadlines.set(
 			id,
 			setTimeout(() => {
 				deadlines.delete(id)
+				spotifyConnections.delete(id)
 				const pending = room.getConnection(id)
 				if (pending && !pending.state) {
 					pending.close(4401, 'Authentication timeout')
@@ -282,6 +412,7 @@ export default defineRoom({
 		const { room, connection, storage } = ctx
 		const state = peer(connection.state)
 		if (deadlines.has(connection.id) && event.type === 'auth') {
+			const spotify = spotifyConnections.has(connection.id)
 			clearDeadline(connection.id)
 			// Claim the one authentication attempt before awaiting the digest.
 			connection.setState(null)
@@ -293,19 +424,26 @@ export default defineRoom({
 			}
 			const { protocol } = event
 			if (hash !== keys.publisher) {
+				if (spotify) return connection.close(4403, 'Publisher only')
 				let subscriber: Subscriber
 				if (hash === keys.viewer) {
 					subscriber = { role: 'viewer', protocol }
 				} else {
-					const session =
-						protocol === 2 ? await consumeEditorTicket(storage, hash) : null
-					if (!session) return connection.close(4401, 'Invalid session')
-					subscriber = {
-						role: 'editor',
-						protocol,
-						...session,
-						count: 0,
-						windowStart: Date.now(),
+					try {
+						const session =
+							protocol === 2 ? await consumeEditorTicket(storage, hash) : null
+						if (!session) return connection.close(4401, 'Invalid session')
+						await ensureIndexed(storage, ctx.params.id)
+						subscriber = {
+							role: 'editor',
+							protocol,
+							...session,
+							count: 0,
+							windowStart: Date.now(),
+						}
+					} catch {
+						// The auth timer has already been cleared. Free the pending slot.
+						return connection.close(1011, 'Editor unavailable')
 					}
 				}
 				const config = await readConfig(storage).catch(() => null)
@@ -316,6 +454,14 @@ export default defineRoom({
 					(await storage.get<Keys>('keys'))?.viewer !== hash
 				) {
 					return connection.close(4401, 'URL revoked')
+				}
+				if (subscriber.role === 'editor') {
+					const { sessionDigest } = subscriber
+					const sessions = await activeSessions(storage).catch(() => null)
+					if (!sessions) return connection.close(1011, 'Editor unavailable')
+					if (!sessions.some((s) => s.digest === sessionDigest)) {
+						return connection.close(4401, 'Editor session expired')
+					}
 				}
 				if (!room.getConnection(connection.id)) return
 				const role = subscriber.role
@@ -333,7 +479,7 @@ export default defineRoom({
 					subscriber.savedAppearance = config.config.appearance
 				}
 				connection.setState(subscriber)
-				if (role === 'editor') await updateRetention(ctx, ctx.params.id)
+				if (role === 'editor') await updateRetention(ctx)
 				await connection.send({
 					type: 'ready',
 					role: subscriber.role,
@@ -380,7 +526,12 @@ export default defineRoom({
 			// Reset the viewer's pause clock even if the new publisher sends the same track.
 			if (replacedPaused) await publish(ctx, null)
 			await presence(ctx, true, replacedAppearance)
-			return connection.send({ type: 'ready', role: 'publisher', protocol })
+			return connection.send({
+				type: 'ready',
+				role: 'publisher',
+				protocol,
+				pairing: true,
+			})
 		}
 		if (event.type === 'config.update') {
 			if (state?.role !== 'editor') return connection.close(4403, 'Forbidden')
@@ -433,28 +584,35 @@ export default defineRoom({
 			state.count = 0
 		}
 		if (++state.count > 20) return connection.close(4429, 'Too many messages')
-		if (event.type === 'rotate') {
+		if (event.type === 'pair' || event.type === 'rotate') {
 			connection.setState(state)
-			const viewerToken = token()
-			const viewer = await digest(viewerToken)
-			const keys = await storage.get<Keys>('keys')
-			if (!keys || peer(connection.state)?.role !== 'publisher') {
-				return connection.close(4401, 'Invalid session')
+			const connected = () =>
+				peer(room.getConnection(connection.id)?.state)?.role === 'publisher'
+			if (event.type === 'pair') {
+				const grant = await grantAccess(
+					ctx,
+					connection.id,
+					connected,
+					event.viewerToken
+				).catch(() => null)
+				if (connected()) {
+					await connection.send(
+						grant ? { type: 'pair.granted', grant } : { type: 'pair.error' }
+					)
+				}
+				return
 			}
-			if (
-				keys.rotatedAt !== undefined &&
-				now - keys.rotatedAt < resetCooldownMs
-			) {
+			// Only unpaired legacy installations can still rotate from Spotify.
+			const result = await rotateViewer(ctx, connected)
+			if (result === 'cooldown') {
 				return connection.close(4429, 'URL reset cooldown')
 			}
-			await storage.put('keys', { ...keys, viewer, rotatedAt: now })
-			for (const client of room.getConnections()) {
-				if (peer(client.state)?.role === 'viewer') {
-					client.setState(null)
-					client.close(4401, 'URL revoked')
-				}
+			if (typeof result === 'string') {
+				return connection.close(4403, 'Dashboard required')
 			}
-			return connection.send({ type: 'rotated', viewerToken })
+			disconnectViewers(room)
+			if (connected()) await connection.send({ type: 'rotated', ...result })
+			return
 		}
 		if (event.sequence <= state.sequence) {
 			connection.setState(state)
@@ -488,6 +646,8 @@ export default defineRoom({
 			await publish(ctx, null)
 			await presence(ctx, false, !!state.track?.appearance)
 		}
-		await updateRetention(ctx, params.id, connection.id)
+		if (retentionDeadline(ctx.room, connection.id) === undefined) return
+		await ensureIndexed(ctx.storage, params.id)
+		await updateRetention(ctx, connection.id)
 	},
 })

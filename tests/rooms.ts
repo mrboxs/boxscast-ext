@@ -5,8 +5,9 @@ import { on, once } from 'node:events'
 import { z } from 'zod'
 import { defaults } from '../shared/appearance'
 import { serverMessage } from '../shared/protocol'
+import { localServer } from '../scripts/local-origin'
 
-const origin = process.argv.at(2) ?? 'http://127.0.0.1:5173'
+const origin = process.argv.at(2) ?? localServer().origin
 const session = z.object({
 	id: z.uuid(),
 	publisherToken: z.string().length(72),
@@ -69,7 +70,11 @@ try {
 	early.send({ type: 'rotate' })
 	await early.expectClose(4403)
 	const publisher = await join(a.id, a.publisherToken)
-	assert.deepEqual(await publisher.next(), { type: 'ready', role: 'publisher' })
+	assert.deepEqual(await publisher.next(), {
+		type: 'ready',
+		role: 'publisher',
+		pairing: true,
+	})
 	const track = {
 		id: 'spotify:track:example',
 		title: 'Test',
@@ -193,7 +198,142 @@ try {
 	assert.deepEqual(await idle.next(), { type: 'ready', role: 'viewer' })
 	assert.deepEqual(await idle.next(), { type: 'playback', track: null })
 	idle.close()
-	if (origin === 'http://127.0.0.1:5173') {
+	if (origin === localServer().origin) {
+		const room = await create()
+		const ownerSocket = await join(room.id, room.publisherToken)
+		await ownerSocket.next()
+		const pair = { type: 'pair', viewerToken: room.viewerToken }
+		const obs = await join(room.id, room.viewerToken)
+		await obs.next()
+		await obs.next()
+		obs.send(pair)
+		await obs.expectClose(4403)
+		ownerSocket.send(pair)
+		const issued = await ownerSocket.next()
+		assert(issued.type === 'pair.granted')
+		const grant = { action: 'pair', grant: issued.grant }
+		let cookie = ''
+		async function post(body: unknown, id = room.id, source = origin) {
+			const response = await fetch(origin + '/api/editor/' + id, {
+				method: 'POST',
+				headers: {
+					Origin: source,
+					Cookie: cookie,
+					'Content-Type': 'application/json',
+				},
+				body: JSON.stringify(body),
+			})
+			assert.equal(response.headers.get('cache-control'), 'no-store')
+			return response
+		}
+		assert.equal(
+			(await post(grant, room.id, 'https://open.spotify.com')).status,
+			403
+		)
+		assert.equal((await post(grant, b.id)).status, 401)
+		const exchange = await post(grant)
+		assert.equal(exchange.status, 200)
+		const header = exchange.headers.get('set-cookie')
+		assert(header)
+		assert(
+			header.includes('HttpOnly') &&
+				header.includes('SameSite=Strict') &&
+				header.includes('Path=/api/editor/' + room.id)
+		)
+		cookie = header.split(';')[0]
+		assert.equal((await post(grant)).status, 401)
+		assert.equal((await post({ action: 'ticket' }, b.id)).status, 401)
+		const getTicket = async () =>
+			z
+				.object({ ticket: z.string() })
+				.parse(await (await post({ action: 'ticket' })).json()).ticket
+		const credential = await getTicket()
+		await (await join(b.id, credential, 2)).expectClose(4401)
+		const editor = await join(room.id, credential, 2)
+		assert.deepEqual(await editor.next(), {
+			type: 'ready',
+			role: 'editor',
+			protocol: 2,
+		})
+		assert.equal((await editor.next()).type, 'config.snapshot')
+		assert.deepEqual(await editor.next(), {
+			type: 'publisher.status',
+			connected: true,
+		})
+		await editor.next()
+		await (await join(room.id, credential, 2)).expectClose(4401)
+		const monitor = await join(room.id, room.viewerToken, 2)
+		assert.equal((await monitor.next()).type, 'ready')
+		assert.equal((await monitor.next()).type, 'config.snapshot')
+		assert.deepEqual(await monitor.next(), { type: 'playback', track: null })
+		for (const [i, playing] of [true, false].entries()) {
+			ownerSocket.send({
+				...update,
+				sequence: i + 1,
+				track: { ...track, playing },
+			})
+			// The transitional publisher sends its local theme with the first track.
+			if (i === 0) {
+				for (const client of [editor, monitor]) {
+					const theme = await client.next()
+					assert(theme.type === 'config.snapshot')
+					assert.deepEqual(theme.config.appearance, track.appearance)
+				}
+			}
+			const dashboardEvent = await editor.next()
+			const obsEvent = await monitor.next()
+			for (const event of [dashboardEvent, obsEvent]) {
+				assert(
+					event.type === 'playback' &&
+						event.track?.title === track.title &&
+						event.track.playing === playing
+				)
+			}
+		}
+		ownerSocket.close()
+		assert.deepEqual(await editor.next(), { type: 'playback', track: null })
+		assert.deepEqual(await monitor.next(), { type: 'playback', track: null })
+		assert.equal((await editor.next()).type, 'config.snapshot')
+		monitor.close()
+		assert.deepEqual(await editor.next(), {
+			type: 'publisher.status',
+			connected: false,
+		})
+		editor.send({
+			type: 'config.update',
+			baseRevision: 0,
+			requestId: 'offline',
+			config: { schemaVersion: 1, appearance: defaults },
+		})
+		assert.equal((await editor.next()).type, 'config.updated')
+		assert.equal((await editor.next()).type, 'config.saved')
+		const copy = async () =>
+			z
+				.object({ url: z.string() })
+				.parse(await (await post({ action: 'copy' })).json()).url
+		assert(
+			(await copy()) === origin + '/overlay/' + room.id + '#' + room.viewerToken
+		)
+		const oldViewer = await join(room.id, room.viewerToken)
+		await oldViewer.next()
+		assert.equal((await post({ action: 'reset' })).status, 400)
+		assert.equal((await post({ action: 'reset', confirm: true })).status, 200)
+		await oldViewer.expectClose(4401)
+		assert.equal((await editor.next()).type, 'viewer.changed')
+		await (await join(room.id, room.viewerToken)).expectClose(4401)
+		const newViewer = await join(room.id, new URL(await copy()).hash.slice(1))
+		assert.equal((await newViewer.next()).type, 'ready')
+		const restored = await join(room.id, await getTicket(), 2)
+		await restored.next()
+		const restoredConfig = await restored.next()
+		assert(
+			restoredConfig.type === 'config.snapshot' && restoredConfig.revision === 1
+		)
+		assert.equal((await post({ action: 'logout' })).status, 200)
+		await editor.expectClose(4401)
+		await restored.expectClose(4401)
+		assert.equal((await post({ action: 'ticket' })).status, 401)
+
 		// Exercise limits only in the local emulator.
 		const waiting = await Promise.all(
 			Array.from({ length: 4 }, () => join(b.id))

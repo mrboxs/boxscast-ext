@@ -4,8 +4,13 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { setImmediate } from 'node:timers/promises'
 import { runInNewContext } from 'node:vm'
+import { localServer } from '../scripts/local-origin'
 
-const script = readFileSync('dist/extension/boxscast.js', 'utf8')
+const local = process.argv.includes('--local')
+const script = readFileSync(
+	local ? 'dist/extension-local/boxscast.js' : 'dist/extension/boxscast.js',
+	'utf8'
+)
 for (const file of [
 	'LICENSE',
 	'node_modules/preact/LICENSE',
@@ -17,8 +22,9 @@ for (const file of [
 		'Missing notice from ' + file
 	)
 }
-const origin =
-	process.env.BOXSCAST_ORIGIN ?? 'https://boxscast-ext.isntboxs.workers.dev'
+const origin = local
+	? localServer().origin
+	: (process.env.BOXSCAST_ORIGIN ?? 'https://boxscast-ext.isntboxs.workers.dev')
 const key = 'boxscast:' + new URL(origin).origin
 const session = {
 	id: crypto.randomUUID(),
@@ -34,6 +40,7 @@ const appearance = {
 	hideAfter: 30,
 }
 storage.set(key + ':appearance', JSON.stringify(appearance))
+const opened: Array<string> = []
 const sockets: Array<Socket> = []
 class Socket extends EventTarget {
 	readyState = 1
@@ -48,11 +55,15 @@ class Socket extends EventTarget {
 	close() {
 		this.readyState = 3
 	}
-	ready() {
+	ready(pairing = true) {
 		this.dispatchEvent(new Event('open'))
 		this.dispatchEvent(
 			new MessageEvent('message', {
-				data: JSON.stringify({ type: 'ready', role: 'publisher' }),
+				data: JSON.stringify({
+					type: 'ready',
+					role: 'publisher',
+					pairing: pairing || undefined,
+				}),
 			})
 		)
 	}
@@ -78,7 +89,7 @@ async function launch() {
 	const player = new EventTarget()
 	const item = { uri: 'spotify:track:example', name: 'Signal • テスト' }
 	runInNewContext(script, {
-		window: network,
+		window: Object.assign(network, { open: (url: string) => opened.push(url) }),
 		WebSocket: Socket,
 		URL,
 		AbortController,
@@ -94,7 +105,7 @@ async function launch() {
 			Menu: { Item, SubMenu },
 			PopupModal: {},
 			showNotification(message: string) {
-				assert.fail(message)
+				assert.match(message, /Update the Boxscast server/)
 			},
 			Player: {
 				data: { item },
@@ -110,6 +121,7 @@ async function launch() {
 	assert(toggle)
 	return {
 		toggle,
+		dashboard: entries.get('Open Dashboard'),
 		network,
 		change(uri: string) {
 			item.uri = uri
@@ -123,6 +135,7 @@ assert.equal(sockets.length, 0)
 app.toggle()
 await setImmediate()
 const first = sockets[0]
+assert.equal(first.url, origin.replace(/^http/, 'ws') + '/rooms/' + session.id)
 first.ready()
 assert.equal(
 	first.sent[0],
@@ -149,10 +162,27 @@ for (const uri of [
 	assert.equal(first.sent.length, count + 2)
 	assert.match(first.sent[count + 1], /Signal • テスト/)
 }
+assert(app.dashboard)
+assert.deepEqual(opened, [])
+app.dashboard()
+assert.deepEqual(JSON.parse(first.sent.at(-1)!), {
+	type: 'pair',
+	viewerToken: session.viewerToken,
+})
+const grant = 'g'.repeat(72)
+first.dispatchEvent(
+	new MessageEvent('message', {
+		data: JSON.stringify({ type: 'pair.granted', grant }),
+	})
+)
+assert.deepEqual(opened, [origin + '/dashboard/' + session.id + '#' + grant])
 app.network.dispatchEvent(new Event('offline'))
 app.network.dispatchEvent(new Event('online'))
 const recovered = sockets[1]
-recovered.ready()
+recovered.ready(false)
+app.dashboard()
+assert.equal(recovered.sent.length, 2)
+assert.equal(storage.get(key + ':enabled'), 'true')
 assert.equal(recovered.url, first.url)
 assert.match(recovered.sent[1], /"sequence":1/)
 assert.match(recovered.sent[1], /"positionMs":42000/)

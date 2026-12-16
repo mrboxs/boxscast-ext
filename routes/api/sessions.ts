@@ -16,9 +16,6 @@ export const POST = defineHandler(async (c) => {
 	const publisherToken = token()
 	const viewerToken = token()
 	const room = getRoom('/rooms/[id]', { params: { id } })
-	await room.actions.initialize(
-		await digest(publisherToken),
-		await digest(viewerToken)
-	)
+	await room.actions.initialize(await digest(publisherToken), viewerToken)
 	return c.json({ id, publisherToken, viewerToken }, 201)
 })
