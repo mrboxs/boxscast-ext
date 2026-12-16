@@ -1,10 +1,8 @@
-# Boxscast Studio experiment plan
+# Boxscast Studio proposal
 
-**Status** — Future work. Studio is a working name. This proposal records the experiment discussed on 16 December 2026. The checklists describe planned work.
+**Future work after V1.** Studio would let streamers build custom overlays from templates or a blank canvas. The [current dashboard](../README.md#customize-the-overlay) edits predefined themes.
 
-**Baseline** — Phase 5C at `b077f41` on `dev`. Keep the experiment on `experiment/boxscast`. Branding (5D) and release (5E) remain deferred. Start locally, use an isolated environment for any later deployment, and evaluate the experiment before merging. Leave the production service unchanged.
-
-**Start here** — Work through EXP-0 to EXP-3 with simulated playback and local storage. Decide whether the editor can reproduce the reference design and still feel approachable before investing in hosted storage, pairing or extension changes.
+Prototype locally with simulated playback and local storage. Use the [V1 architecture](boxscast-v1.md) as the starting point for hosted integration. Reuse publisher, pairing, permissions and viewer URL management where possible. Keep experiments isolated from production.
 
 ## Product and user flow
 
@@ -62,103 +60,14 @@ Use a top toolbar for undo, redo, preview and publish. Put the element library a
 - **Typography** — Family, weight, size, spacing, line height, alignment, case, stroke, shadow and color. Test clipping, ellipsis, marquee, shrinking and wrapping.
 - **Progress** — Separate track and fill styles. Start with solid and striped fills and custom images. Explore gradients, segments, rounded ends, direction and a custom thumb. Clip the fill so the texture keeps its proportions as playback advances.
 
-## Proposed architecture
+## Design boundaries
 
-At the baseline, the extension sends appearance with playback and applies the pause hide delay. Studio would separate design from playback. Reuse the room, WebSocket, playback timing, reconnect and artwork logic where possible.
+- Use a shared renderer for preview and OBS. Keep selection handles, snapping and editor controls outside the published scene.
+- Store a versioned design document with canvas dimensions, ordered layers and validated playback bindings. Keep live track data out of saved designs.
+- Autosave drafts privately. Publish a complete revision to the existing viewer URL. Keep the last working revision visible if assets fail.
+- Validate uploads, limit storage and define deletion and recovery before hosting assets. Revisit the [privacy policy](../PRIVACY.md) and [cost model](cloudflare-cost.md) before rollout.
 
-| Component                               | Responsibility                                                                                       |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Spicetify extension (Preact)            | Read allowed metadata, manage connection and pairing, send playback changes and periodic corrections |
-| Studio (React, Zustand, Tailwind)       | Edit documents, manage history and assets, preview playback and publish revisions                    |
-| Shared renderer (React, HTML, CSS, SVG) | Render the same document and bindings in Studio and OBS, including progress and pause visibility     |
-| Void on Cloudflare Workers              | Authorize access, validate documents, manage drafts and published revisions                          |
-| WebSocket rooms                         | Relay playback and notify viewers of published revisions                                             |
-| Proposed D1 and R2 storage              | Persist designs and uploaded assets respectively, subject to cost and retention review               |
-
-Keep editor controls and dependencies out of the OBS bundle. Prototype absolutely positioned DOM elements first. Compare manipulation libraries during EXP-0 before choosing one. Motion is available for later transitions.
-
-### Data contracts
-
-Use a versioned JSON document with ordered elements, stable IDs, explicit dimensions and asset references. Validate with Zod and plan migrations before changing the schema. The following example illustrates a partial design in back-to-front order.
-
-```json
-{
-	"schemaVersion": 1,
-	"name": "Blue Overlay",
-	"canvas": { "width": 540, "height": 240, "background": "transparent" },
-	"elements": [
-		{
-			"id": "background",
-			"type": "image",
-			"assetId": "asset_001",
-			"x": 0,
-			"y": 0,
-			"width": 540,
-			"height": 240
-		},
-		{
-			"id": "cover",
-			"type": "album-cover",
-			"x": 40,
-			"y": 56,
-			"width": 90,
-			"height": 90,
-			"radius": 8
-		},
-		{
-			"id": "title",
-			"type": "text",
-			"binding": "track.title",
-			"x": 146,
-			"y": 48,
-			"width": 330,
-			"height": 56,
-			"fontFamily": "Fredoka",
-			"fontSize": 48,
-			"fontWeight": 700,
-			"color": "#18223A",
-			"overflow": "marquee"
-		}
-	]
-}
-```
-
-Keep playback transient. A proposed update uses the existing track fields without appearance settings.
-
-```json
-{
-	"type": "playback",
-	"sequence": 42,
-	"track": {
-		"id": "spotify-track-id",
-		"title": "blue",
-		"artist": "sole space.",
-		"artworkId": "0123456789abcdef0123456789abcdef01234567",
-		"durationMs": 155000,
-		"positionMs": 138000,
-		"playing": true,
-		"updatedAt": 1797408000000
-	}
-}
-```
-
-Use null tracks to clear playback. Preserve opt-in sharing and existing exclusions for ads, podcasts and local files. Interpolate progress locally between corrections. Preserve the original pause deadline across viewer refreshes and design updates when moving hide behavior into the renderer.
-
-### Access and ownership
-
-Start by evaluating anonymous sessions with optional account linking later. The extension requests a short-lived, single-use pairing code. The dashboard exchanges it for an editor session. Keep publisher credentials in Spotify.
-
-| Role      | Access                                                                 |
-| --------- | ---------------------------------------------------------------------- |
-| Publisher | Send playback and initiate pairing                                     |
-| Editor    | Manage owned designs and assets, publish, copy or reset the viewer URL |
-| Viewer    | Read playback and the published design with its required assets        |
-
-Test expired and reused codes, cross-room isolation, viewer revocation and recovery after browser storage loss. Decide how to recover anonymous designs and how room expiry affects drafts and assets before hosting user uploads. Review the [privacy policy](../PRIVACY.md) when storage or sharing changes.
-
-### Proposed code organization
-
-Keep the existing repository. Place schema, defaults and migrations under `shared/design/`, rendering and bindings under `src/renderer/`, and canvas interactions, panels, history and shortcuts under `src/editor/`. Keep dashboard, overlay and templates separate. Use Void routes for sessions, designs and assets alongside the existing rooms. Revisit boundaries after the prototype.
+The [original proposal](https://github.com/mrboxs/boxscast-ext/blob/487c7f72f2f2cf18fcbb8539840524f8f97b19f9/docs/boxscast-studio.md) includes draft schemas, storage options and component sketches.
 
 ## Roadmap
 
@@ -198,14 +107,13 @@ Keep the existing repository. Place schema, defaults and migrations under `share
 
 #### EXP-4 — Backend and persistence
 
-- [ ] Implement pairing, ownership, design creation, retrieval, updates, deletion, draft autosave and publishing.
+- [ ] Extend V1 pairing with design ownership, creation, retrieval, updates, deletion, draft autosave and publishing.
 - [ ] Plan migrations, upload validation, quotas, asset cleanup, retention and recovery.
 - [ ] Estimate storage and delivery costs against the [existing cost model](cloudflare-cost.md).
 
 #### EXP-5 — Spicetify integration
 
-- [ ] Reduce the popup to connection controls, status and dashboard access.
-- [ ] Pair the browser, send metadata only and show live playback in the editor.
+- [ ] Verify that the existing extension and paired browser supply live playback to the editor without additional Spotify controls.
 - [ ] Test reconnects, privacy controls and compatibility with stable clients before removing legacy behavior.
 
 #### EXP-6 — OBS integration
