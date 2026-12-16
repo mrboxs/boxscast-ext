@@ -4,6 +4,9 @@ import { defineConfig } from 'void/config'
 export default defineConfig({
 	routing: { notFound: 'single-page-application' },
 	cloudflare: {
+		workers_dev: true,
+		preview_urls: true,
+		routes: [],
 		ratelimits: [
 			{
 				name: 'SESSION_LIMIT',
