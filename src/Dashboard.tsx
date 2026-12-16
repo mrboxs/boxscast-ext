@@ -1,13 +1,40 @@
 import { useEffect, useRef, useState } from 'react'
 import { post } from './dashboard-session'
-import { themes } from '../shared/appearance'
+import {
+	IconBroadcast,
+	IconCopy,
+	IconBrandSpotify,
+	IconCheck,
+	IconPlugConnectedX,
+} from '@tabler/icons-react'
+import { defaults, type Appearance } from '../shared/appearance'
+import { displayLifetime } from '../shared/playback'
+import { createSync, type SyncState } from './dashboard-sync'
+import { AppearanceControls } from './components/AppearanceControls'
+import { OverlayPreview } from './components/OverlayPreview'
+import { ConfirmAction } from './components/ConfirmAction'
+import { Button } from './components/ui/button'
+import { Badge } from './components/ui/badge'
+import {
+	Card,
+	CardHeader,
+	CardTitle,
+	CardContent,
+	CardDescription,
+} from './components/ui/card'
+import { Alert, AlertTitle, AlertDescription } from './components/ui/alert'
+import { Skeleton } from './components/ui/skeleton'
 import { joinRoom } from '../shared/connection'
-import type { ServerMessage, Track } from '../shared/protocol'
+import type { Track } from '../shared/protocol'
 
-type Snapshot = Extract<
-	ServerMessage,
-	{ type: 'config.snapshot' | 'config.updated' | 'config.conflict' }
->
+type Access =
+	| 'Connecting'
+	| 'Connected'
+	| 'Reconnecting'
+	| 'Not paired'
+	| 'Expired'
+	| 'Signed out'
+	| 'Pairing failed'
 async function ticket(id: string) {
 	const response = await post(id, { action: 'ticket' })
 	if (response.status === 401) return null
@@ -29,78 +56,93 @@ export default function Dashboard({
 }: {
 	pairing: Promise<string | null>
 }) {
-	const [status, setStatus] = useState('Connecting…')
+	const [access, setAccess] = useState<Access>('Connecting')
+	const [connected, setConnected] = useState(false)
 	const [track, setTrack] = useState<Track | null>(null)
 	const [notice, setNotice] = useState('')
-	const [snapshot, setSnapshot] = useState<Snapshot>()
-	const [saving, setSaving] = useState(false)
-	const pending = useRef('')
+	const [state, render] = useState<SyncState>({
+		appearance: defaults,
+		status: 'Loading',
+	})
 	const socket = useRef<ReturnType<typeof joinRoom> | null>(null)
+	const editor = useRef<ReturnType<typeof createSync> | null>(null)
+	const online = access === 'Connected'
+	const previewOnly = !online && access !== 'Reconnecting'
 	useEffect(() => {
+		const sync = createSync(
+			(update) => socket.current?.save(update) ?? false,
+			render
+		)
+		editor.current = sync
 		let disposed = false
-		function disconnected(terminal: boolean) {
-			setSnapshot(undefined)
+		let expiry: ReturnType<typeof setTimeout> | undefined
+		function clearPlayback() {
+			clearTimeout(expiry)
 			setTrack(null)
-			pending.current = ''
-			setSaving(false)
-			setNotice('')
-			setStatus(
-				terminal
-					? 'Open Dashboard from Spotify to pair this browser again.'
-					: 'Reconnecting…'
-			)
+			setConnected(false)
 		}
 		void pairing.then((id) => {
 			if (disposed) return
-			if (!id) return disconnected(true)
+			if (!id) return setAccess('Not paired')
+			if (id === 'expired') return setAccess('Expired')
+			if (id === 'failed') return setAccess('Pairing failed')
 			socket.current = joinRoom({
 				id,
 				origin: location.origin,
 				role: 'editor',
 				ticket: () => ticket(id),
-				disconnected,
+				disconnected(terminal) {
+					clearPlayback()
+					sync.interrupt()
+					setNotice('')
+					setAccess(terminal ? 'Expired' : 'Reconnecting')
+				},
 				message(event) {
-					if (import.meta.env.DEV && event.type === 'playback') {
-						setTrack(event.track)
-					}
+					sync.message(event)
+					if (event.type === 'config.snapshot') setAccess('Connected')
 					if (event.type === 'publisher.status') {
-						setStatus(
-							event.connected
-								? 'Spotify connected'
-								: 'Spotify offline · Editing available'
+						if (event.connected) setConnected(true)
+						else clearPlayback()
+					}
+					if (event.type === 'playback') {
+						clearTimeout(expiry)
+						const current = event.track
+						if (current?.playing) {
+							const ms = displayLifetime(current, event.ageMs ?? 0, 0)
+							if (ms !== null) {
+								expiry = setTimeout(() => setTrack(null), Math.max(ms, 0))
+							}
+						}
+						setTrack(
+							current && {
+								...current,
+								updatedAt:
+									Date.now() - (current.playing ? 0 : (event.pausedForMs ?? 0)),
+							}
 						)
 					}
 					if (event.type === 'viewer.changed') {
 						setNotice('OBS URL changed. Copy the new URL into OBS.')
-					}
-					if (
-						event.type === 'config.snapshot' ||
-						event.type === 'config.updated' ||
-						event.type === 'config.conflict'
-					) {
-						setSnapshot((previous) =>
-							previous && previous.revision > event.revision ? previous : event
-						)
-					}
-					if ('requestId' in event && event.requestId === pending.current) {
-						pending.current = ''
-						setSaving(false)
-						setNotice(
-							event.type === 'config.saved'
-								? 'Theme saved.'
-								: event.type === 'config.conflict'
-									? 'Another tab saved first. Select your theme again.'
-									: 'Save failed. Try again.'
-						)
 					}
 				},
 			})
 		})
 		return () => {
 			disposed = true
+			clearTimeout(expiry)
 			socket.current?.close()
+			sync.dispose()
 		}
 	}, [pairing])
+
+	function edit(patch: Partial<Appearance>) {
+		if (previewOnly) {
+			render((previous) => ({
+				...previous,
+				appearance: { ...previous.appearance, ...patch },
+			}))
+		} else editor.current?.edit(patch)
+	}
 
 	async function copyUrl() {
 		const url = manage('copy')
@@ -126,23 +168,9 @@ export default function Dashboard({
 	}
 
 	async function manage(action: 'copy' | 'reset' | 'logout' | 'revokeAll') {
-		if (
-			action === 'reset' &&
-			!window.confirm(
-				'Reset your OBS URL? The current link will stop working immediately.'
-			)
-		) {
-			return
-		}
-		if (
-			action === 'revokeAll' &&
-			!window.confirm('Sign out all browsers, including this one?')
-		) {
-			return
-		}
 		try {
 			const id = await pairing
-			if (!id) return
+			if (!id || !online) return
 			const response = await post(
 				id,
 				action === 'reset' ? { action, confirm: true } : { action }
@@ -152,9 +180,11 @@ export default function Dashboard({
 				(response.ok && (action === 'logout' || action === 'revokeAll'))
 			) {
 				socket.current?.close()
-				setSnapshot(undefined)
+				editor.current?.dispose()
+				setTrack(null)
+				setAccess(response.status === 401 ? 'Expired' : 'Signed out')
 				setNotice('')
-				setStatus('Open Dashboard from Spotify to pair this browser again.')
+
 				return
 			}
 			if (response.status === 409) {
@@ -182,90 +212,156 @@ export default function Dashboard({
 			setNotice('Action failed. Check your connection and browser permissions.')
 		}
 	}
+	const obs = online && (
+		<Card className="order-last lg:order-0 lg:col-start-1">
+			<CardHeader>
+				<CardTitle>OBS Browser Source</CardTitle>
+				<CardDescription>
+					Keep this link private. Anyone with it can see your playback.
+				</CardDescription>
+			</CardHeader>
+			<CardContent className="flex flex-col gap-2">
+				<div className="flex flex-wrap items-center gap-2">
+					<Button onClick={() => void copyUrl()}>
+						<IconCopy data-icon="inline-start" />
+						Copy OBS URL
+					</Button>
+					<ConfirmAction
+						label="Reset URL"
+						description="The current link will stop working immediately. Replace it in every OBS source."
+						confirm={() => void manage('reset')}
+					/>
+				</div>
+				{notice && (
+					<output className="text-sm text-muted-foreground">{notice}</output>
+				)}
+			</CardContent>
+		</Card>
+	)
+	const problem = state.status === 'Conflict' || state.status === 'Sync failed'
 	return (
-		<main className="mx-auto max-w-xl space-y-6 px-6 py-12">
-			<header>
-				<h1 className="text-2xl font-semibold">Boxscast Dashboard</h1>
-				<output className="mt-2 text-sm text-muted-foreground">{status}</output>
-			</header>
-			{snapshot && (
-				<>
-					<section className="space-y-5 rounded-xl border p-5">
-						{import.meta.env.DEV && (
-							<output className="block break-words border-b pb-4 text-sm">
-								<span className="block text-xs text-muted-foreground">
-									Local playback · {location.host}
-								</span>
-								{track
-									? (track.playing ? 'Playing' : 'Paused') +
-										' · ' +
-										track.title +
-										' — ' +
-										track.artist
-									: 'No active track'}
-							</output>
+		<div className="min-h-dvh bg-background">
+			<header className="border-b bg-background">
+				<div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-8">
+					<div className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+						<span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
+							<IconBroadcast className="size-5" />
+						</span>
+						Boxscast
+					</div>
+					<Badge variant="outline">
+						{online && connected ? (
+							<IconBrandSpotify data-icon="inline-start" />
+						) : (
+							<IconPlugConnectedX data-icon="inline-start" />
 						)}
-						<label className="flex items-center justify-between gap-4">
-							Overlay theme
-							<select
-								className="rounded-md border bg-background px-3 py-2"
-								disabled={saving}
-								value={snapshot.config.appearance.theme}
-								onChange={(e) => {
-									const theme = themes.find((t) => t === e.target.value)
-									if (!theme) return
-									const requestId = crypto.randomUUID()
-									if (
-										socket.current?.save({
-											type: 'config.update',
-											requestId,
-											baseRevision: snapshot.revision,
-											config: {
-												...snapshot.config,
-												appearance: { ...snapshot.config.appearance, theme },
-											},
-										})
-									) {
-										pending.current = requestId
-										setSaving(true)
-										setNotice('Saving…')
-									}
-								}}
-							>
-								{themes.map((theme) => (
-									<option key={theme}>{theme}</option>
-								))}
-							</select>
-						</label>
-						<p className="border-t pt-5 text-sm">
-							Keep your OBS URL private. Anyone with the link can see your
-							playback.
-						</p>
-						<div className="flex flex-wrap gap-3">
-							<button
-								className="rounded-md bg-primary px-4 py-2 text-primary-foreground"
-								onClick={() => void copyUrl()}
-							>
-								Copy OBS URL
-							</button>
-							<button
-								className="rounded-md border px-4 py-2"
-								onClick={() => void manage('reset')}
-							>
-								Reset URL
-							</button>
+						{online
+							? connected
+								? 'Spotify connected'
+								: 'Spotify offline'
+							: access}
+					</Badge>
+				</div>
+			</header>
+			<main className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-7 sm:px-8 sm:py-10">
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+						Overlay settings
+					</h1>
+					<output className="flex items-center gap-1 text-sm text-muted-foreground">
+						{online && state.status === 'Saved' && (
+							<IconCheck className="size-4" />
+						)}
+						{online
+							? state.status
+							: access === 'Connecting'
+								? 'Loading…'
+								: previewOnly
+									? 'Preview only'
+									: 'Reconnecting…'}
+					</output>
+				</div>
+				{access === 'Connecting' ? (
+					<Skeleton className="h-80 w-full" />
+				) : (
+					<>
+						{!online && (
+							<Alert>
+								<AlertTitle>
+									{access === 'Reconnecting'
+										? 'Connection interrupted'
+										: access === 'Pairing failed'
+											? 'Could not reach Boxscast'
+											: access === 'Expired'
+												? 'Your link or session expired'
+												: access === 'Signed out'
+													? 'Signed out'
+													: 'Connect through Spotify'}
+								</AlertTitle>
+								<AlertDescription>
+									{access === 'Reconnecting'
+										? 'Reconnecting automatically. Unsaved changes stay in this tab.'
+										: 'In Spotify, open Profile → Boxscast, turn on broadcasting and choose Open Dashboard. Changes in this preview stay in this tab.'}
+								</AlertDescription>
+							</Alert>
+						)}
+						{online && problem && (
+							<Alert>
+								<AlertTitle>
+									{state.status === 'Conflict'
+										? 'The saved overlay changed'
+										: 'Sync failed'}
+								</AlertTitle>
+								<AlertDescription>
+									Your edits are still visible here. Choose which version to
+									use.
+								</AlertDescription>
+								<div className="mt-2 flex flex-wrap gap-2">
+									<Button size="sm" onClick={() => editor.current?.retry()}>
+										{state.status === 'Conflict' ? 'Use my changes' : 'Retry'}
+									</Button>
+									<Button
+										size="sm"
+										variant="outline"
+										onClick={() => editor.current?.discard()}
+									>
+										Use saved version
+									</Button>
+								</div>
+							</Alert>
+						)}
+						<div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
+							<OverlayPreview track={track} appearance={state.appearance} />
+							{obs}
+							<AppearanceControls appearance={state.appearance} edit={edit} />
 						</div>
-						<output className="text-sm">{notice}</output>
-					</section>
-					<footer className="flex flex-wrap gap-5 text-sm underline">
-						<button onClick={() => void manage('logout')}>Sign out</button>
-						<button onClick={() => void manage('revokeAll')}>
-							Sign out all browsers
-						</button>
-						<a href="/privacy">Privacy policy</a>
-					</footer>
-				</>
-			)}
-		</main>
+					</>
+				)}
+				<footer className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+					<a href="/privacy" className="underline underline-offset-4">
+						Privacy policy
+					</a>
+					<a href="/licenses" className="mr-auto underline underline-offset-4">
+						Licenses
+					</a>
+					{online && (
+						<>
+							<Button
+								variant="ghost"
+								size="sm"
+								onClick={() => void manage('logout')}
+							>
+								Sign out
+							</Button>
+							<ConfirmAction
+								label="Sign out all browsers"
+								description="All paired browsers will lose access, including this one. Your OBS link will keep working."
+								confirm={() => void manage('revokeAll')}
+							/>
+						</>
+					)}
+				</footer>
+			</main>
+		</div>
 	)
 }

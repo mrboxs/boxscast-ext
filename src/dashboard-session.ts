@@ -21,7 +21,12 @@ export function startPairing() {
 	if (!id) return Promise.resolve(null)
 	if (!grant) return Promise.resolve(id)
 	return post(id, { action: 'pair', grant }).then(
-		(response) => (response.ok ? id : null),
-		() => null
+		(response) =>
+			response.ok
+				? id
+				: response.status === 401
+					? ('expired' as const)
+					: ('failed' as const),
+		() => 'failed' as const
 	)
 }
