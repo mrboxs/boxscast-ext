@@ -75,6 +75,7 @@ function start() {
 	let session: Session | undefined
 	let status: Status = 'Off'
 	let pairing = false
+	let pendingPath = ''
 	let pairingInterrupted = false
 	let supportsPairing = false
 	let render: ReturnType<typeof showSettings> | undefined
@@ -88,7 +89,7 @@ function start() {
 			menuStatus = status
 			updateMenu(menu, status)
 		}
-		render?.(status, pairing, playback, error, release)
+		render?.(status, pairing, playback, error, release, !!pendingPath)
 	}
 	const checkUpdates = async () => {
 		if (!__BOXSCAST_UPDATES__ || status !== 'Connected') return
@@ -153,6 +154,7 @@ function start() {
 		request = undefined
 		error = ''
 		pairingInterrupted = false
+		pendingPath = ''
 		status = value ? 'Connecting' : failed ? 'Disconnected' : 'Off'
 		pairing = false
 		socket?.close()
@@ -209,12 +211,23 @@ function start() {
 						if (event.type === 'pair.error') {
 							report('Could not pair. Try again in a few seconds.')
 						} else {
-							openDashboard('/dashboard/' + active.id + '#' + event.grant)
+							const path = '/dashboard/' + active.id + '#' + event.grant
+							if (!navigator.userActivation.isActive) {
+								// A delayed reply can outlive the click. Keep the grant in
+								// memory for a fresh gesture, within its 60s lifetime.
+								pendingPath = path
+								responseTimeout = setTimeout(() => {
+									pendingPath = ''
+									refresh()
+								}, 40000)
+								refresh()
+							} else openDashboard(path)
 						}
 					}
 				},
 				disconnected(terminal, expired) {
-					if (pairing) pairingInterrupted = true
+					if (pairing || pendingPath) pairingInterrupted = true
+					pendingPath = ''
 					clearTimeout(responseTimeout)
 					pairing = false
 					if (!terminal) {
@@ -244,7 +257,14 @@ function start() {
 		else setEnabled(false)
 	}
 	const dashboard = () => {
-		if (pairing) return
+		if (pairing || status === 'Connecting' || status === 'Reconnecting') return
+		if (pendingPath) {
+			const path = pendingPath
+			pendingPath = ''
+			clearTimeout(responseTimeout)
+			openDashboard(path)
+			return
+		}
 		if (status !== 'Connected') {
 			openDashboard('/dashboard')
 			return
@@ -272,6 +292,9 @@ function start() {
 		},
 		menuIcon
 	)
+	window.addEventListener('online', () => {
+		if (status === 'Reconnecting') reconnecting()
+	})
 	menu.register()
 	refresh()
 	player.addEventListener('songchange', () => sync())

@@ -29,7 +29,8 @@ const indicators = {
 export function updateMenu(item: Spicetify.Menu.Item, status: Status) {
 	// Newer Spicetify menus expose a trailing icon independently of the logo.
 	if ('trailingIcon' in item) {
-		item.trailingIcon = `<svg width="16" height="16" viewBox="0 0 16 16" role="img" aria-label="${status}"><circle cx="8" cy="8" r="4" fill="${indicators[status]}"/></svg>`
+		if ('children' in item) item.children = 'Boxscast · ' + status
+		item.trailingIcon = `<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4" fill="${indicators[status]}"/></svg>`
 	} else {
 		item.setState(status === 'Connected')
 	}
@@ -111,7 +112,8 @@ export function showSettings(
 		pairing: boolean,
 		playback: string,
 		error: string,
-		release?: string
+		release?: string,
+		readyToOpen = false
 	) => {
 		update.hidden = !release
 		setText(update, release ? 'Update available · v' + release + ' ↗' : '')
@@ -122,11 +124,16 @@ export function showSettings(
 		setText(connect, actions[status])
 		setText(open, pairing ? 'Opening…' : 'Open Dashboard')
 		open.setAttribute('aria-busy', String(pairing))
-		open.disabled = pairing || busy
+		open.setAttribute('aria-disabled', String(pairing || busy))
 		hint.setAttribute('data-error', String(!!error))
 		setText(
 			hint,
 			error ||
+				(pairing
+					? 'Opening the dashboard…'
+					: readyToOpen
+						? 'Your link is ready. Select Open Dashboard again to continue.'
+						: '') ||
 				(status === 'Connected'
 					? 'Customize your overlay and copy your OBS link in the dashboard.'
 					: busy

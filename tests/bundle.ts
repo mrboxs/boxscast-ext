@@ -72,8 +72,12 @@ const official = origin === 'https://boxscast-ext.isntboxs.workers.dev'
 const releaseRequests: Array<string> = []
 async function launch() {
 	let indicator = ''
+	let menuLabel = ''
 	const entries = new Map<string, () => void>()
 	class Item {
+		set children(value: string) {
+			menuLabel = value
+		}
 		set trailingIcon(value: string) {
 			indicator = value
 		}
@@ -98,7 +102,7 @@ async function launch() {
 		role = ''
 		children: Array<Element> = []
 		textContent = ''
-		disabled = false
+		'aria-disabled' = ''
 		onclick?: () => void
 		setAttribute(name: string, value: string) {
 			Object.assign(this, { [name]: value })
@@ -109,7 +113,7 @@ async function launch() {
 	}
 	let popup: Element | undefined
 	const network = new EventTarget()
-	const navigator = { onLine: true }
+	const navigator = { onLine: true, userActivation: { isActive: true } }
 	let playing = true
 	let failOpen = false
 	const notices: Array<string> = []
@@ -195,6 +199,7 @@ async function launch() {
 	return {
 		update,
 		indicator: () => indicator,
+		menuLabel: () => menuLabel,
 		label,
 		track,
 		connect,
@@ -221,7 +226,7 @@ async function launch() {
 
 mock.timers.enable({ apis: ['setTimeout'] })
 const app = await launch()
-assert.match(app.indicator(), /aria-label="Off"/)
+assert.equal(app.menuLabel(), 'Boxscast · Off')
 assert(app.update.hidden)
 assert.equal(app.label.textContent, 'Off')
 assert.equal(app.connect.textContent, 'Connect')
@@ -242,7 +247,7 @@ await setImmediate()
 assert.equal(sockets.length, 0)
 app.toggle()
 await setImmediate()
-assert.match(app.indicator(), /aria-label="Connecting"/)
+assert.equal(app.menuLabel(), 'Boxscast · Connecting')
 assert.equal(releaseRequests.length, 0)
 const first = sockets[0]
 assert.equal(first.url, origin.replace(/^http/, 'ws') + '/rooms/' + session.id)
@@ -257,13 +262,15 @@ assert.deepEqual(JSON.parse(first.sent[1]), {
 	appearance,
 })
 assert.equal(first.sent.length, 2)
-assert(app.open.disabled)
+assert.equal(app.open['aria-disabled'], 'true')
+app.dashboard()
+assert.equal(opened.length, 0)
 first.dispatchEvent(
 	new MessageEvent('message', { data: JSON.stringify({ type: 'migrated' }) })
 )
 await setImmediate()
 assert.equal(app.update.hidden, !official)
-assert.match(app.indicator(), /aria-label="Connected"/)
+assert.equal(app.menuLabel(), 'Boxscast · Connected')
 assert.match(app.indicator(), /--spice-button/)
 assert.deepEqual(
 	releaseRequests,
@@ -281,17 +288,18 @@ assert.equal(
 )
 assert.equal(app.connect.textContent, 'Disconnect')
 assert.match(app.label.textContent, /Connected/)
-assert(!app.open.disabled)
+assert.equal(app.open['aria-disabled'], 'false')
 assert.match(first.sent[2], /Signal • テスト/)
 assert.doesNotMatch(first.sent[2], /appearance|viewerToken/)
 assert.equal(storage.get(key + ':appearance'), JSON.stringify(appearance))
-for (const uri of [
-	'spotify:ad:example',
-	'spotify:local:private',
-	'spotify:episode:example',
-]) {
+for (const [uri, label] of [
+	['spotify:ad:example', /Waiting for playback/],
+	['spotify:local:private', /Local files/],
+	['spotify:episode:example', /Podcasts/],
+] as const) {
 	const count: number = first.sent.length
 	app.change(uri)
+	assert.match(app.track.textContent, label)
 	assert.equal(first.sent.length, count + 1)
 	assert.deepEqual(JSON.parse(first.sent[count]), {
 		type: 'playback',
@@ -308,7 +316,6 @@ assert.equal(app.label.textContent, 'Connected')
 assert.match(app.track.textContent, /Playback paused/)
 app.setPlaying(true)
 app.change('spotify:ad:example')
-assert.match(app.track.textContent, /Waiting for playback/)
 const beforePodcast = first.sent.length
 app.change('spotify:episode:example')
 assert.match(app.track.textContent, /Podcasts/)
@@ -317,12 +324,16 @@ app.change('spotify:track:example')
 assert.deepEqual(opened, [])
 app.dashboard()
 assert.equal(app.open.textContent, 'Opening…')
-assert(app.open.disabled)
+assert.match(app.hint.textContent, /Opening/)
+assert.equal(app.open['aria-disabled'], 'true')
+const pendingCount = first.sent.length
+app.dashboard()
+assert.equal(first.sent.length, pendingCount)
 first.dispatchEvent(
 	new MessageEvent('message', { data: JSON.stringify({ type: 'pair.error' }) })
 )
 assert.match(app.hint.textContent, /Could not pair/)
-assert(!app.open.disabled)
+assert.equal(app.open['aria-disabled'], 'false')
 app.dashboard()
 assert.deepEqual(JSON.parse(first.sent.at(-1)!), {
 	type: 'pair',
@@ -332,19 +343,26 @@ const grant = 'g'.repeat(72)
 const granted = new MessageEvent('message', {
 	data: JSON.stringify({ type: 'pair.granted', grant }),
 })
+app.navigator.userActivation.isActive = false
 first.dispatchEvent(granted)
+assert.match(app.hint.textContent, /link is ready/)
+assert.equal(opened.length, 0)
+app.navigator.userActivation.isActive = true
+const beforeOpen = first.sent.length
+app.dashboard()
+assert.equal(first.sent.length, beforeOpen)
 assert.deepEqual(opened, [origin + '/dashboard/' + session.id + '#' + grant])
 assert.doesNotMatch(app.hint.textContent, /Could not pair/)
 app.navigator.onLine = false
 app.network.dispatchEvent(new Event('offline'))
-assert.match(app.indicator(), /aria-label="Reconnecting"/)
+assert.equal(app.menuLabel(), 'Boxscast · Reconnecting')
 assert.match(app.hint.textContent, /offline/)
 assert.equal(app.connect.textContent, 'Cancel')
 app.navigator.onLine = true
 app.network.dispatchEvent(new Event('online'))
+assert.doesNotMatch(app.hint.textContent, /offline/)
 const recovered = sockets[1]
 recovered.ready(false)
-assert.doesNotMatch(app.hint.textContent, /offline/)
 assert.equal(recovered.sent.length, 2)
 assert.equal(storage.get(key + ':enabled'), 'true')
 assert.equal(recovered.url, first.url)
@@ -354,12 +372,15 @@ assert.match(recovered.sent[1], /"positionMs":42000/)
 app.dashboard()
 mock.timers.tick(15000)
 assert.equal(app.label.textContent, 'Reconnecting')
+assert.equal(app.open['aria-disabled'], 'true')
+app.dashboard()
+assert.equal(opened.length, 1)
 assert.match(app.hint.textContent, /Retrying/)
 mock.timers.tick(1500)
 assert.equal(recovered.readyState, 3)
 const retry = sockets[2]
 retry.ready(false)
-assert(!app.open.disabled)
+assert.equal(app.open['aria-disabled'], 'false')
 assert.match(app.hint.textContent, /Pairing was interrupted/)
 app.dashboard()
 assert.doesNotMatch(app.hint.textContent, /Pairing was interrupted/)
@@ -393,7 +414,7 @@ sockets[4].dispatchEvent(
 	Object.assign(new Event('close'), { code: 4401, reason: 'Room expired' })
 )
 assert.equal(releaseRequests.length, official ? 1 : 0)
-assert.match(restart.indicator(), /aria-label="Disconnected"/)
+assert.equal(restart.menuLabel(), 'Boxscast · Disconnected')
 assert.equal(restart.connect.textContent, 'Retry')
 assert.match(restart.hint.textContent, /room expired/)
 restart.blockBrowser(true)
