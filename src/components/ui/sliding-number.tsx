@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 
 const transition = {
 	type: 'spring',
@@ -41,14 +41,12 @@ export function SlidingNumber({
 	padStart = false,
 	decimalSeparator = '.',
 }: SlidingNumberProps) {
-	const reduced = useReducedMotion()
 	const [whole, fraction = ''] = Math.abs(value).toString().split('.')
 	const integer = padStart ? whole.padStart(2, '0') : whole
 	const text =
 		(value < 0 ? '-' : '') +
 		integer +
 		(fraction ? decimalSeparator + fraction : '')
-	if (reduced) return <span className="tabular-nums">{text}</span>
 
 	const digits = Array.from(integer, (digit, i) => ({
 		digit,

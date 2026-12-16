@@ -1,4 +1,9 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import {
+	useEffect,
+	useState,
+	useSyncExternalStore,
+	type CSSProperties,
+} from 'react'
 import type { Appearance } from '../../../shared/appearance'
 import type { Track } from '../../../shared/protocol'
 import { positionAt } from '../../../shared/playback'
@@ -7,6 +12,15 @@ import { SlidingNumber } from '../ui/sliding-number'
 import { Vinyl } from './Vinyl'
 import { useVinyl } from './use-vinyl'
 import { Marquee } from './Marquee'
+
+const preference =
+	typeof window !== 'undefined'
+		? window.matchMedia('(prefers-reduced-motion: reduce)')
+		: undefined
+function subscribeMotion(update: () => void) {
+	preference?.addEventListener('change', update)
+	return () => preference?.removeEventListener('change', update)
+}
 
 function Clock({
 	seconds,
@@ -35,7 +49,7 @@ function Clock({
 	)
 }
 
-function Timeline({ track }: { track: Track }) {
+function Timeline({ track, reduced }: { track: Track; reduced: boolean }) {
 	const [now, setNow] = useState(Date.now)
 	useEffect(() => {
 		if (!track.playing) return
@@ -50,7 +64,7 @@ function Timeline({ track }: { track: Track }) {
 			<Clock
 				key={'elapsed-' + track.id}
 				seconds={elapsed}
-				playing={track.playing}
+				playing={track.playing && !reduced}
 			/>
 			<div className="rail">
 				<div
@@ -60,7 +74,7 @@ function Timeline({ track }: { track: Track }) {
 			<Clock
 				key={'remaining-' + track.id}
 				seconds={remaining}
-				playing={track.playing}
+				playing={track.playing && !reduced}
 				countdown
 			/>
 		</div>
@@ -78,6 +92,11 @@ export function NowPlaying({
 	rotation?: MotionValue<number>
 	sample?: boolean
 }) {
+	const reduced = useSyncExternalStore(
+		subscribeMotion,
+		() => preference?.matches ?? false,
+		() => false
+	)
 	const playing = track.playing || sample
 	const record = useVinyl(track.artworkId, playing && !!settings.vinyl)
 	return (
@@ -94,6 +113,7 @@ export function NowPlaying({
 		>
 			<Vinyl
 				record={record}
+				reduced={reduced}
 				rotation={rotation}
 				artwork={settings.artwork}
 				enabled={!!settings.vinyl}
@@ -120,7 +140,7 @@ export function NowPlaying({
 						<div aria-hidden="true" className="pause" />
 					)}
 				</div>
-				{settings.progress && <Timeline track={track} />}
+				{settings.progress && <Timeline track={track} reduced={reduced} />}
 			</div>
 		</section>
 	)

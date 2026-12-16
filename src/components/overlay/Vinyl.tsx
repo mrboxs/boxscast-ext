@@ -3,7 +3,6 @@ import {
 	animate,
 	motion,
 	useMotionValue,
-	useReducedMotion,
 	useTransform,
 	type MotionValue,
 } from 'motion/react'
@@ -16,11 +15,13 @@ const slideTransition = {
 
 export function Vinyl({
 	record,
+	reduced,
 	enabled,
 	artwork,
 	rotation,
 }: {
 	record: ReturnType<typeof useVinyl>
+	reduced: boolean
 	enabled: boolean
 	artwork: boolean
 	rotation?: MotionValue<number>
@@ -29,7 +30,6 @@ export function Vinyl({
 		state: { phase, cover, previous },
 		dispatch,
 	} = record
-	const reduced = useReducedMotion()
 	const localAngle = useMotionValue(0)
 	const angle = rotation ?? localAngle
 	const slide = useMotionValue(0)
@@ -41,6 +41,7 @@ export function Vinyl({
 		() =>
 			`calc(var(--cover-width) * ${extension.get()} + (var(--cover-width) + var(--cover-gap)) * ${size.get() - 1})`
 	)
+	const discOrigin = useTransform(sleeve, [0, 1], [0.5, 0])
 	const x = useTransform(() => `${extension.get() * 100}%`)
 
 	useLayoutEffect(() => {
@@ -85,7 +86,7 @@ export function Vinyl({
 			{cover && visible && (
 				<motion.div
 					className="vinyl-slide"
-					style={{ x, scale: size, opacity: size, originX: artwork ? 0 : 0.5 }}
+					style={{ x, scale: size, opacity: size, originX: discOrigin }}
 				>
 					<motion.div className="vinyl-disc" style={{ rotate: angle }}>
 						<img
@@ -100,7 +101,10 @@ export function Vinyl({
 			)}
 			<motion.div
 				className="sleeve"
-				style={{ scale: sleeve, opacity: sleeve, originX: enabled ? 0 : 0.5 }}
+				initial={false}
+				animate={{ originX: enabled ? 0 : 0.5 }}
+				transition={reduced ? { duration: 0 } : slideTransition}
+				style={{ scale: sleeve, opacity: sleeve }}
 			>
 				{!cover ? (
 					<svg
