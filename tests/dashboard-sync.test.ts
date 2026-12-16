@@ -15,15 +15,17 @@ function setup() {
 	vi.useFakeTimers()
 	const updates: Array<ConfigUpdate> = []
 	const states: Array<SyncState> = []
+	const reconnect = vi.fn()
 	const sync = createSync(
 		(update) => {
 			updates.push(update)
 			return true
 		},
-		(state) => states.push(state)
+		(state) => states.push(state),
+		reconnect
 	)
 	sync.message(snapshot(1))
-	return { sync, updates, last: () => states.at(-1) }
+	return { sync, updates, reconnect, last: () => states.at(-1) }
 }
 afterEach(() => {
 	vi.useRealTimers()
@@ -49,14 +51,21 @@ it('previews immediately, coalesces color changes and serializes saves on matchi
 	vi.advanceTimersByTime(500)
 	expect(updates).toHaveLength(1)
 	expect(last()?.status).toBe('Saving')
+	// A fast acknowledgement during a color drag must not bypass the debounce.
+	sync.edit({ accent: '#112233' })
+	vi.advanceTimersByTime(40)
+	vi.setSystemTime(Date.now() - 60000)
 	sync.message({
 		type: 'config.saved',
 		revision: 2,
 		requestId: first.requestId,
 	})
+	vi.advanceTimersByTime(109)
+	expect(updates).toHaveLength(1)
+	vi.advanceTimersByTime(1)
 	expect(updates[1]).toMatchObject({
 		baseRevision: 2,
-		config: { appearance: { progress: false, accent: '#abcdef' } },
+		config: { appearance: { progress: false, accent: '#112233' } },
 	})
 	sync.message({
 		type: 'config.saved',
@@ -103,12 +112,19 @@ it('keeps the draft on conflict and retries only by explicit choice against the 
 })
 
 it('does not replay interrupted changes or overwrite another tab during debounce', () => {
-	const { sync, updates, last } = setup()
+	const { sync, updates, reconnect, last } = setup()
 	sync.edit({ artwork: false })
 	sync.message({ ...snapshot(2), type: 'config.updated' })
 	vi.advanceTimersByTime(500)
 	expect(updates).toHaveLength(0)
 	expect(last()?.status).toBe('Conflict')
+	sync.interrupt()
+	sync.edit({ progress: false })
+	sync.message(snapshot(2))
+	expect(last()).toMatchObject({
+		status: 'Conflict',
+		appearance: { artwork: false, progress: false },
+	})
 	sync.retry()
 	sync.interrupt()
 	sync.message(snapshot(3))
@@ -122,13 +138,17 @@ it('does not replay interrupted changes or overwrite another tab during debounce
 	vi.advanceTimersByTime(15000)
 	expect(last()?.status).toBe('Sync failed')
 	sync.retry()
+	expect(reconnect).toHaveBeenCalledOnce()
+	expect(updates).toHaveLength(2)
+	sync.message(snapshot(3))
+	sync.retry()
 	expect(updates[2].requestId).not.toBe(updates[1].requestId)
 })
 
 it('persists explicit defaults even when an unsaved room already looks identical', () => {
 	vi.useFakeTimers()
 	const send = vi.fn(() => true)
-	const sync = createSync(send, vi.fn())
+	const sync = createSync(send, vi.fn(), vi.fn())
 	sync.message(snapshot(0))
 	sync.edit(defaults)
 	vi.advanceTimersByTime(150)

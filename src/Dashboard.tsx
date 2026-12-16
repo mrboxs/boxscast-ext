@@ -71,7 +71,8 @@ export default function Dashboard({
 	useEffect(() => {
 		const sync = createSync(
 			(update) => socket.current?.save(update) ?? false,
-			render
+			render,
+			() => socket.current?.reconnect()
 		)
 		editor.current = sync
 		let disposed = false

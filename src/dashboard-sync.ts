@@ -15,13 +15,16 @@ export type SyncState = {
 
 export function createSync(
 	send: (update: ConfigUpdate) => boolean,
-	render: (state: SyncState) => void
+	render: (state: SyncState) => void,
+	reconnect: () => void
 ) {
+	const debounceMs = 150
 	let revision = -1
 	let connected = false
 	let committed = defaults
 	let draft: Appearance | undefined
 	let pending: ConfigUpdate | undefined
+	let saveAfter = 0
 	let timer: ReturnType<typeof setTimeout> | undefined
 	let status: SyncState['status'] = 'Loading'
 
@@ -32,8 +35,17 @@ export function createSync(
 
 	function fail() {
 		clearTimeout(timer)
+		const conflict =
+			status === 'Conflict' || (pending && revision > pending.baseRevision)
 		pending = undefined
+		if (conflict) return show('Conflict')
 		show(draft ? 'Sync failed' : 'Loading')
+	}
+
+	function interrupt() {
+		if (!connected) return
+		connected = false
+		fail()
 	}
 
 	function save() {
@@ -46,7 +58,10 @@ export function createSync(
 			baseRevision: revision,
 			config: { schemaVersion: 1, appearance: draft },
 		}
-		timer = setTimeout(fail, 15000)
+		timer = setTimeout(() => {
+			interrupt()
+			reconnect()
+		}, 15000)
 		try {
 			if (!send(pending)) fail()
 		} catch {
@@ -88,26 +103,29 @@ export function createSync(
 		if (revision > event.revision) return show('Conflict')
 		revision = event.revision
 		committed = sent
-		if (draft !== sent) return save()
+		if (draft !== sent) {
+			const remaining = saveAfter - performance.now()
+			if (remaining <= 0) return save()
+			timer = setTimeout(save, remaining)
+			return
+		}
 		draft = undefined
 		show('Saved')
 	}
 
 	return {
 		message,
-		interrupt() {
-			connected = false
-			fail()
-		},
+		interrupt,
 		edit(patch: Partial<Appearance>) {
 			draft = { ...(draft ?? committed), ...patch }
-			if (!connected) return show('Sync failed')
+			saveAfter = performance.now() + debounceMs
 			if (pending || status === 'Conflict' || status === 'Sync failed') {
 				return show(status)
 			}
+			if (!connected) return show('Sync failed')
 			clearTimeout(timer)
 			show('Saving')
-			timer = setTimeout(save, 150)
+			timer = setTimeout(save, debounceMs)
 		},
 		retry: save,
 		discard() {

@@ -126,6 +126,7 @@ export function joinRoom(options: Options) {
 	window.addEventListener('offline', offline)
 	open()
 	return {
+		reconnect: offline,
 		publish(track: Track | null, appearance?: Appearance) {
 			if (ready) {
 				socket?.send({
