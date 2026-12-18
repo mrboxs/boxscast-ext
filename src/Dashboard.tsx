@@ -15,6 +15,7 @@ import { createSync, type SyncState } from './dashboard-sync'
 import { BrandLogo } from './components/BrandLogo'
 import { AppearanceControls } from './components/AppearanceControls'
 import { OverlayPreview } from './components/OverlayPreview'
+import { useCover } from './components/overlay/use-cover'
 import { ConfirmAction } from './components/ConfirmAction'
 import { Button } from './components/ui/button'
 import { Badge } from './components/ui/badge'
@@ -72,6 +73,7 @@ export default function Dashboard({
 	const [access, setAccess] = useState<Access>('Connecting')
 	const [connected, setConnected] = useState(false)
 	const [track, setTrack] = useState<Track | null>(null)
+	const cover = useCover(track?.artworkId)
 	const [notice, setNotice] = useState<Notice>()
 	const [tooltip, setTooltip] = useState<UrlAction>()
 	const isCopied = notice?.copied
@@ -417,10 +419,18 @@ export default function Dashboard({
 						)}
 						<div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
 							<div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-5">
-								<OverlayPreview track={track} appearance={state.appearance} />
+								<OverlayPreview
+									cover={cover}
+									track={track}
+									appearance={state.appearance}
+								/>
 								{obs}
 							</div>
-							<AppearanceControls appearance={state.appearance} edit={edit} />
+							<AppearanceControls
+								colors={cover?.colors}
+								appearance={state.appearance}
+								edit={edit}
+							/>
 						</div>
 					</>
 				)}

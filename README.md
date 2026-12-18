@@ -60,7 +60,15 @@ With [Vite+](https://viteplus.dev/) installed, run `vp install` and `vp run buil
 
 ## Customize the overlay
 
-Choose **Album**, **Midnight**, **Paper**, **Clear** or **Liquid Glass**. Pick an automatic or custom accent. Toggle the cover, animated vinyl and progress bar independently. Set **Hide when paused** to 5, 10 or 30 seconds, or **Never**.
+In **Appearance**, choose a theme family and a design.
+
+- **Classic** includes Album, Midnight, Paper, Clear and Liquid Glass.
+- **Sticker** includes Berry Pop, Space Cat, Mixtape and Matcha.
+- **Pixel** includes Pocket, Night Rail, Dungeon and Sunny Farm.
+
+**Auto** follows the album artwork. Pick a preset or enter a custom hex color to keep the accent fixed across tracks. Sticker and Pixel also offer **Original** for the theme’s own palette and **Pick from cover** to keep one color from the current cover. When no track is connected, play or pause the sample to try the illustrated designs.
+
+Toggle the cover, animated vinyl and progress bar independently. Set **Hide when paused** to 5, 10 or 30 seconds, or **Never**.
 
 ![Dashboard showing a sample track, live preview, masked OBS URL and appearance controls](docs/images/dashboard.png)
 

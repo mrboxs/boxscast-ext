@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vite-plus/test'
 import route from '../routes/rooms/[id].ws'
 import { retentionMs } from '../server/retention'
 import { digest, token } from '../server/credentials'
-import { defaults } from '../shared/appearance'
+import { defaults, stickers, pixels } from '../shared/appearance'
 import {
 	clientMessage,
 	serverMessage,
@@ -134,6 +134,34 @@ async function fixture() {
 		editor: async () => connect(await ticket(), 2),
 	}
 }
+
+it('syncs illustrated themes and restores the original palette on reconnect', async () => {
+	const f = await fixture()
+	const editor = await f.editor()
+	const viewer = await f.connect(f.viewer, 2)
+	for (const [baseRevision, theme] of [...stickers, ...pixels].entries()) {
+		const config = {
+			schemaVersion: 1,
+			appearance: { ...defaults, theme, accent: 'original', vinyl: true },
+		}
+		await editor.send({
+			...edit,
+			requestId: 'theme-' + baseRevision,
+			baseRevision,
+			config,
+		})
+		expect(viewer.messages.at(-1)).toMatchObject({
+			type: 'config.updated',
+			config,
+		})
+		const reopened = await f.connect(f.viewer, 2)
+		expect(reopened.messages[1]).toMatchObject({
+			type: 'config.snapshot',
+			config,
+		})
+		await reopened.disconnect()
+	}
+})
 
 it('serializes competing writes, acknowledges only the winner and restores a saved default', async () => {
 	const f = await fixture()

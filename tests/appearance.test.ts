@@ -42,6 +42,7 @@ it('accepts pre-vinyl settings and persists a separate vinyl switch', () => {
 
 it('rejects invalid options before rendering CSS or storing a snapshot', () => {
 	for (const patch of [
+		{ accent: 'original' },
 		{ accent: 'url(https://example.org)' },
 		{ theme: 'unknown' },
 		{ hideAfter: -1 },

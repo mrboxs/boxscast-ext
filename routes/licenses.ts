@@ -1,6 +1,7 @@
 import { defineHandler } from 'void'
 import project from '../LICENSE?raw'
 import inter from '@fontsource-variable/inter/LICENSE?raw'
+import jersey from '@fontsource/jersey-10/LICENSE?raw'
 import tailwind from '../node_modules/tailwindcss/LICENSE?raw'
 import animations from '../node_modules/tw-animate-css/LICENSE?raw'
 import shadcn from '../node_modules/shadcn/LICENSE.md?raw'
@@ -13,6 +14,8 @@ export const GET = defineHandler((c) =>
 			project,
 			'Inter',
 			inter,
+			'Jersey 10',
+			jersey,
 			'Tailwind CSS',
 			tailwind,
 			'tw-animate-css',

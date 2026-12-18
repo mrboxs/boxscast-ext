@@ -1,4 +1,6 @@
 @import './vinyl.css';
+@import '@fontsource/jersey-10/latin-400.css';
+@import './illustrated.css';
 
 .overlay {
 	position: relative;
