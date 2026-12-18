@@ -7,10 +7,15 @@ import {
 	IconMoon,
 	IconGridDots,
 	IconDeviceDesktop,
+	IconPlayerPlay,
+	IconPlayerPause,
 } from '@tabler/icons-react'
-import type { Appearance } from '../../shared/appearance'
+import { illustrated, type Appearance } from '../../shared/appearance'
+import { positionAt } from '../../shared/playback'
+import { Button } from './ui/button'
 import type { Track } from '../../shared/protocol'
 import { NowPlaying } from './overlay/NowPlaying'
+import type { Artwork } from './overlay/use-cover'
 import { Badge } from './ui/badge'
 import { Card, CardHeader, CardTitle, CardAction, CardContent } from './ui/card'
 
@@ -34,6 +39,56 @@ const sample: Track = {
 	updatedAt: 0,
 }
 
+function Sample({
+	appearance,
+	cover,
+}: {
+	appearance: Appearance
+	cover?: Artwork
+}) {
+	const [song, setSong] = useState(() => ({
+		...sample,
+		playing: true,
+		updatedAt: Date.now(),
+	}))
+	useEffect(() => {
+		if (!song.playing) return
+		const timer = setTimeout(
+			() => setSong({ ...song, updatedAt: Date.now(), positionMs: 0 }),
+			song.durationMs - positionAt(song, Date.now())
+		)
+		return () => clearTimeout(timer)
+	}, [song])
+	const label = song.playing ? 'Pause sample' : 'Play sample'
+	return (
+		<>
+			<NowPlaying track={song} cover={cover} appearance={appearance} />
+			<Button
+				className="absolute -bottom-9 left-1/2 -translate-x-1/2"
+				variant="secondary"
+				size="sm"
+				aria-label={label}
+				onClick={() => {
+					const now = Date.now()
+					setSong({
+						...song,
+						playing: !song.playing,
+						positionMs: positionAt(song, now),
+						updatedAt: now,
+					})
+				}}
+			>
+				{song.playing ? (
+					<IconPlayerPause data-icon="inline-start" />
+				) : (
+					<IconPlayerPlay data-icon="inline-start" />
+				)}
+				{label}
+			</Button>
+		</>
+	)
+}
+
 function PauseStatus({ deadline }: { deadline: number }) {
 	const [hidden, setHidden] = useState(() => Date.now() >= deadline)
 	useEffect(() => {
@@ -48,9 +103,11 @@ function PauseStatus({ deadline }: { deadline: number }) {
 }
 
 export function OverlayPreview({
+	cover,
 	track,
 	appearance,
 }: {
+	cover?: Artwork
 	track: Track | null
 	appearance: Appearance
 }) {
@@ -76,14 +133,19 @@ export function OverlayPreview({
 			<CardContent className="flex flex-1 flex-col gap-3">
 				<div
 					data-background={background}
-					className="preview-stage relative isolate grid min-h-40 flex-1 place-items-center overflow-hidden rounded-lg p-3 sm:min-h-52 sm:p-6 lg:min-h-72"
+					className="preview-stage relative isolate grid min-h-40 flex-1 place-items-center overflow-hidden rounded-lg p-3 has-[.illustrated]:min-h-52 sm:min-h-52 sm:p-6 lg:min-h-72"
 				>
 					<div className="relative aspect-[4/1] w-full max-w-[480px] min-w-0 [container-type:inline-size]">
-						<NowPlaying
-							appearance={appearance}
-							track={track ?? sample}
-							sample={!track}
-						/>
+						{!track && illustrated(appearance.theme) ? (
+							<Sample appearance={appearance} cover={cover} />
+						) : (
+							<NowPlaying
+								cover={cover}
+								appearance={appearance}
+								track={track ?? sample}
+								sample={!track}
+							/>
+						)}
 					</div>
 				</div>
 				<div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">

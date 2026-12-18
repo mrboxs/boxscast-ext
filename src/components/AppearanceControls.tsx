@@ -13,7 +13,10 @@ import {
 import {
 	defaults,
 	delays,
-	themes,
+	classic,
+	stickers,
+	pixels,
+	illustrated,
 	type Appearance,
 } from '../../shared/appearance'
 import { Button } from './ui/button'
@@ -30,19 +33,66 @@ import { Switch } from './ui/switch'
 import { NativeSelect, NativeSelectOption } from './ui/native-select'
 import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group'
 import { Separator } from './ui/separator'
+import { lightSwatch } from './overlay/accents'
 
+const families = [
+	{ name: 'Classic', themes: classic },
+	{ name: 'Sticker', themes: stickers },
+	{ name: 'Pixel', themes: pixels },
+]
 const colors = ['#b8f57a', '#ffbc73', '#ff8ca6', '#ae9fff', '#78dfff']
 const hex = /^#?[\da-f]{6}$/i
 
+function Swatches({
+	palette,
+	selected,
+	fromCover = false,
+}: {
+	palette: Array<string>
+	selected: string | null
+	fromCover?: boolean
+}) {
+	return palette.map((color) => (
+		<ToggleGroupItem
+			key={color}
+			value={color}
+			aria-label={fromCover ? 'Pick ' + color : color}
+			className="size-8 rounded-full p-0 @xs/field-group:size-9"
+		>
+			<span
+				className="grid size-7 place-items-center rounded-full ring-1 ring-foreground/10"
+				style={{
+					backgroundColor: color,
+					color: lightSwatch(color) ? 'black' : 'white',
+				}}
+			>
+				{selected?.toLowerCase() === color && <IconCheck />}
+			</span>
+		</ToggleGroupItem>
+	))
+}
+
 export function AppearanceControls({
+	colors: album = [],
 	appearance,
 	edit,
 }: {
+	colors?: Array<string>
 	appearance: Appearance
 	edit: (patch: Partial<Appearance>) => void
 }) {
 	const [input, setInput] = useState<string>()
 	const invalid = input !== undefined && !hex.test(input)
+	const family =
+		families.find((group) =>
+			group.themes.some((name) => name === appearance.theme)
+		) ?? families[0]
+	const special = illustrated(appearance.theme)
+	const selected = appearance.accent === 'original' ? null : appearance.accent
+	function choose(theme: Appearance['theme']) {
+		setInput(undefined)
+		edit({ theme, accent: illustrated(theme) ? appearance.accent : selected })
+	}
 	function accent(value: string | null) {
 		setInput(undefined)
 		edit({ accent: value })
@@ -73,18 +123,40 @@ export function AppearanceControls({
 					<Field>
 						<FieldTitle>Theme</FieldTitle>
 						<ToggleGroup
+							aria-label="Theme family"
+							size="sm"
+							variant="outline"
+							deselectable={false}
+							className="w-full"
+							value={[family.name]}
+							onValueChange={([name]) => {
+								const group = families.find((item) => item.name === name)
+								if (group && group !== family) choose(group.themes[0])
+							}}
+						>
+							{families.map(({ name }) => (
+								<ToggleGroupItem key={name} value={name} className="flex-1">
+									{name}
+								</ToggleGroupItem>
+							))}
+						</ToggleGroup>
+						<ToggleGroup
 							aria-label="Theme"
 							size="sm"
 							spacing={2}
-							className="theme-picker grid grid-cols-3 @[380px]/field-group:grid-cols-5"
+							className={
+								special
+									? 'theme-picker grid w-full grid-cols-2 @[340px]/field-group:grid-cols-4'
+									: 'theme-picker grid w-full grid-cols-3 @[380px]/field-group:grid-cols-5'
+							}
 							deselectable={false}
 							value={[appearance.theme]}
 							onValueChange={([value]) => {
-								const theme = themes.find((t) => t === value)
-								if (theme) edit({ theme })
+								const theme = family.themes.find((t) => t === value)
+								if (theme) choose(theme)
 							}}
 						>
-							{themes.map((theme) => (
+							{family.themes.map((theme) => (
 								<ToggleGroupItem
 									key={theme}
 									value={theme}
@@ -93,6 +165,7 @@ export function AppearanceControls({
 									<span
 										aria-hidden="true"
 										className="theme-sample"
+										data-family={family.name}
 										data-theme={theme}
 									>
 										<span>
@@ -114,31 +187,40 @@ export function AppearanceControls({
 							deselectable={false}
 							value={[appearance.accent?.toLowerCase() ?? 'auto']}
 							onValueChange={([value]) =>
-								accent(value === 'auto' ? null : value)
+								value && accent(value === 'auto' ? null : value)
 							}
 						>
+							{special && (
+								<ToggleGroupItem
+									value="original"
+									variant="outline"
+									className="h-9"
+								>
+									Original
+								</ToggleGroupItem>
+							)}
 							<ToggleGroupItem value="auto" variant="outline" className="h-9">
 								<IconSparkles data-icon="inline-start" />
 								Auto
 							</ToggleGroupItem>
-							{colors.map((color) => (
-								<ToggleGroupItem
-									key={color}
-									value={color}
-									aria-label={color}
-									className="size-8 rounded-full p-0 @xs/field-group:size-9"
-								>
-									<span
-										style={{ backgroundColor: color }}
-										className="grid size-7 place-items-center rounded-full text-neutral-950 ring-1 ring-foreground/10"
-									>
-										{appearance.accent?.toLowerCase() === color && (
-											<IconCheck />
-										)}
-									</span>
-								</ToggleGroupItem>
-							))}
+							<Swatches palette={colors} selected={selected} />
 						</ToggleGroup>
+						{special && album.length > 0 && (
+							<div className="flex flex-wrap items-center justify-between gap-2">
+								<FieldTitle>Pick from cover</FieldTitle>
+								<ToggleGroup
+									aria-label="Pick from cover"
+									spacing={1}
+									deselectable={false}
+									value={[selected?.toLowerCase() ?? '']}
+									onValueChange={([value]) => {
+										if (value) accent(value)
+									}}
+								>
+									<Swatches palette={album} selected={selected} fromCover />
+								</ToggleGroup>
+							</div>
+						)}
 					</Field>
 					<Field data-invalid={invalid}>
 						<div className="flex flex-wrap items-center gap-2">
@@ -148,10 +230,10 @@ export function AppearanceControls({
 							<InputGroup className="w-36">
 								<InputGroupAddon>
 									<label className="relative grid size-6 cursor-pointer place-items-center rounded-md focus-within:ring-2">
-										{appearance.accent ? (
+										{selected ? (
 											<span
 												className="size-5 rounded-md ring-1 ring-foreground/20"
-												style={{ backgroundColor: appearance.accent }}
+												style={{ backgroundColor: selected }}
 											/>
 										) : (
 											<IconColorPicker className="size-4" />
@@ -160,7 +242,7 @@ export function AppearanceControls({
 											type="color"
 											aria-label="Pick custom color"
 											className="absolute inset-0 size-full cursor-pointer opacity-0"
-											value={appearance.accent ?? colors[0]}
+											value={selected ?? colors[0]}
 											onInput={(e) => accent(e.currentTarget.value)}
 										/>
 									</label>
@@ -173,7 +255,7 @@ export function AppearanceControls({
 									placeholder="#RRGGBB"
 									maxLength={7}
 									autoComplete="off"
-									value={input ?? appearance.accent ?? ''}
+									value={input ?? selected ?? ''}
 									onValueChange={(value) => {
 										setInput(value)
 										if (hex.test(value)) {

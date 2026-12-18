@@ -1,5 +1,5 @@
 // Count nearby colors together so small JPEG variations don't split the same hue.
-export function dominantColor(pixels: Uint8ClampedArray) {
+export function coverPalette(pixels: Uint8ClampedArray) {
 	const buckets = new Map<
 		number,
 		{ count: number; r: number; g: number; b: number }
@@ -17,25 +17,41 @@ export function dominantColor(pixels: Uint8ClampedArray) {
 		bin.b += b
 		buckets.set(key, bin)
 	}
-	let best = 0
-	let color = '193 250 119'
-	for (const bin of buckets.values()) {
+	const ranked = Array.from(buckets.values(), (bin) => {
 		const rgb = [bin.r, bin.g, bin.b].map((n) => Math.round(n / bin.count))
 		const chroma = Math.max(...rgb) - Math.min(...rgb)
 		const score = bin.count * (1 + chroma / 40)
-		if (score > best) {
-			color = rgb.join(' ')
-			best = score
+		return { rgb, score }
+	})
+	ranked.sort((a, b) => b.score - a.score)
+	const chosen: Array<Array<number>> = []
+	for (const { rgb } of ranked) {
+		if (
+			chosen.every(
+				(other) => Math.hypot(...rgb.map((value, i) => value - other[i])) > 45
+			)
+		) {
+			chosen.push(rgb)
 		}
+		if (chosen.length === 5) break
 	}
-	return color
+	return chosen.map(
+		(rgb) => '#' + rgb.map((n) => n.toString(16).padStart(2, '0')).join('')
+	)
+}
+
+export function channels(hex: string) {
+	return [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16))
 }
 
 export function sampleCover(image: HTMLImageElement) {
 	const canvas = document.createElement('canvas')
 	canvas.width = canvas.height = 32
 	const context = canvas.getContext('2d')
-	if (!context) return
+	if (!context) return { colors: [], pixel: image.src }
 	context.drawImage(image, 0, 0, 32, 32)
-	return dominantColor(context.getImageData(0, 0, 32, 32).data)
+	return {
+		colors: coverPalette(context.getImageData(0, 0, 32, 32).data),
+		pixel: canvas.toDataURL(),
+	}
 }

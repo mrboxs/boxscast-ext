@@ -46,6 +46,7 @@
 		display: flex;
 		align-items: center;
 		width: 83%;
+		max-height: 90%;
 		padding: 6%;
 		gap: 10%;
 		border-radius: 5px;
@@ -99,5 +100,57 @@
 	}
 	.preview-stage[data-background='Dark'] {
 		background: #101113;
+	}
+	.theme-sample[data-family='Sticker'] > span {
+		border: 2px solid white;
+		border-radius: 12px;
+		gap: 6%;
+		padding: 4%;
+		transform: rotate(-3deg);
+		background: #ffd8dc;
+		color: #8d1d3d;
+	}
+	.theme-sample[data-family='Sticker'] > span::after {
+		content: '';
+		width: 24%;
+		aspect-ratio: 1;
+		background: var(--mascot, #ff5c70);
+		border-radius: 50%;
+		border: 1px solid currentColor;
+	}
+	.theme-sample[data-theme='Matcha'] > span {
+		background: #fff9d9;
+		color: #244f3a;
+		--mascot: #c5ec91;
+	}
+	.theme-sample[data-theme='Space Cat'] > span {
+		background: #322958;
+		color: white;
+		--mascot: #99dcff;
+	}
+	.theme-sample[data-theme='Mixtape'] > span {
+		background: #d0ff3b;
+		color: #161419;
+		--mascot: #ff733f;
+		border-radius: 3px;
+	}
+	.theme-sample[data-theme='Pocket'] > span {
+		background: #b7cf74;
+		color: #243c22;
+		border: 4px solid #dddbe3;
+	}
+	.theme-sample[data-theme='Night Rail'] > span {
+		background: linear-gradient(#151333, #433578 60%, #c46899 80%, #151333);
+		border-radius: 0;
+	}
+	.theme-sample[data-theme='Dungeon'] > span {
+		background: #392c44;
+		color: #ffdf87;
+		border: 2px solid #f2bd5d;
+	}
+	.theme-sample[data-theme='Sunny Farm'] > span {
+		background: linear-gradient(#fff5cc 70%, #9ad658 70% 86%, #a55734 86%);
+		color: #254636;
+		border-radius: 1px;
 	}
 }

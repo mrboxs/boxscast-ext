@@ -1,8 +1,9 @@
 import { afterEach, expect, it, vi } from 'vite-plus/test'
+import { createSync } from '../src/dashboard-sync'
 import route from '../routes/rooms/[id].ws'
 import { retentionMs } from '../server/retention'
 import { digest, token } from '../server/credentials'
-import { defaults } from '../shared/appearance'
+import { defaults, stickers, pixels } from '../shared/appearance'
 import {
 	clientMessage,
 	serverMessage,
@@ -134,6 +135,51 @@ async function fixture() {
 		editor: async () => connect(await ticket(), 2),
 	}
 }
+
+it('syncs illustrated themes and restores the original palette on reconnect', async () => {
+	const f = await fixture()
+	const editor = await f.editor()
+	const viewer = await f.connect(f.viewer, 2)
+	for (const [baseRevision, theme] of [...stickers, ...pixels].entries()) {
+		const config = {
+			schemaVersion: 1,
+			appearance: { ...defaults, theme, accent: 'original', vinyl: true },
+		}
+		await editor.send({
+			...edit,
+			requestId: 'theme-' + baseRevision,
+			baseRevision,
+			config,
+		})
+		expect(viewer.messages.at(-1)).toMatchObject({
+			type: 'config.updated',
+			config,
+		})
+		const reopened = await f.connect(f.viewer, 2)
+		expect(reopened.messages[1]).toMatchObject({
+			type: 'config.snapshot',
+			config,
+		})
+		await reopened.disconnect()
+	}
+	// A V1 dashboard only patches the theme and restores its draft on config.saved.
+	const render = vi.fn<Parameters<typeof createSync>[1]>()
+	const send = vi.fn<Parameters<typeof createSync>[0]>(() => true)
+	const sync = createSync(send, render, vi.fn())
+	for (const event of editor.messages) sync.message(event)
+	sync.edit({ theme: 'Paper' })
+	const before = editor.messages.length
+	sync.retry()
+	await editor.send(send.mock.calls[0][0])
+	for (const event of editor.messages.slice(before)) sync.message(event)
+	sync.dispose()
+	const appearance = { theme: 'Paper', accent: null }
+	expect(viewer.messages.at(-1)).toMatchObject({
+		type: 'config.updated',
+		config: { appearance },
+	})
+	expect(render.mock.lastCall?.[0]).toMatchObject({ appearance })
+})
 
 it('serializes competing writes, acknowledges only the winner and restores a saved default', async () => {
 	const f = await fixture()

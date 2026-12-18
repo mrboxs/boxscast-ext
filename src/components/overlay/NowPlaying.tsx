@@ -1,12 +1,9 @@
-import {
-	useEffect,
-	useState,
-	useSyncExternalStore,
-	type CSSProperties,
-} from 'react'
-import type { Appearance } from '../../../shared/appearance'
+import { useSyncExternalStore, type CSSProperties } from 'react'
+import { illustrated, type Appearance } from '../../../shared/appearance'
+import type { Artwork } from './use-cover'
+import { Illustrated } from './Illustrated'
 import type { Track } from '../../../shared/protocol'
-import { positionAt } from '../../../shared/playback'
+import { usePosition } from './use-position'
 import type { MotionValue } from 'motion/react'
 import { SlidingNumber } from '../ui/sliding-number'
 import { Vinyl } from './Vinyl'
@@ -50,13 +47,7 @@ function Clock({
 }
 
 function Timeline({ track, reduced }: { track: Track; reduced: boolean }) {
-	const [now, setNow] = useState(Date.now)
-	useEffect(() => {
-		if (!track.playing) return
-		const timer = setInterval(() => setNow(Date.now()), 250)
-		return () => clearInterval(timer)
-	}, [track.playing])
-	const position = positionAt(track, now)
+	const position = usePosition(track)
 	const elapsed = Math.floor(position / 1000)
 	const remaining = Math.ceil((track.durationMs - position) / 1000)
 	return (
@@ -81,24 +72,44 @@ function Timeline({ track, reduced }: { track: Track; reduced: boolean }) {
 	)
 }
 
-export function NowPlaying({
-	track,
-	appearance: settings,
-	rotation,
-	sample = false,
-}: {
+type Props = {
 	track: Track
 	appearance: Appearance
 	rotation?: MotionValue<number>
 	sample?: boolean
-}) {
+	cover?: Artwork
+}
+
+export function NowPlaying(props: Props) {
+	const { theme } = props.appearance
+	if (illustrated(theme)) {
+		return (
+			<Illustrated
+				theme={theme}
+				track={props.track}
+				appearance={props.appearance}
+				cover={props.cover}
+				playing={props.track.playing || !!props.sample}
+			/>
+		)
+	}
+	return <Classic {...props} />
+}
+
+function Classic({
+	track,
+	appearance: settings,
+	rotation,
+	sample = false,
+	cover,
+}: Props) {
 	const reduced = useSyncExternalStore(
 		subscribeMotion,
 		() => preference?.matches ?? false,
 		() => false
 	)
 	const playing = track.playing || sample
-	const record = useVinyl(track.artworkId, playing && !!settings.vinyl)
+	const record = useVinyl(track.artworkId, playing && !!settings.vinyl, cover)
 	return (
 		<section
 			className="now-playing"
