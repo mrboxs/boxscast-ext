@@ -36,3 +36,23 @@ Run [BoxscastUsage](../scripts/usage.graphql) in the [Cloudflare GraphQL Analyti
 - Compare the first full day with the forecast at the observed streamer count and playback hours. Pause rollout if errors persist or usage exceeds the expected range. This is a manual check with no scheduled CI jobs.
 
 **Pre-V1 baseline** for the 24 hours ending 16 December 2026 at 18:45 UTC. The Worker recorded 109 requests, 214,234 µs CPU and no errors. Durable Objects recorded 539 raw invocations, four client disconnects, one response stream disconnect, 102 rows read and three written. No CPU, memory or fatal internal errors were reported. Stored bytes had no sample.
+
+## V1 first-day results
+
+The [v1.0.0 release](https://github.com/mrboxs/boxscast-ext/releases/tag/v1.0.0) at `42e0fd5` was monitored from 16 December 2026 at 19:56 UTC inclusive to 17 December at 19:56 UTC exclusive. The window includes subsequent deployments. The latest deployment received 100% of traffic.
+
+| Boxscast metric               |           First 24 hours |
+| ----------------------------- | -----------------------: |
+| Worker requests / errors      |                  301 / 0 |
+| Worker CPU                    |             1,053,098 µs |
+| Durable Object invocations    |                    2,396 |
+| Durable Object CPU / duration | 2,577,379 µs / 4.88 GB-s |
+| Rows read / written           |              1,105 / 240 |
+
+**Forecast comparison.** The 68 HTTP invocations, 141 RPCs and 2,187 inbound hibernation messages give an estimated `68 + 141 + 2,187 / 20 = 318.35` request equivalents. This is 8.9% of the 3,571 first-day requests in the 100-streamer scenario including setup. Actual streamer counts and playback hours were unavailable, so this comparison cannot establish usage per streamer.
+
+**Disconnects.** All 51 Durable Object error records were disconnects (46 client and five response stream). There were no CPU limit, memory limit or fatal internal errors.
+
+**Cleanup.** The 15-minute schedule was active. Worker Analytics recorded 95 successful cron runs and no failed runs. The only missing slot was 17 December at 17:30 UTC. All 96 scheduled minutes had a successful RPC, but the aggregate data cannot confirm that cleanup ran in the missing slot. Check for recurring gaps in the next review.
+
+**Data limits.** Storage returned no sample. The periodic inbound counter reported zero, so the estimate uses the invocation breakdown above. Open sockets can delay reporting. The account recorded 1,267 Worker requests across projects. Billable usage for this window was unavailable.
