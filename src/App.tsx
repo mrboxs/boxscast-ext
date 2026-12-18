@@ -8,9 +8,10 @@ import {
 } from 'motion/react'
 import { BrandLogo } from './components/BrandLogo'
 import { NowPlaying } from './components/overlay/NowPlaying'
+import { useCover } from './components/overlay/use-cover'
 import './components/overlay/overlay.css'
 import { createOverlayState } from './overlay-state'
-import { defaults } from '../shared/appearance'
+import { defaults, pixels, stickers } from '../shared/appearance'
 import type { Track } from '../shared/protocol'
 import { startPairing } from './dashboard-session'
 
@@ -34,6 +35,7 @@ function OverlayPage() {
 	const rotation = useMotionValue(0)
 	const [appearance, setAppearance] = useState(defaults)
 	const [track, setTrack] = useState<Track | null>(null)
+	const cover = useCover(track?.artworkId)
 	useEffect(() => {
 		const id = /^\/overlay\/([a-f0-9-]{36})$/.exec(location.pathname)?.[1]
 		const token = location.hash.slice(1)
@@ -53,6 +55,8 @@ function OverlayPage() {
 		}
 	}, [])
 	if (location.pathname.startsWith('/overlay/')) {
+		const sticker = stickers.some((name) => name === appearance.theme)
+		const pixel = pixels.some((name) => name === appearance.theme)
 		return (
 			<MotionConfig reducedMotion="user">
 				<div className="overlay">
@@ -63,10 +67,17 @@ function OverlayPage() {
 								key="now-playing"
 								initial={{ opacity: 0, y: 8 }}
 								animate={{ opacity: 1, y: 0 }}
-								exit={{ opacity: 0, y: -6 }}
+								exit={
+									sticker
+										? { opacity: 0, scale: 0.78, rotate: -3 }
+										: pixel
+											? { opacity: 0, scaleY: 0 }
+											: { opacity: 0, y: -6 }
+								}
 								transition={{ duration: 0.24, ease: 'easeOut' }}
 							>
 								<NowPlaying
+									cover={cover}
 									track={track}
 									appearance={appearance}
 									rotation={rotation}

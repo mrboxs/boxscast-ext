@@ -12,7 +12,7 @@ import {
 	readConfig,
 	saveConfig,
 } from '../../server/room-config'
-import { defaults, type Appearance } from '../../shared/appearance'
+import { defaults, illustrated, type Appearance } from '../../shared/appearance'
 import {
 	exchange,
 	grantAccess,
@@ -234,13 +234,15 @@ async function presence(
 
 async function broadcastConfig(
 	source: RoomSource,
-	update: Extract<ServerMessage, { type: 'config.updated' }>
+	update: Extract<ServerMessage, { type: 'config.updated' }>,
+	deferFor?: string
 ) {
 	const current = currentPublisher(source.room)
 	await forEachSubscriber(source, async (client, state) => {
 		// Cache committed appearance in hibernating sockets for legacy playback.
 		state.savedAppearance = update.config.appearance
 		client.setState(state)
+		if (client.id === deferFor) return
 		if (state.protocol === 2) await client.send(update)
 		else if (
 			current?.track &&
@@ -571,6 +573,10 @@ export default defineRoom({
 			}
 			connection.setState(state)
 			const { requestId } = event
+			const { appearance } = event.config
+			const normalized =
+				appearance.accent === 'original' && !illustrated(appearance.theme)
+			if (normalized) event.config.appearance = { ...appearance, accent: null }
 			let result
 			try {
 				result = await saveConfig(storage, state.sessionDigest, event)
@@ -585,7 +591,7 @@ export default defineRoom({
 			if (result.type === 'config.conflict') {
 				return connection.send({ ...result, requestId })
 			}
-			await broadcastConfig(ctx, result)
+			await broadcastConfig(ctx, result, normalized ? connection.id : undefined)
 			if (
 				peer(connection.state)?.role === 'editor' &&
 				state.expiresAt > Date.now()
@@ -595,6 +601,8 @@ export default defineRoom({
 					requestId,
 					revision: result.revision,
 				})
+				// V1 restores the submitted draft on acknowledgement. Send Auto last.
+				if (normalized) await connection.send(result)
 			}
 			return
 		}

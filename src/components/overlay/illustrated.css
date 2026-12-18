@@ -1,0 +1,232 @@
+.illustrated {
+	position: absolute;
+	inset: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+	stroke-linejoin: round;
+	stroke-linecap: round;
+	font-family: 'Inter Variable', sans-serif;
+}
+.illustrated .record,
+.illustrated .jacket {
+	transition:
+		transform 0.32s cubic-bezier(0.3, 0.05, 0.2, 1),
+		opacity 0.21s;
+}
+.illustrated .spin {
+	animation: spin-vinyl 5s linear infinite;
+	transform-origin: 0 0;
+}
+.illustrated .bob {
+	animation: float-mascot 1.9s ease-in-out infinite alternate;
+}
+.illustrated .twinkle {
+	animation: twinkle 1.3s ease-in-out infinite alternate;
+}
+.illustrated .hop {
+	animation: bunny-hop 1.35s steps(4) infinite;
+}
+.illustrated .pulse,
+.illustrated .rock {
+	transform-origin: center;
+	transform-box: fill-box;
+}
+.illustrated .pulse {
+	animation: pixel-pulse 1s steps(3) infinite;
+}
+.illustrated .rock {
+	animation: rock-sticker 1.2s ease-in-out infinite alternate;
+}
+.illustrated .eq {
+	transform-box: fill-box;
+	transform-origin: center bottom;
+	animation: pocket-level 0.57s steps(4) infinite alternate;
+}
+.illustrated[data-playing='false'] :is(.spin, .bob, .twinkle, .rock) {
+	animation-play-state: paused;
+}
+.illustrated .song-name,
+.illustrated .artist-name {
+	line-height: 1.2;
+	color: var(--title);
+	letter-spacing: -1px;
+	font-weight: 900;
+	font-size: var(--size, 30px);
+}
+.illustrated .artist-name {
+	color: var(--artist);
+	font-size: var(--small, 17px);
+	font-weight: 600;
+	letter-spacing: normal;
+}
+.illustrated[data-theme='Berry Pop'] {
+	--title: var(--deep, #bd2146);
+	--artist: var(--ink, #6b2038);
+}
+.illustrated:is([data-theme='Berry Pop'], [data-theme='Space Cat']) .song-name {
+	paint-order: stroke fill;
+	-webkit-text-stroke: 4px var(--outline, white);
+	letter-spacing: -1.3px;
+}
+.illustrated[data-theme='Space Cat'] {
+	--title: white;
+	--artist: var(--pale, #e3d8ff);
+	--outline: #171330;
+}
+.illustrated[data-theme='Mixtape'] {
+	--title: #161419;
+	--artist: #161419;
+	--small: 15px;
+	text-transform: uppercase;
+}
+.illustrated[data-theme='Mixtape'] .song-name {
+	font-style: italic;
+	letter-spacing: -1.65px;
+	--size: 28px;
+}
+.illustrated[data-theme='Mixtape'] .artist-name {
+	font-weight: 850;
+	letter-spacing: 0.5px;
+	--small: 14px;
+}
+.illustrated[data-theme='Matcha'] {
+	--title: var(--ink, #244f3a);
+	--artist: var(--shade, #48633a);
+}
+.illustrated[data-theme='Matcha'] .song-name {
+	font-family: Georgia, serif;
+	font-style: italic;
+	font-weight: 800;
+	letter-spacing: -0.7px;
+}
+.illustrated[data-family='pixel'] {
+	font-family: 'Jersey 10', 'Inter Variable', sans-serif;
+	shape-rendering: crispEdges;
+	--size: 37px;
+	--small: 24px;
+	text-transform: uppercase;
+}
+.illustrated[data-family='pixel'] :is(.song-name, .artist-name) {
+	font-weight: 400;
+	line-height: 1;
+	letter-spacing: 1.7px;
+}
+.illustrated[data-family='pixel'] .spin {
+	animation-timing-function: steps(32);
+}
+.illustrated[data-theme='Pocket'] {
+	--title: #243c22;
+	--artist: #243c22;
+	--size: 31px;
+	--small: 20px;
+}
+.illustrated[data-theme='Pocket'] image {
+	filter: grayscale(1) sepia(1) hue-rotate(28deg);
+	mix-blend-mode: multiply;
+}
+.illustrated[data-theme='Night Rail'] {
+	--title: var(--pale, #fff2c7);
+	--artist: #fff0fe;
+	text-shadow: 0 2px #151333;
+}
+.illustrated[data-theme='Dungeon'] {
+	--title: var(--bright, #ffdf87);
+	--artist: #fbe1c7;
+	text-shadow: 0 2px #201625;
+}
+.illustrated[data-theme='Sunny Farm'] {
+	--title: var(--ink, #254636);
+	--artist: var(--shade, #435431);
+}
+.illustrated[data-theme='Sunny Farm'] .artist-name {
+	--small: 21px;
+}
+.illustrated .cover-swap,
+.illustrated .track-labels {
+	transform-box: fill-box;
+	transform-origin: center;
+	animation: sticker-pop 0.32s ease-out;
+}
+.illustrated[data-family='pixel'] :is(.cover-swap, .track-labels) {
+	animation: pixel-wipe 0.4s steps(13);
+}
+@keyframes spin-vinyl {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@keyframes float-mascot {
+	from {
+		transform: translateY(1px);
+	}
+	to {
+		transform: translateY(-3px);
+	}
+}
+@keyframes twinkle {
+	from {
+		opacity: 1;
+	}
+	to {
+		opacity: 0.43;
+	}
+}
+@keyframes bunny-hop {
+	0%,
+	65%,
+	100% {
+		transform: translateY(0);
+	}
+	81% {
+		transform: translateY(-7px);
+	}
+}
+@keyframes pocket-level {
+	from {
+		transform: scaleY(0.25);
+	}
+	to {
+		transform: scaleY(1);
+	}
+}
+@keyframes pixel-pulse {
+	0%,
+	100% {
+		transform: scale(0.95);
+	}
+	30% {
+		transform: scale(1.09);
+	}
+}
+@keyframes rock-sticker {
+	from {
+		transform: rotate(-5deg);
+	}
+	to {
+		transform: rotate(5deg);
+	}
+}
+@keyframes sticker-pop {
+	from {
+		opacity: 0;
+		transform: scale(0.76) rotate(-4deg);
+	}
+	70% {
+		transform: scale(1.04);
+	}
+}
+@keyframes pixel-wipe {
+	from {
+		clip-path: inset(0 100% 0 0);
+	}
+	to {
+		clip-path: inset(0);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.illustrated * {
+		animation: none !important;
+		transition: none !important;
+	}
+}

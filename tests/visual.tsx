@@ -13,7 +13,7 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { NowPlaying } from '../src/components/overlay/NowPlaying'
-import { defaults, themes } from '../shared/appearance'
+import { defaults, themes, illustrated } from '../shared/appearance'
 
 const assets = resolve('dist/client/assets')
 const styles = readdirSync(assets)
@@ -23,26 +23,41 @@ const styles = readdirSync(assets)
 	.replaceAll('/assets/', pathToFileURL(assets).href + '/')
 if (!styles.includes('.now-playing')) throw new Error('Run vp run build first')
 
+const sample =
+	'data:image/svg+xml;base64,' +
+	readFileSync('src/components/overlay/record-cover.svg').toString('base64')
 const cards = themes.map((theme) => (
 	<div className="overlay" key={theme}>
 		<NowPlaying
+			cover={{
+				src: sample,
+				pixel: sample,
+				colors: ['#201e45'],
+				color: '32 30 69',
+			}}
+			sample={illustrated(theme)}
 			track={{
 				id: 'spotify:track:fixture',
-				title: 'Signal',
-				artist: 'Example Artist',
+				title: illustrated(theme) ? 'Midnight Lights' : 'Signal',
+				artist: illustrated(theme) ? 'The Moonlit Hours' : 'Example Artist',
 				durationMs: 180000,
 				positionMs: 45000,
 				updatedAt: 0,
 				playing: false,
 			}}
-			appearance={{ ...defaults, theme, accent: '#78dfff' }}
+			appearance={{
+				...defaults,
+				theme,
+				vinyl: illustrated(theme),
+				accent: illustrated(theme) ? 'original' : '#78dfff',
+			}}
 		/>
 	</div>
 ))
 const html =
 	'<!doctype html><meta charset="utf-8"><style>' +
 	styles +
-	'</style>' +
+	'.illustrated *{animation:none!important}</style>' +
 	renderToStaticMarkup(<>{cards}</>)
 const temp = mkdtempSync(join(tmpdir(), 'boxscast-'))
 const baseline = 'tests/overlay-themes.png'
