@@ -38,6 +38,14 @@ export const defaults: Appearance = {
 }
 
 export function isAppearance(value: unknown): value is Appearance {
+	return (
+		isEditorAppearance(value) &&
+		(value.accent !== 'original' || illustrated(value.theme))
+	)
+}
+
+// V1 editors can carry an illustrated palette over to a Classic theme.
+export function isEditorAppearance(value: unknown): value is Appearance {
 	if (!value || typeof value !== 'object') return false
 	const appearance = value as Partial<Appearance>
 	return (
@@ -45,9 +53,7 @@ export function isAppearance(value: unknown): value is Appearance {
 		(!('vinyl' in appearance) || typeof appearance.vinyl === 'boolean') &&
 		themes.some((theme) => theme === appearance.theme) &&
 		(appearance.accent === null ||
-			(appearance.accent === 'original' &&
-				appearance.theme !== undefined &&
-				illustrated(appearance.theme)) ||
+			appearance.accent === 'original' ||
 			(typeof appearance.accent === 'string' &&
 				/^#[a-f\d]{6}$/i.test(appearance.accent))) &&
 		typeof appearance.artwork === 'boolean' &&

@@ -1,7 +1,7 @@
 import { expect, it } from 'vite-plus/test'
 import { artworkId } from '../extension/artwork'
 import { playback } from '../shared/protocol'
-import { coverPalette, channels } from '../src/components/overlay/palette'
+import { coverPalette } from '../src/components/overlay/palette'
 import { accentColors, lightSwatch } from '../src/components/overlay/accents'
 
 const id = 'ab67616d0000b273b46f74097655d7f353caab14'
@@ -26,7 +26,6 @@ it('groups close cover colors and ignores transparent pixels', () => {
 	const pixels = new Uint8ClampedArray([
 		200, 30, 20, 255, 202, 28, 20, 255, 20, 10, 240, 255, 20, 10, 240, 0,
 	])
-	expect(channels(coverPalette(pixels)[0]).join(' ')).toBe('201 29 20')
 	expect(coverPalette(pixels)).toEqual(['#c91d14', '#140af0'])
 })
 

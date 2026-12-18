@@ -356,6 +356,7 @@ function StickerCover({ layout, edge }: { layout: Layout; edge: string }) {
 					</clipPath>
 					{cover && (
 						<image
+							crossOrigin="anonymous"
 							clipPath={`url(#${id})`}
 							x="-43"
 							y="-43"
@@ -386,7 +387,14 @@ function StickerCover({ layout, edge }: { layout: Layout; edge: string }) {
 							strokeWidth="5"
 						/>
 						{cover && (
-							<image x="16" y="17" width="86" height="86" href={cover.src} />
+							<image
+								crossOrigin="anonymous"
+								x="16"
+								y="17"
+								width="86"
+								height="86"
+								href={cover.src}
+							/>
 						)}
 						<rect
 							x="16"
