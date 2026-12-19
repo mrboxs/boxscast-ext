@@ -10,8 +10,7 @@
 			"@/*": ["./src/*"],
 			"@schema": ["./db/schema.ts"],
 			"@schema/*": ["./db/schema/*"],
-			"void/db": ["./.void/db.d.ts"],
-			"void/routes": ["./.void/routes.d.ts"]
+			"void/db": ["./.void/db.d.ts"]
 		},
 		"types": ["void/env"]
 	}

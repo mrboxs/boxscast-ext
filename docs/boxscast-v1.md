@@ -10,8 +10,16 @@ One room connects Spotify, the browser dashboard and OBS. The dashboard saves ap
 | -------------------------------------------- | --------------------------------------------------------------------------------- |
 | [Spicetify publisher](../extension/index.ts) | Remembers opt-in per server, shares eligible music tracks and starts pairing.     |
 | [Dashboard](../src/Dashboard.tsx)            | Edits appearance, previews playback and manages viewer URLs and browser sessions. |
-| [Room](../routes/rooms/%5Bid%5D.ws.ts)       | Authenticates peers, stores configuration and broadcasts playback and appearance. |
-| [OBS viewer](../src/App.tsx)                 | Renders the overlay and advances progress locally. Viewer access is read-only.    |
+| [Room](../server/room.ts)                    | Authenticates peers, stores configuration and broadcasts playback and appearance. |
+| [OBS viewer](../src/routes/overlay.$id.tsx)  | Renders the overlay and advances progress locally. Viewer access is read-only.    |
+
+## Web routes and Worker
+
+[TanStack Start](https://void.cloud/integrations/frameworks/tanstack-start) serves pages and HTTP endpoints from [src/routes](../src/routes). The home page and transparent overlay shell render on the server. The dashboard starts pairing in the browser before rendering, and the overlay reads the viewer token in the browser. Both credentials arrive in URL fragments. Run `vp run dev` after adding or renaming routes and commit the generated `src/routeTree.gen.ts` with the changes.
+
+The [Worker](../server/worker.ts) checks the origin, room ID and rate limit before forwarding a WebSocket upgrade to the [Cloudflare Durable Object](../server/room-object.ts). The [extension, dashboard and overlay](../shared/connection.ts) use the browser WebSocket API. The object validates messages against the [shared schemas](../shared/protocol.ts) and uses the [Hibernation API](https://developers.cloudflare.com/durable-objects/best-practices/websockets/) to keep connection state across idle periods.
+
+HTTP handlers and the [Void cleanup cron](../crons/rooms.ts) use [typed RPC](../server/room-stub.ts) to reach the same objects. Keep the `RoomsIdWs` binding, `void-ws-v1` SQLite migration and `id=<uuid>` instance names stable. The expiry index uses `id=room-expiry` and is only accessible over RPC.
 
 ## Playback
 
@@ -29,7 +37,7 @@ The [dashboard sync logic](../src/dashboard-sync.ts) groups edits over 150 ms an
 
 ## Pairing and URL recovery
 
-1. The publisher requests a [single-use grant](../server/pairing.ts) valid for 60 seconds. The dashboard removes it from browser history and exchanges it through the [editor API](../routes/api/editor/%5Bid%5D.ts). The publisher credential stays in Spotify.
+1. The publisher requests a [single-use grant](../server/pairing.ts) valid for 60 seconds. The dashboard removes it from browser history and exchanges it through the [editor API](../src/routes/api.editor.$id.ts). The publisher credential stays in Spotify.
 2. A room-scoped HttpOnly cookie lasts 30 days. Pairing a fifth browser revokes the oldest session. Each editor socket uses a single-use 30-second ticket. Signing out revokes access.
 3. A paired editor can copy or reset the OBS URL while Spotify is offline. The room uses a digest for viewer authentication and an [encrypted copy](../server/viewer.ts) for recovery. A confirmed reset revokes the previous URL.
 

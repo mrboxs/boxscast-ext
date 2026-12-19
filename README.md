@@ -109,4 +109,4 @@ spicetify apply
 
 ## License
 
-Boxscast is [MIT licensed](LICENSE) and independent of Spotify and OBS. The extension includes the Void license notice. See **Licenses** in the dashboard for web dependencies. Third-party software, fonts, album art and music retain their respective licenses and rights.
+Boxscast is [MIT licensed](LICENSE) and independent of Spotify and OBS. See **Licenses** in the dashboard for web dependencies. Third-party software, fonts, album art and music retain their respective licenses and rights.

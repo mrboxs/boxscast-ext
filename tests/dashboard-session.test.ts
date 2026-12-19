@@ -16,11 +16,11 @@ it('strips the pairing fragment before exchange and reloads using only the cooki
 		return Promise.resolve(new Response('{}'))
 	})
 	vi.stubGlobal('location', location)
-	vi.stubGlobal('history', { replaceState })
+	vi.stubGlobal('history', { replaceState, state: { key: 'page' } })
 	vi.stubGlobal('fetch', send)
-	expect(await startPairing()).toBe(id)
-	expect(replaceState).toHaveBeenCalledWith(null, '', pathname)
-	expect(await startPairing()).toBe(id)
+	expect(await startPairing(id)).toBe(id)
+	expect(replaceState).toHaveBeenCalledWith({ key: 'page' }, '', pathname)
+	expect(await startPairing(id)).toBe(id)
 	expect(send).toHaveBeenCalledExactlyOnceWith(
 		'/api/editor/' + id,
 		expect.objectContaining({
@@ -43,11 +43,12 @@ it.each([
 	[401, 'expired'],
 	[503, 'failed'],
 ] as const)('distinguishes a %i pairing response', async (status, result) => {
+	const id = crypto.randomUUID()
 	vi.stubGlobal('location', {
-		pathname: '/dashboard/' + crypto.randomUUID(),
+		pathname: '/dashboard/' + id,
 		hash: '#grant',
 	})
 	vi.stubGlobal('history', { replaceState: vi.fn() })
 	vi.stubGlobal('fetch', () => Promise.resolve(new Response(null, { status })))
-	expect(await startPairing()).toBe(result)
+	expect(await startPairing(id)).toBe(result)
 })

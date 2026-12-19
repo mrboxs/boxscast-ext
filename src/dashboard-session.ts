@@ -14,11 +14,10 @@ export function post(
 }
 
 // Remove the grant before loading the dashboard chunk or replaying effects.
-export function startPairing() {
-	const id = /^\/dashboard\/([a-f0-9-]{36})$/.exec(location.pathname)?.[1]
+export function startPairing(id?: string) {
 	const grant = location.hash.slice(1)
-	if (grant) history.replaceState(null, '', location.pathname)
-	if (!id) return Promise.resolve(null)
+	if (grant) history.replaceState(history.state, '', location.pathname)
+	if (!id || !/^[a-f0-9-]{36}$/.test(id)) return Promise.resolve(null)
 	if (!grant) return Promise.resolve(id)
 	return post(id, { action: 'pair', grant }).then(
 		(response) =>

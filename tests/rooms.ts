@@ -49,6 +49,7 @@ async function join(id: string, token?: string, protocol?: 2) {
 	if (token) send({ type: 'auth', token, protocol })
 	return {
 		send,
+		sendRaw: (data: string) => socket.send(data),
 		close: () => socket.close(),
 		async expectClose(code: number) {
 			const event: unknown = (await closed)[0]
@@ -63,7 +64,30 @@ async function join(id: string, token?: string, protocol?: 2) {
 	}
 }
 
+async function checkWebRoutes() {
+	const id = crypto.randomUUID()
+	for (const path of [
+		'/',
+		'/dashboard',
+		'/dashboard/' + id,
+		'/overlay/' + id,
+	]) {
+		const response = await fetch(origin + path)
+		assert.equal(response.status, 200, path)
+		const html = await response.text()
+		assert.match(html, /name="referrer" content="no-referrer"/)
+		if (path === '/') assert.match(html, /Preview themes/)
+		if (path.startsWith('/overlay/')) assert.match(html, /class="overlay"/)
+	}
+	const policy = await fetch(origin + '/privacy')
+	assert.match(await policy.text(), /Boxscast privacy policy/)
+	const licenses = await fetch(origin + '/licenses')
+	assert.match(await licenses.text(), /Bundled JavaScript licenses/)
+	assert.equal((await fetch(origin + '/missing-page')).status, 404)
+}
+
 try {
+	if (local) await checkWebRoutes()
 	const denied = await fetch(origin + '/api/sessions', {
 		method: 'POST',
 		headers: { Origin: 'https://example.invalid' },
@@ -72,6 +96,15 @@ try {
 	const a = await create()
 	const b = await create()
 	assert.notEqual(a.id, b.id)
+	if (local) {
+		assert.equal((await fetch(origin + '/rooms/' + a.id)).status, 426)
+		const malformed = await join(a.id)
+		malformed.sendRaw('{')
+		await malformed.expectClose(1007)
+		const invalid = await join(a.id)
+		invalid.send({ type: 'auth', token: 'too short' })
+		await invalid.expectClose(1007)
+	}
 	// A viewer can join before Spotify starts but cannot reset the URL.
 	const early = await join(a.id, a.viewerToken)
 	assert.deepEqual(await early.next(), { type: 'ready', role: 'viewer' })

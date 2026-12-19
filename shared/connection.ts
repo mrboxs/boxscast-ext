@@ -1,7 +1,6 @@
 import type { ConfigUpdate } from './config'
 import type { Appearance } from './appearance'
-import { connect } from 'void/ws'
-import type { ServerMessage, Track } from './protocol'
+import type { ClientMessage, ServerMessage, Track } from './protocol'
 
 type Options = (
 	| { role: 'publisher' | 'viewer'; token: string }
@@ -23,13 +22,16 @@ export function joinRoom(options: Options) {
 	let attempts = 0
 	let sequence = 0
 	let timer: ReturnType<typeof setTimeout>
-	const create = () =>
-		connect('/rooms/[id]', {
-			params: { id: options.id },
-			baseURL: options.origin,
-			reconnect: false,
-		})
-	let socket: ReturnType<typeof create> | undefined
+	const url = new URL(
+		'/rooms/' + encodeURIComponent(options.id),
+		options.origin
+	)
+	url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+	let socket: WebSocket | undefined
+
+	function send(message: ClientMessage) {
+		if (socket?.readyState === 1) socket.send(JSON.stringify(message))
+	}
 
 	function stop() {
 		stopped = true
@@ -72,7 +74,7 @@ export function joinRoom(options: Options) {
 	function open() {
 		if (stopped) return
 		try {
-			socket = create()
+			socket = new WebSocket(url.href)
 		} catch {
 			disconnect()
 			return
@@ -90,7 +92,7 @@ export function joinRoom(options: Options) {
 					client.close(4401, 'Pair again')
 					return
 				}
-				client.send({
+				send({
 					type: 'auth',
 					token,
 					protocol: 2,
@@ -99,9 +101,25 @@ export function joinRoom(options: Options) {
 				if (client === socket) disconnect()
 			}
 		}
-		client.on('open', () => void authenticate())
-		client.on('message', (event) => {
-			if (client !== socket) return
+		client.addEventListener('open', () => void authenticate())
+		client.addEventListener('message', ({ data }: MessageEvent<unknown>) => {
+			if (client !== socket || typeof data !== 'string') return
+			let value: unknown
+			try {
+				// The room validates outbound messages before sending them.
+				value = JSON.parse(data)
+			} catch {
+				return
+			}
+			if (
+				!value ||
+				typeof value !== 'object' ||
+				!('type' in value) ||
+				typeof value.type !== 'string'
+			) {
+				return
+			}
+			const event = value as ServerMessage
 			if (event.type === 'ready') {
 				if (
 					event.role !== options.role ||
@@ -118,7 +136,7 @@ export function joinRoom(options: Options) {
 			}
 			if (ready) options.message(event)
 		})
-		client.on('close', ({ code, reason }) => {
+		client.addEventListener('close', ({ code, reason }) => {
 			if (client === socket) disconnect(code, reason)
 		})
 	}
@@ -128,11 +146,11 @@ export function joinRoom(options: Options) {
 	return {
 		reconnect: offline,
 		migrate(viewerToken: string, appearance?: Appearance) {
-			if (ready) socket?.send({ type: 'migrate', viewerToken, appearance })
+			if (ready) send({ type: 'migrate', viewerToken, appearance })
 		},
 		publish(track: Track | null) {
 			if (ready) {
-				socket?.send({
+				send({
 					type: 'playback',
 					sequence: ++sequence,
 					track,
@@ -140,11 +158,11 @@ export function joinRoom(options: Options) {
 			}
 		},
 		save(update: ConfigUpdate) {
-			if (ready) socket?.send(update)
+			if (ready) send(update)
 			return ready
 		},
 		pair(viewerToken: string) {
-			if (ready) socket?.send({ type: 'pair', viewerToken })
+			if (ready) send({ type: 'pair', viewerToken })
 			return ready
 		},
 		close() {

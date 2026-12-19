@@ -1,5 +1,5 @@
-import { defineHandler } from 'void'
-import policy from '../PRIVACY.md?raw'
+import { createFileRoute } from '@tanstack/react-router'
+import policy from '../../PRIVACY.md?raw'
 
 // The policy uses only headings, paragraphs and plain HTTPS links.
 const content = policy
@@ -21,8 +21,12 @@ const content = policy
 	})
 	.join('\n')
 
-export const GET = defineHandler((c) =>
-	c.html(`<!doctype html>
+export const Route = createFileRoute('/privacy')({
+	server: {
+		handlers: {
+			GET: () =>
+				new Response(
+					`<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -39,5 +43,9 @@ a { text-underline-offset: .18em }
 </style>
 </head>
 <body><main>${content}</main></body>
-</html>`)
-)
+</html>`,
+					{ headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+				),
+		},
+	},
+})

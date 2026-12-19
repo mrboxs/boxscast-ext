@@ -2,8 +2,13 @@
 import { defineConfig } from 'void/config'
 
 export default defineConfig({
-	routing: { notFound: 'single-page-application' },
 	cloudflare: {
+		main: './server/worker.ts',
+		// Keep the original SQLite namespace and migration history.
+		durable_objects: {
+			bindings: [{ name: 'RoomsIdWs', class_name: 'RoomsIdWs' }],
+		},
+		migrations: [{ tag: 'void-ws-v1', new_sqlite_classes: ['RoomsIdWs'] }],
 		workers_dev: true,
 		preview_urls: true,
 		routes: [],

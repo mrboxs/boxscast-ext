@@ -1,13 +1,10 @@
-import { getRoom } from 'void/ws/server'
+import { getRoom } from '../server/room-stub'
 import sweep from '../crons/rooms'
 import { expect, it, vi } from 'vite-plus/test'
-import room from '../routes/rooms/[id].ws'
+import { actions } from '../server/room'
 import { retentionMs } from '../server/retention'
 
-vi.mock('void/ws/server', () => ({ getRoom: vi.fn() }))
-
-const actions = room.actions
-if (!actions) throw new Error('Missing room actions')
+vi.mock('../server/room-stub', () => ({ getRoom: vi.fn() }))
 
 function fixture(
 	deadline: number | undefined,
@@ -20,7 +17,7 @@ function fixture(
 		room: {
 			getConnections: () => (role ? [{ state: { role, expiresAt } }] : []),
 		},
-	} as unknown as Parameters<NonNullable<typeof room.actions>['expire']>[0]
+	} as unknown as Parameters<(typeof actions)['expire']>[0]
 	return { context, deleteAll }
 }
 
@@ -62,7 +59,10 @@ it('finishes successful room and editor checks when one cleanup RPC fails', asyn
 	const expireEditors = () => Promise.resolve(500)
 	const get = vi.mocked(getRoom)
 	get.mockReturnValue({
-		actions: { due, finish, expire, expireEditors },
+		due,
+		finish,
+		expire,
+		expireEditors,
 	})
 	const args = [{ scheduledTime: 100 }, {}, {}] as unknown as Parameters<
 		typeof sweep

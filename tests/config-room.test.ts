@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vite-plus/test'
 import { createSync } from '../src/dashboard-sync'
-import route from '../routes/rooms/[id].ws'
+import * as route from '../server/room'
 import { retentionMs } from '../server/retention'
 import { digest, token } from '../server/credentials'
 import { defaults, stickers, pixels } from '../shared/appearance'
@@ -13,11 +13,11 @@ import {
 const schedule = vi.hoisted(() =>
 	vi.fn<(id: string, at: number) => Promise<void>>()
 )
-vi.mock('void/ws/server', () => ({
-	getRoom: () => ({ actions: { schedule } }),
+vi.mock('../server/room-stub', () => ({
+	getRoom: () => ({ schedule }),
 }))
 
-type Context = Parameters<NonNullable<typeof route.onMessage>>[0]
+type Context = Parameters<typeof route.onMessage>[0]
 afterEach(() => {
 	vi.useRealTimers()
 	schedule.mockReset()
@@ -92,12 +92,11 @@ async function fixture() {
 			connection,
 			storage,
 			params: { id: 'test' },
-			request: new Request('https://example.test'),
 			env: { BOXSCAST_RECOVERY_KEY_V1: 'ab'.repeat(32) },
 		} as unknown as Context
 		const send = (value: unknown) =>
-			route.onMessage?.(context, clientMessage.parse(value))
-		await route.onConnect?.(context)
+			route.onMessage(context, clientMessage.parse(value))
+		route.onConnect(context, new Request('https://example.test'))
 		await send({ type: 'auth', token: credential, protocol })
 		return {
 			context,
@@ -106,12 +105,12 @@ async function fixture() {
 			close,
 			disconnect: () => {
 				close()
-				return route.onClose?.(context)
+				return route.onClose(context)
 			},
 		}
 	}
 	const ticket = async (sessionDigest = session) => {
-		const value: unknown = await route.actions?.editorTicket(
+		const value: unknown = await route.actions.editorTicket(
 			{ storage } as unknown as Context,
 			sessionDigest
 		)
@@ -120,10 +119,7 @@ async function fixture() {
 	}
 	return {
 		expire: () =>
-			route.actions?.expire(
-				{ room, storage } as unknown as Context,
-				Date.now()
-			),
+			route.actions.expire({ room, storage } as unknown as Context, Date.now()),
 		session,
 		records,
 		storage,
@@ -458,7 +454,7 @@ async function pairing() {
 	const publisher = await f.connect(f.publisher)
 	const ctx = publisher.context
 	const actions = route.actions
-	if (!actions) throw new Error('Missing actions')
+
 	async function grant(viewerToken = f.viewer) {
 		await publisher.send({ type: 'pair', viewerToken })
 		const event = publisher.messages.at(-1)
@@ -601,7 +597,7 @@ it('imports local settings and the existing OBS URL once, even if the acknowledg
 		revision: 1,
 		config: edit.config,
 	})
-	expect(await route.actions?.copyViewer(owner.context, f.session)).toBe(
+	expect(await route.actions.copyViewer(owner.context, f.session)).toBe(
 		f.viewer
 	)
 	const retry = await f.connect(f.publisher, 2)
@@ -631,7 +627,7 @@ it('keeps explicitly saved defaults when an editor saves during import', async (
 	])
 	expect(owner.messages.at(-1)).toEqual({ type: 'migrated' })
 	expect(f.records.get('overlayConfig')).toMatchObject({ revision: 1, config })
-	expect(await route.actions?.copyViewer(owner.context, f.session)).toBeNull()
+	expect(await route.actions.copyViewer(owner.context, f.session)).toBeNull()
 })
 
 it('finishes migration without inventing a saved preference and rejects non-publisher imports', async () => {

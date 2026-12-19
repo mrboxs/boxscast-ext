@@ -30,7 +30,6 @@
 		"shared",
 		"server",
 		"src",
-		"routes",
 		"crons",
 		"db",
 		".void/*.d.ts"

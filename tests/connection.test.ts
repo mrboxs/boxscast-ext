@@ -120,3 +120,19 @@ it('requests a new editor ticket after each reconnect', async () => {
 	expect(sockets).toHaveLength(2)
 	room.close()
 })
+
+it('ignores malformed frames and skips sends on a closing socket', () => {
+	const room = joinRoom(options)
+	const client = sockets[0]
+	client.authenticate()
+	options.message.mockClear()
+	for (const data of ['{', 'null', '{}', 'true']) {
+		client.dispatchEvent(new MessageEvent('message', { data }))
+	}
+	expect(options.message).not.toHaveBeenCalled()
+	client.readyState = 2
+	client.send.mockClear()
+	room.publish(null)
+	expect(client.send).not.toHaveBeenCalled()
+	room.close()
+})

@@ -1,4 +1,4 @@
-import { getRoom } from 'void/ws/server'
+import { getRoom } from './room-stub'
 
 // Non-UUID address reserved for server actions. Public upgrades require UUIDs.
 export const indexId = 'room-expiry'
@@ -9,8 +9,5 @@ export function dueKey(id: string, at: number) {
 }
 
 export async function registerRoom(id: string, at: number): Promise<void> {
-	await getRoom('/rooms/[id]', { params: { id: indexId } }).actions.schedule(
-		id,
-		at
-	)
+	await getRoom(indexId).schedule(id, at)
 }

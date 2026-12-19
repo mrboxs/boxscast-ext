@@ -14,13 +14,11 @@ const script = readFileSync(
 	'utf8'
 )
 assert.doesNotMatch(script, /preact|now-playing|Overlay settings/i)
-for (const file of ['LICENSE', 'node_modules/void/LICENSE']) {
-	const notice = readFileSync(file, 'utf8').trim().replaceAll('\r\n', '\n')
-	assert(
-		script.replaceAll('\r\n', '\n').includes(notice),
-		'Missing notice from ' + file
-	)
-}
+const notice = readFileSync('LICENSE', 'utf8').trim().replaceAll('\r\n', '\n')
+assert(
+	script.replaceAll('\r\n', '\n').includes(notice),
+	'Missing license notice'
+)
 const origin = local
 	? localServer().origin
 	: (process.env.BOXSCAST_ORIGIN ?? 'https://boxscast-ext.isntboxs.workers.dev')

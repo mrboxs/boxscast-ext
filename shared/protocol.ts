@@ -45,6 +45,8 @@ export const clientMessage = z.discriminatedUnion('type', [
 	z.object({ type: z.literal('rotate') }),
 ])
 
+export type ClientMessage = z.infer<typeof clientMessage>
+
 const snapshot = savedConfig.extend({
 	revision: z.number().int().nonnegative(),
 	updatedAt: savedConfig.shape.updatedAt.nullable(),

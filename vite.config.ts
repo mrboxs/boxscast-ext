@@ -4,6 +4,7 @@ import { defineConfig, lazyPlugins } from 'vite-plus'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
+import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import { voidPlugin } from 'void'
 import { localServer } from './scripts/local-origin.ts'
 
@@ -30,6 +31,7 @@ const ignorePatterns = [
 	'**/build/**',
 	'**/coverage/**',
 	'**/.vite/**',
+	'src/routeTree.gen.ts',
 ]
 
 const lintPlugins = [
@@ -67,21 +69,12 @@ export default defineConfig({
 		target: 'es2022',
 		dts: false,
 		outDir: 'dist/extension',
-		deps: {
-			onlyBundle: ['void'],
-			alwaysBundle: [/^void\//],
-		},
 		outputOptions: {
 			entryFileNames: 'boxscast.js',
 			codeSplitting: false,
-			// Spicetify installs only the JS file, so keep notices in the bundle.
 			banner:
 				'/*!\n' +
-				['LICENSE', 'node_modules/void/LICENSE']
-					.map((file) =>
-						readFileSync(resolve(import.meta.dirname, file), 'utf8').trim()
-					)
-					.join('\n\n') +
+				readFileSync(resolve(import.meta.dirname, 'LICENSE'), 'utf8').trim() +
 				'\n*/',
 		},
 	},
@@ -108,6 +101,17 @@ export default defineConfig({
 			typeAware: true,
 			typeCheck: true,
 		},
+		// TanStack's route plugin manages Fast Refresh for file routes.
+		overrides: [
+			{
+				files: ['src/routes/**/*.tsx'],
+				rules: { 'react/only-export-components': 'off' },
+			},
+			{
+				files: ['server/room-object.ts'],
+				globals: { WebSocketPair: 'readonly' },
+			},
+		],
 		env: { node: true, browser: true },
 		categories: { correctness: 'error' },
 		rules: {
@@ -229,10 +233,11 @@ export default defineConfig({
 	},
 	devtools: false,
 	plugins: lazyPlugins(() => [
+		voidPlugin(),
+		tanstackStart(),
 		react(),
 		babel({ presets: [reactCompilerPreset()] }),
 		tailwindcss(),
-		voidPlugin(),
 	]),
 	resolve: {
 		alias: {

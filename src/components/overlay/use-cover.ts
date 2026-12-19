@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react'
 import { sampleCover, channels } from './palette'
 
-const fallback = new URL('./record-cover.svg', import.meta.url).href
+// Only the browser loads artwork. Workers have no document URL for this asset.
+const fallback =
+	typeof window === 'undefined'
+		? ''
+		: new URL('./record-cover.svg', import.meta.url).href
+
 export function coverUrl(id?: string) {
 	return id ? 'https://i.scdn.co/image/' + id : fallback
 }

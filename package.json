@@ -20,6 +20,8 @@
 		"@tabler/icons-react": "^3.58.0",
 		"@tailwindcss/vite": "^4",
 		"@tanstack/react-form": "^1.33.6",
+		"@tanstack/react-router": "^1.171.0",
+		"@tanstack/react-start": "^1.170.1",
 		"@ui-sdk/core": "0.1.0-beta.25",
 		"@ui-sdk/react": "0.1.0-beta.25",
 		"class-variance-authority": "^0.7.1",
