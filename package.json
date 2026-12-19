@@ -51,13 +51,14 @@
 		"react-flip-toolkit": "^7.2.4",
 		"react-query": "3",
 		"tippy.js": "^6.3.7",
-		"typescript": "~7.0.2",
-		"vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
-		"vite-plus": "1.10.0",
+		"tsrs": "7.1.0",
+		"typescript": "~7.1.2",
+		"vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
+		"vite-plus": "1.11.1",
 		"void": "1.15.1"
 	},
 	"overrides": {
-		"vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000"
+		"vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001"
 	},
 	"devEngines": {
 		"packageManager": {

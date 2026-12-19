@@ -15,6 +15,15 @@ vpx tests/visual.tsx
 
 The bundle test simulates Spicetify and WebSocket events. The visual test checks the static theme baseline. Neither exercises desktop playback.
 
+### VS Code on Windows
+
+The default `tsrs` launcher works on macOS and Linux. On Windows, run `vp install` and set `js/ts.tsdk.path` in [`.vscode/settings.json`](../.vscode/settings.json) to the folder containing `tsgo.exe`.
+
+- **x64** — `./node_modules/@tsrs/win32-x64`
+- **ARM64** — `./node_modules/@tsrs/win32-arm64`
+
+Reload VS Code and select the workspace SDK when prompted. Keep this machine-specific change out of commits.
+
 ## Local Worker
 
 Install [Vite+](https://viteplus.dev/) and run `vp install` from the repository root before starting the Worker.

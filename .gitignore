@@ -35,3 +35,4 @@ dist-ssr
 .cloudflare
 .void-wrangler.jsonc
 *.tsbuildinfo
+.vitest/
