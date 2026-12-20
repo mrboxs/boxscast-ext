@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { positionAt } from '../../../shared/playback'
-import type { Track } from '../../../shared/protocol'
+import { positionAt } from '@boxscast/shared/playback'
+import type { Track } from '@boxscast/shared/protocol'
 
 // Only mounted progress bars subscribe to the playback clock.
 export function usePosition(track: Track) {

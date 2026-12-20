@@ -1,5 +1,5 @@
-import { defaults } from '../shared/appearance'
-import { savedConfig, type ConfigUpdate } from '../shared/config'
+import { defaults } from '@boxscast/shared/appearance'
+import { savedConfig, type ConfigUpdate } from '@boxscast/shared/config'
 import { digest, token } from './credentials'
 
 export const initialConfig = {

@@ -1,6 +1,6 @@
-import { defaults, type Appearance } from '../shared/appearance'
-import type { ConfigUpdate } from '../shared/config'
-import type { ServerMessage } from '../shared/protocol'
+import { defaults, type Appearance } from '@boxscast/shared/appearance'
+import type { ConfigUpdate } from '@boxscast/shared/config'
+import type { ServerMessage } from '@boxscast/shared/protocol'
 
 export type SyncState = {
 	appearance: Appearance

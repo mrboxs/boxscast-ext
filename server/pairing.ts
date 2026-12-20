@@ -1,4 +1,4 @@
-import type { Appearance } from '../shared/appearance'
+import type { Appearance } from '@boxscast/shared/appearance'
 import { digest, token } from './credentials'
 import { activeSessions, readConfig } from './room-config'
 import { seal, type Keys, type AccessContext } from './viewer'

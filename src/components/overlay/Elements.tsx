@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import type { IllustratedTheme } from '../../../shared/appearance'
-import type { Track } from '../../../shared/protocol'
+import type { IllustratedTheme } from '@boxscast/shared/appearance'
+import type { Track } from '@boxscast/shared/protocol'
 import { usePosition } from './use-position'
 import type { Artwork } from './use-cover'
 import { Marquee } from './Marquee'

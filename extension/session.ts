@@ -1,4 +1,4 @@
-import { retryDelay } from '../shared/connection'
+import { retryDelay } from '@boxscast/shared/connection'
 declare const __BOXSCAST_ORIGIN__: string
 const endpoint = new URL(__BOXSCAST_ORIGIN__)
 if (endpoint.protocol !== 'https:' && endpoint.hostname !== '127.0.0.1') {

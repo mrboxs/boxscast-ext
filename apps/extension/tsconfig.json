@@ -1,12 +1,7 @@
 {
 	"extends": "../../tsconfig.base.json",
 	"compilerOptions": {
-		"lib": ["ES2023", "DOM"],
-		"types": ["@boxscast/shared/browser"]
+		"lib": ["ES2023", "DOM"]
 	},
-	"include": [
-		"../../extension",
-		"../../globals.d.ts",
-		"../../shared/connection.ts"
-	]
+	"include": ["../../extension", "../../globals.d.ts"]
 }

@@ -1,6 +1,6 @@
-import { defaults, type Appearance } from '../shared/appearance'
-import { displayLifetime } from '../shared/playback'
-import type { ServerMessage, Track } from '../shared/protocol'
+import { defaults, type Appearance } from '@boxscast/shared/appearance'
+import { displayLifetime } from '@boxscast/shared/playback'
+import type { ServerMessage, Track } from '@boxscast/shared/protocol'
 
 // Keep hidden pauses until the room clears them. A delay change can reveal the
 // same paused track, while a theme change must never refresh playing progress.

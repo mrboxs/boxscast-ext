@@ -10,10 +10,10 @@ import {
 	IconPlayerPlay,
 	IconPlayerPause,
 } from '@tabler/icons-react'
-import { illustrated, type Appearance } from '../../shared/appearance'
-import { positionAt } from '../../shared/playback'
+import { illustrated, type Appearance } from '@boxscast/shared/appearance'
+import { positionAt } from '@boxscast/shared/playback'
 import { Button } from './ui/button'
-import type { Track } from '../../shared/protocol'
+import type { Track } from '@boxscast/shared/protocol'
 import { NowPlaying } from './overlay/NowPlaying'
 import type { Artwork } from './overlay/use-cover'
 import { Badge } from './ui/badge'

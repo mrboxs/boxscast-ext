@@ -1,10 +1,10 @@
 import { menuIcon, showSettings, updateMenu, type Status } from './modal'
-import { readAppearance } from '../shared/appearance'
+import { readAppearance } from '@boxscast/shared/appearance'
 import { artworkId } from './artwork'
-import type { Track } from '../shared/protocol'
-import { joinRoom } from '../shared/connection'
+import type { Track } from '@boxscast/shared/protocol'
+import { joinRoom } from '@boxscast/shared/connection'
 import { getSession, key, origin, type Session } from './session'
-import { createBroadcastState } from '../shared/playback'
+import { createBroadcastState } from '@boxscast/shared/playback'
 import { cachedRelease, checkRelease } from './updates'
 
 declare const __BOXSCAST_UPDATES__: boolean

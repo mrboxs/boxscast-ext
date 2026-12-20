@@ -19,7 +19,7 @@ The bundle test simulates Spicetify and WebSocket events. The visual test checks
 
 Use Bun 1.4.5 and the root lockfile. Installation runs `void prepare` before the first check. To regenerate missing types and check all TypeScript projects without building, run `vp run typecheck`. From a workspace directory, use `vp run -w <task>` to run a root task.
 
-| Root command                                              | Current M1 behavior                                                                                                |
+| Root command                                              | Current behavior                                                                                                   |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `vp run dev`                                              | Build the local extension and serve the full V1 system on one loopback origin. Use this for pairing and OBS tests. |
 | `vp run dev:backend`                                      | Start the existing Void Worker and its website without repacking the extension.                                    |
@@ -31,7 +31,11 @@ Use Bun 1.4.5 and the root lockfile. Installation runs `void prepare` before the
 
 The workspace manifests and TypeScript projects live in `apps/{web,backend,extension}` and `packages/shared`. The current sources still resolve dependencies from the repository root, so [Bun uses hoisting](../bunfig.toml). The [root Vite+ config](../vite.config.ts) combines web and backend plugins for V1. Keep Void commands at the root until the backend moves. This preserves the existing `.env`, `.void/v3` state and deployment configuration.
 
-Only the backend project loads the generated Void bindings. Browser projects use [the room message types](../packages/shared/room-types.ts) derived from the protocol. The [backend type check](../apps/backend/room-types.ts) verifies both directions against the generated route and the room schema. The extension alone includes `globals.d.ts`.
+### Shared contracts
+
+Import the [shared package](../packages/shared/package.json) through its named subpaths. The Worker, browser and extension use the same `@boxscast/shared/protocol` schemas. Server rendering can import `@boxscast/shared/playback` without opening a socket. The [SSR test](../tests/shared-ssr.test.ts) checks this in Node.
+
+The website and extension import `@boxscast/shared/connection`, which loads the [browser route declaration](../packages/shared/browser.d.ts) at type-check time. Only the backend loads generated Void bindings. After `void prepare`, the [backend type check](../apps/backend/room-types.ts) compares the [client contract](../packages/shared/room-types.ts) with the generated route and the room schema in both directions. The extension alone includes `globals.d.ts`.
 
 ### VS Code on Windows
 

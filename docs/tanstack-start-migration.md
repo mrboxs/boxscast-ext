@@ -1,6 +1,6 @@
 # Boxscast migration to TanStack Start
 
-**Status — 20 December 2026.** The [M0 baseline](m0-compatibility-baseline.md) and [M1 workspace setup](compatibility.md#workspace-commands) are complete. M2–M10 remain planned. The two-Worker design needs to pass the proof of concept in M5 before any page moves to production.
+**Status — 21 December 2026.** The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands) and [M2 shared contracts](compatibility.md#shared-contracts) are complete. M3–M10 remain planned. The two-Worker design needs to pass the proof of concept in M5 before any page moves to production.
 
 Move every website route to TanStack Start in a Bun workspace managed with Vite+. Keep the [V1 room service](boxscast-v1.md), installed Spicetify extensions, paired browsers and OBS sources working throughout the migration. A user with a valid session and an existing OBS URL should be able to refresh both after deployment and keep streaming.
 
@@ -216,10 +216,12 @@ M1 keeps the full website and backend on the original Worker. The [workspace com
 
 ### M2 — Extract shared contracts and client helpers
 
-- [ ] Move `appearance`, `config`, `connection`, `playback`, `protocol` and `local` into `packages/shared/src`. Expose each as an explicit subpath such as `@boxscast/shared/appearance`.
-- [ ] Keep the [wire schemas](../shared/protocol.ts) and message formats intact. Cover legacy clients, protocol 2, authentication, playback sequence, configuration snapshots and revisions, conflicts, pairing, viewer rotation and reconnects.
-- [ ] Preserve the [typed WebSocket client](../shared/connection.ts). Its `void/ws` type inference currently uses a route map generated from the backend room. Generate backend types first and verify both consumers against them without importing server runtime code or weakening checks with casts.
-- [ ] Inspect the web and extension outputs for server dependencies and secrets. Check that importing playback helpers during SSR never opens a socket or requires a browser.
+- [x] Move `appearance`, `config`, `connection`, `playback`, `protocol` and `local` into `packages/shared/src`. Expose each as an explicit subpath such as `@boxscast/shared/appearance`.
+- [x] Keep the [wire schemas](../packages/shared/src/protocol.ts) and message formats intact. Cover legacy clients, protocol 2, authentication, playback sequence, configuration snapshots and revisions, conflicts, pairing, viewer rotation and reconnects.
+- [x] Preserve the [typed WebSocket client](../packages/shared/src/connection.ts). Generate backend types first and [verify both consumers](compatibility.md#shared-contracts) against them without importing server runtime code or weakening checks with casts.
+- [x] Inspect the web and extension outputs for server dependencies and secrets. Check that [importing playback helpers during SSR](../tests/shared-ssr.test.ts) never opens a socket or requires a browser.
+
+The [restart test](compatibility.md#browser-continuity-across-a-worker-change) reopened an M1 editor session on M2 with the original bookmark, theme and OBS URL. Both local extension bundles published track changes through the M2 Worker to a Chromium overlay using a simulated Spicetify player.
 
 **Exit when** shared tests pass, request and event formats match M0, and both the website and the existing publisher can talk to the same backend.
 

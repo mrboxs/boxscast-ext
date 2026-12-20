@@ -37,7 +37,7 @@ export default defineConfig({
 		outDir: 'dist/extension',
 		deps: {
 			onlyBundle: ['void'],
-			alwaysBundle: [/^void\//],
+			alwaysBundle: [/^void\//, /^@boxscast\/shared\//],
 		},
 		outputOptions: {
 			entryFileNames: 'boxscast.js',

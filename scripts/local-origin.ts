@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { parseEnv } from 'node:util'
-import { localPort } from '../shared/local.ts'
+import { localPort } from '@boxscast/shared/local'
 
 export function localServer() {
 	const envFile = resolve(import.meta.dirname, '../.env')

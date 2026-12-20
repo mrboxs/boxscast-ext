@@ -3,10 +3,10 @@
 	"compilerOptions": {
 		"lib": ["ES2023", "DOM", "DOM.Iterable"],
 		"jsx": "react-jsx",
-		"types": ["vite/client", "@boxscast/shared/browser"],
+		"types": ["vite/client"],
 		"paths": {
 			"@/*": ["../../src/*"]
 		}
 	},
-	"include": ["../../src", "../../shared/connection.ts"]
+	"include": ["../../src"]
 }

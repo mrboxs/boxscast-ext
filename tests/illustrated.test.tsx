@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vite-plus/test'
-import { defaults, stickers, pixels } from '../shared/appearance'
+import { defaults, stickers, pixels } from '@boxscast/shared/appearance'
 import { NowPlaying } from '../src/components/overlay/NowPlaying'
 
 const track = {

@@ -27,7 +27,15 @@ export default defineConfig({
 	server: {
 		port: localServer().port === 5174 ? 5175 : 5174,
 		// Serve only SPA inputs so V1 state under .void stays private.
-		fs: { allow: ['index.html', 'src', 'shared', 'brand', 'node_modules'] },
+		fs: {
+			allow: [
+				'index.html',
+				'src',
+				'packages/shared/src',
+				'brand',
+				'node_modules',
+			],
+		},
 	},
 	build: { ...website.build, outDir: 'dist/web' },
 	devtools: false,

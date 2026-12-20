@@ -3,8 +3,8 @@ import {
 	stickers,
 	type Appearance,
 	type IllustratedTheme,
-} from '../../../shared/appearance'
-import type { Track } from '../../../shared/protocol'
+} from '@boxscast/shared/appearance'
+import type { Track } from '@boxscast/shared/protocol'
 import { accentColors } from './accents'
 import type { Artwork } from './use-cover'
 import { Sticker } from './Sticker'

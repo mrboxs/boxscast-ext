@@ -1,3 +1,5 @@
+// Load the typed Void route only for consumers of the browser client.
+import type {} from '../browser'
 import type { ConfigUpdate } from './config'
 import type { Appearance } from './appearance'
 import { connect } from 'void/ws'
