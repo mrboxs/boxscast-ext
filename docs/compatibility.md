@@ -23,7 +23,7 @@ Use Bun 1.4.5 and the root lockfile. Installation runs `void prepare` before the
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `vp run dev`                                              | Build the local extension and serve the full V1 system on one loopback origin. Use this for pairing and OBS tests. |
 | `vp run dev:backend`                                      | Start the existing Void Worker and its website without repacking the extension.                                    |
-| `vp run dev:web`                                          | Preview the standalone SPA, including the sample dashboard. The preview has no API or WebSocket server.            |
+| `vp run dev:web`                                          | Preview the SPA and sample dashboard on port 5174 (5175 if V1 uses 5174). No API or WebSocket server.              |
 | `vp run build`                                            | Type-check the workspaces and build the hosted extension, website and Worker.                                      |
 | `vp run build:backend`                                    | Build the deployable V1 Worker and its client assets under `dist/ssr` and `dist/client`.                           |
 | `vp run build:web`                                        | Build a separate static preview under `dist/web`.                                                                  |
