@@ -1,6 +1,6 @@
 # Boxscast migration to TanStack Start
 
-**Status — Proposed, 20 December 2026.** Implementation has not started. The checklists describe future work. The two-Worker design needs to pass the proof of concept in M5 before any page moves to production.
+**Status — 20 December 2026.** [M0 is complete](m0-compatibility-baseline.md). M1–M10 remain planned. The two-Worker design needs to pass the proof of concept in M5 before any page moves to production.
 
 Move every website route to TanStack Start in a Bun workspace managed with Vite+. Keep the [V1 room service](boxscast-v1.md), installed Spicetify extensions, paired browsers and OBS sources working throughout the migration. A user with a valid session and an existing OBS URL should be able to refresh both after deployment and keep streaming.
 
@@ -155,11 +155,13 @@ Verify TypeScript 7 compatibility, the resolution of the two Void versions, gene
 
 ### M0 — Record the compatibility baseline
 
-- [ ] Start implementation from an up-to-date `dev` on a new branch. Preserve local work and record the starting commit, runtime versions, lockfile and deployment configuration.
-- [ ] Inventory imports, generated types, asset paths and release scripts that assume the repository root. Record API responses, status codes, headers and WebSocket connection behavior.
-- [ ] Follow the [existing testing guide](compatibility.md). Record test counts, failures, build time, web and extension sizes, dashboard screenshots and the overlay baseline.
-- [ ] Rehearse the [extension release](boxscast-release.md) locally without publishing. Retain the previous known-good website and Worker versions for rollback.
-- [ ] Record `vpx void info --json` and compare the source and [backend lockfile](../void.lock.json) against the resource list below. Recheck live identities before rollout. Keep credentials, private URLs and secret values out of reports.
+- [x] Start implementation from an up-to-date `dev` on a new branch. Preserve local work and record the starting commit, runtime versions, lockfile and deployment configuration.
+- [x] Inventory imports, generated types, asset paths and release scripts that assume the repository root. Record API responses, status codes, headers and WebSocket connection behavior.
+- [x] Follow the [existing testing guide](compatibility.md). Record test counts, failures, build time, web and extension sizes, dashboard screenshots and the overlay baseline.
+- [x] Rehearse the [extension release](boxscast-release.md) locally without publishing. Retain the previous known-good website and Worker versions for rollback.
+- [x] Record `vpx void info --json` and compare the source and [backend lockfile](../void.lock.json) against the resource list below. Keep credentials, private URLs and secret values out of reports.
+
+See the [baseline report](m0-compatibility-baseline.md) and [browser continuity test](compatibility.md#browser-continuity-across-a-worker-change). Recheck live resource identities before rollout.
 
 Run the baseline checks during implementation. The local Worker needs its own recovery key as described in [Local Worker](compatibility.md#local-worker).
 
