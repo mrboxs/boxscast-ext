@@ -5,7 +5,7 @@ import { createInterface } from 'node:readline/promises'
 import { chromium, type BrowserContext, type Page } from 'playwright-core'
 import { z } from 'zod'
 import { localServer } from '../scripts/local-origin'
-import { roomClient } from './room-client'
+import { roomClient, spotifyOrigin } from './room-client'
 
 const { origin } = localServer()
 const restart = process.argv.includes('--restart')
@@ -68,7 +68,7 @@ try {
 		reducedMotion: 'reduce',
 	})
 	await checkSample(editor)
-	const client = roomClient(origin)
+	const client = roomClient(origin, spotifyOrigin)
 	const room = await client.create()
 	const bookmark = origin + '/dashboard/' + room.id
 	const expectedUrl = origin + '/overlay/' + room.id + '#' + room.viewerToken

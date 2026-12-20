@@ -4,7 +4,15 @@ import { on, once } from 'node:events'
 import { z } from 'zod'
 import { serverMessage } from '../shared/protocol'
 
-export function roomClient(origin: string) {
+export const spotifyOrigin = 'https://xpui.app.spotify.com'
+
+// Node accepts upgrade headers, but the project's DOM constructor omits them.
+const NodeWebSocket = WebSocket as new (
+	url: string,
+	options?: { headers: { Origin: string } }
+) => WebSocket
+
+export function roomClient(origin: string, socketOrigin?: string) {
 	const session = z.object({
 		id: z.uuid(),
 		publisherToken: z.string().length(72),
@@ -13,14 +21,14 @@ export function roomClient(origin: string) {
 	async function create() {
 		const response = await fetch(origin + '/api/sessions', {
 			method: 'POST',
-			headers: { Origin: 'https://xpui.app.spotify.com' },
+			headers: { Origin: spotifyOrigin },
 		})
 		assert.equal(response.status, 201)
 		assert.equal(response.headers.get('cache-control'), 'no-store')
 		assert.match(response.headers.get('vary') ?? '', /\borigin\b/i)
 		assert.equal(
 			response.headers.get('access-control-allow-origin'),
-			'https://xpui.app.spotify.com'
+			spotifyOrigin
 		)
 		return session.parse(await response.json())
 	}
@@ -29,11 +37,20 @@ export function roomClient(origin: string) {
 	async function join(id: string, token?: string, protocol?: 2) {
 		// The continuity test can pause between connections while the Worker changes.
 		const signal = AbortSignal.timeout(90000)
-		const socket = new WebSocket(origin.replace(/^http/, 'ws') + '/rooms/' + id)
+		const socket = new NodeWebSocket(
+			origin.replace(/^http/, 'ws') + '/rooms/' + id,
+			socketOrigin ? { headers: { Origin: socketOrigin } } : undefined
+		)
 		clients.add(socket)
 		const events = on(socket, 'message', { signal })
-		const closed = once(socket, 'close', { signal })
-		await once(socket, 'open', { signal })
+		const closed = once(socket, 'close', { signal }).then(([event]) => {
+			assert(event instanceof CloseEvent)
+			return event.code
+		})
+		const unexpectedClose = closed.then((code) => {
+			throw new Error('Room WebSocket closed with code ' + code)
+		})
+		await Promise.race([once(socket, 'open', { signal }), unexpectedClose])
 		function send(data: unknown) {
 			socket.send(JSON.stringify(data))
 		}
@@ -42,12 +59,10 @@ export function roomClient(origin: string) {
 			send,
 			close: () => socket.close(),
 			async expectClose(code: number) {
-				const event: unknown = (await closed)[0]
-				assert(event instanceof CloseEvent)
-				assert.equal(event.code, code)
+				assert.equal(await closed, code)
 			},
 			async next() {
-				const { value } = await events.next()
+				const { value } = await Promise.race([events.next(), unexpectedClose])
 				const [event] = value as Array<MessageEvent<string>>
 				return serverMessage.parse(JSON.parse(event.data))
 			},
