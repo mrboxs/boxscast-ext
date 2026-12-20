@@ -5,15 +5,33 @@
 Run the source, unit and production bundle checks from the repository root.
 
 ```sh
-vp install
+vp install --frozen-lockfile
 vp check
 vp test
 vp run build
-vpx tests/bundle.ts
-vpx tests/visual.tsx
+vp run test:bundle
+vp run test:visual
 ```
 
 The bundle test simulates Spicetify and WebSocket events. The visual test checks the static theme baseline. Neither exercises desktop playback.
+
+### Workspace commands
+
+Use Bun 1.4.5 and the root lockfile. Installation runs `void prepare` before the first check. To regenerate missing types and check all TypeScript projects without building, run `vp run typecheck`. From a workspace directory, use `vp run -w <task>` to run a root task.
+
+| Root command                                              | Current M1 behavior                                                                                                |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `vp run dev`                                              | Build the local extension and serve the full V1 system on one loopback origin. Use this for pairing and OBS tests. |
+| `vp run dev:backend`                                      | Start the existing Void Worker and its website without repacking the extension.                                    |
+| `vp run dev:web`                                          | Preview the SPA and sample dashboard on port 5174 (5175 if V1 uses 5174). No API or WebSocket server.              |
+| `vp run build`                                            | Type-check the workspaces and build the hosted extension, website and Worker.                                      |
+| `vp run build:backend`                                    | Build the deployable V1 Worker and its client assets under `dist/ssr` and `dist/client`.                           |
+| `vp run build:web`                                        | Build a separate static preview under `dist/web`.                                                                  |
+| `vp run build:extension` / `vp run build:extension:local` | Produce the hosted or loopback bundle in `dist/extension` or `dist/extension-local`.                               |
+
+The workspace manifests and TypeScript projects live in `apps/{web,backend,extension}` and `packages/shared`. The current sources still resolve dependencies from the repository root, so [Bun uses hoisting](../bunfig.toml). The [root Vite+ config](../vite.config.ts) combines web and backend plugins for V1. Keep Void commands at the root until the backend moves. This preserves the existing `.env`, `.void/v3` state and deployment configuration.
+
+Only the backend project loads the generated Void bindings. Browser projects use [the room message types](../packages/shared/room-types.ts) derived from the protocol. The [backend type check](../apps/backend/room-types.ts) verifies both directions against the generated route and the room schema. The extension alone includes `globals.d.ts`.
 
 ### VS Code on Windows
 

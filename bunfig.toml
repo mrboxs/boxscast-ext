@@ -1,0 +1,3 @@
+[install]
+# V1 sources still resolve imports from the repository root during extraction.
+linker = "hoisted"

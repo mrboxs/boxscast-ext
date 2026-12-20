@@ -45,7 +45,7 @@ export async function checkRelease() {
 		)
 		if (response.status === 404) return clearRelease()
 		if (!response.ok) return
-		const release = await response.json()
+		const release: unknown = await response.json()
 		if (
 			!release ||
 			typeof release !== 'object' ||
