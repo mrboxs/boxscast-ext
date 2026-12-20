@@ -48,6 +48,7 @@
 		"@vitejs/plugin-react": "^6.3.1",
 		"babel-plugin-react-compiler": "^1.0.0",
 		"classnames": "^2.5.1",
+		"playwright-core": "1.66.1",
 		"react-flip-toolkit": "^7.2.4",
 		"react-query": "3",
 		"tippy.js": "^6.3.7",

@@ -33,6 +33,19 @@ Install [Vite+](https://viteplus.dev/) and run `vp install` from the repository 
 3. In a second terminal, run `vp run test:local` to check the bundle, viewer revocation, reconnects and offline edits.
 4. For desktop testing, back up the installed extension and follow the [manual installation steps](../README.md#manual-installation) from step 2 using the local bundle. Restore the original file and run `spicetify apply` when finished. Local and hosted rooms have separate credentials.
 
+### Browser continuity across a Worker change
+
+Start the [local Worker](#local-worker) and run `vpx tests/continuity.ts` in another terminal. The test uses `playwright-core` with an installed Chromium. Set `CHROMIUM` to the executable's absolute path if it is outside `/usr/bin/chromium`. It saves sample and paired dashboard screenshots under `dist/`.
+
+To compare two builds with the same room, run the following in an interactive terminal.
+
+1. Start with the baseline Worker running. Run `vpx tests/continuity.ts --restart` from the checkout containing the test. Leave that process running throughout the change.
+2. Wait for the prompt. The test has paired a browser, saved the Paper theme, checked the copied URL and received playback in a separate 480 × 120 browser context. The publisher socket and pages are closed.
+3. Stop the dev server. Start the candidate on the same loopback origin and port, using the **same** local recovery key and persisted Void state (`.void/v3` in V1). For a control run, simply restart the original server.
+4. Once the server is ready, press Enter in the test terminal. The original publisher must reconnect without migrating again. The browser must reopen the bookmark without another pairing request. The saved theme, exact OBS URL and new playback must all survive.
+
+The test keeps credentials in memory and calls the copy endpoint with the browser cookie instead of changing the system clipboard. It uses a simulated publisher and a Chromium viewer. Use the [desktop checks](#desktop-checks) for native apps. See the [M0 results](m0-compatibility-baseline.md) for reference screenshots and release hashes.
+
 ## Desktop checks
 
 Follow the [OBS setup](../README.md#connect-obs) with a private test scene and dedicated room. Resetting its URL revokes existing sources. Keep credentials and private links out of reports. Record OS, Spotify, Spicetify, OBS and obs-browser versions.
