@@ -1,0 +1,14 @@
+{
+	"extends": ["../../tsconfig.base.json", "../../.void/tsconfig.json"],
+	"compilerOptions": {
+		"types": ["void/env", "vite/client"]
+	},
+	"include": [
+		"../../routes",
+		"../../server",
+		"../../env.ts",
+		"../../crons",
+		"../../db",
+		"room-types.ts"
+	]
+}

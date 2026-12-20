@@ -1,6 +1,6 @@
 # Boxscast migration to TanStack Start
 
-**Status — 20 December 2026.** [M0 is complete](m0-compatibility-baseline.md). M1–M10 remain planned. The two-Worker design needs to pass the proof of concept in M5 before any page moves to production.
+**Status — 20 December 2026.** The [M0 baseline](m0-compatibility-baseline.md) and [M1 workspace setup](compatibility.md#workspace-commands) are complete. M2–M10 remain planned. The two-Worker design needs to pass the proof of concept in M5 before any page moves to production.
 
 Move every website route to TanStack Start in a Bun workspace managed with Vite+. Keep the [V1 room service](boxscast-v1.md), installed Spicetify extensions, paired browsers and OBS sources working throughout the migration. A user with a valid session and an existing OBS URL should be able to refresh both after deployment and keep streaming.
 
@@ -192,13 +192,13 @@ Start `vp run dev`, then run `vp run test:local` in a second terminal.
 
 ### M1 — Establish Bun workspaces and Vite+
 
-- [ ] Set up one workspace lockfile, pin the package manager used by CI and retain the Vite core override. Confirm a clean frozen installation.
-- [ ] Centralize linting, formatting, staged checks, tests and task definitions in the [Vite+ monorepo root](https://viteplus.dev/guide/monorepo). Keep app plugins and build targets local to each app.
-- [ ] Share base TypeScript settings. Isolate DOM, Worker and Spicetify globals. Keep each Void app's generated types separate and preserve the website's `@/` alias and editor SDK support.
-- [ ] Exclude generated files from formatting and linting. Ensure route and binding types are available before type checking a clean checkout.
-- [ ] Make CI target workspaces explicitly. Check that no noninteractive build opens a package picker or depends on a developer's current directory.
+- [x] Set up one workspace lockfile, pin the package manager used by CI and retain the Vite core override. Confirm a clean frozen installation.
+- [x] Centralize linting, formatting, staged checks, tests and task definitions in the [Vite+ monorepo root](https://viteplus.dev/guide/monorepo). Keep app plugins and build targets local to each app.
+- [x] Share base TypeScript settings. Isolate DOM, Worker and Spicetify globals. Keep each Void app's generated types separate and preserve the website's `@/` alias and editor SDK support.
+- [x] Exclude generated files from formatting and linting. Ensure route and binding types are available before type checking a clean checkout.
+- [x] Make CI target workspaces explicitly. Check that no noninteractive build opens a package picker or depends on a developer's current directory.
 
-Target commands at the repository root include existing scripts and tasks to add during implementation.
+M1 keeps the full website and backend on the original Worker. The [workspace commands](compatibility.md#workspace-commands) provide a standalone SPA preview until the separate web Worker is proven in M5. The commands below describe the target architecture.
 
 | Command                                                   | Expected result                                                            |
 | --------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -225,7 +225,7 @@ Target commands at the repository root include existing scripts and tasks to add
 
 ### M3 — Isolate the Spicetify extension
 
-- [ ] Move the extension and its globals into `apps/extension`. Keep the [Vite+ Pack behavior](../vite.config.ts), inline SVG and modal CSS, origin selection and hosted-only update checks.
+- [ ] Move the extension and its globals into `apps/extension`. Keep the [Vite+ Pack behavior](../apps/extension/vite.config.ts), inline SVG and modal CSS, origin selection and hosted-only update checks.
 - [ ] Keep the root release version consistent across the [modal](../extension/modal.ts), [update checker](../extension/updates.ts), [release script](../scripts/prepare-release.ts) and [bundle tests](../tests/bundle.ts).
 - [ ] Preserve `dist/extension/boxscast.js`, `dist/extension/boxscast.js.sha256` and `dist/extension-local/boxscast.js` for current tooling. Keep local and hosted outputs separate.
 - [ ] Verify one browser IIFE with no split chunks, React website or Start runtime. Check the project and dependency license notices, production origin, absence of loopback URLs and secrets, checksum and simulated Spicetify lifecycle.

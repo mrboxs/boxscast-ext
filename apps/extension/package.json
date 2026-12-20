@@ -1,0 +1,27 @@
+{
+	"name": "@boxscast/extension",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "vp pack",
+		"build:local": "BOXSCAST_ORIGIN=local vp pack --out-dir dist/extension-local",
+		"release": "vpx ../../scripts/prepare-release.ts",
+		"typecheck": "tsc -p tsconfig.json"
+	},
+	"dependencies": {
+		"@boxscast/shared": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/history": "4",
+		"@types/mousetrap": "^1.6.15",
+		"@types/react": "^19.3.3",
+		"@types/react-dom": "^19.3.0",
+		"classnames": "^2.5.1",
+		"react-flip-toolkit": "^7.2.4",
+		"react-query": "3",
+		"tippy.js": "^6.3.7",
+		"typescript": "~7.1.2",
+		"vite-plus": "1.11.1",
+		"void": "1.15.1"
+	}
+}
