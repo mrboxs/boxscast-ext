@@ -1,6 +1,7 @@
 {
 	"version": 1,
 	"source": {
+		"name": "boxscast-ext",
 		"workers_dev": true,
 		"preview_urls": true,
 		"routes": [],

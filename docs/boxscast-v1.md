@@ -10,7 +10,7 @@ One room connects Spotify, the browser dashboard and OBS. The dashboard saves ap
 | ----------------------------------------------------- | --------------------------------------------------------------------------------- |
 | [Spicetify publisher](../apps/extension/src/index.ts) | Remembers opt-in per server, shares eligible music tracks and starts pairing.     |
 | [Dashboard](../src/Dashboard.tsx)                     | Edits appearance, previews playback and manages viewer URLs and browser sessions. |
-| [Room](../routes/rooms/%5Bid%5D.ws.ts)                | Authenticates peers, stores configuration and broadcasts playback and appearance. |
+| [Room](../apps/backend/routes/rooms/%5Bid%5D.ws.ts)   | Authenticates peers, stores configuration and broadcasts playback and appearance. |
 | [OBS viewer](../src/App.tsx)                          | Renders the overlay and advances progress locally. Viewer access is read-only.    |
 
 ## Playback
@@ -29,9 +29,9 @@ The [dashboard sync logic](../src/dashboard-sync.ts) groups edits over 150 ms an
 
 ## Pairing and URL recovery
 
-1. The publisher requests a [single-use grant](../server/pairing.ts) valid for 60 seconds. The dashboard removes it from browser history and exchanges it through the [editor API](../routes/api/editor/%5Bid%5D.ts). The publisher credential stays in Spotify.
+1. The publisher requests a [single-use grant](../apps/backend/server/pairing.ts) valid for 60 seconds. The dashboard removes it from browser history and exchanges it through the [editor API](../apps/backend/routes/api/editor/%5Bid%5D.ts). The publisher credential stays in Spotify.
 2. A room-scoped HttpOnly cookie lasts 30 days. Pairing a fifth browser revokes the oldest session. Each editor socket uses a single-use 30-second ticket. Signing out revokes access.
-3. A paired editor can copy or reset the OBS URL while Spotify is offline. The room uses a digest for viewer authentication and an [encrypted copy](../server/viewer.ts) for recovery. A confirmed reset revokes the previous URL.
+3. A paired editor can copy or reset the OBS URL while Spotify is offline. The room uses a digest for viewer authentication and an [encrypted copy](../apps/backend/server/viewer.ts) for recovery. A confirmed reset revokes the previous URL.
 
 See [production readiness](boxscast-release.md#release-2--production-readiness) for key management and [privacy](../PRIVACY.md) for storage and retention.
 

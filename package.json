@@ -10,7 +10,7 @@
 	"type": "module",
 	"scripts": {
 		"build": "vp run typecheck && vp run build:extension && vp run build:backend",
-		"build:backend": "vp -C apps/backend run build && void prepare",
+		"build:backend": "vp -C apps/backend run build && vp -C apps/backend run codegen",
 		"build:extension": "vp -C apps/extension run build",
 		"build:extension:local": "vp -C apps/extension run build:local",
 		"build:web": "vp -C apps/web run build",
@@ -18,12 +18,12 @@
 		"dev:backend": "vp -C apps/backend run dev",
 		"dev:web": "vp -C apps/web run dev",
 		"lint": "vp lint",
-		"prepare": "vp config && void prepare",
-		"preview": "vp -C . preview",
+		"prepare": "vp config && vp -C apps/backend run codegen",
+		"preview": "vp -C apps/backend preview",
 		"test:bundle": "vpx tests/bundle.ts",
 		"test:local": "vpx tests/bundle.ts --local && vpx tests/rooms.ts",
 		"test:visual": "vpx tests/visual.tsx",
-		"typecheck": "void prepare && tsc -b"
+		"typecheck": "vp -C apps/backend run codegen && tsc -b"
 	},
 	"dependencies": {
 		"@boxscast/shared": "workspace:*",

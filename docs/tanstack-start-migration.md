@@ -1,6 +1,6 @@
 # Boxscast migration to TanStack Start
 
-**Status — 21 December 2026.** The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands), [M2 shared contracts](compatibility.md#shared-contracts) and [M3 extension isolation](compatibility.md#spicetify-extension) are complete. M4–M10 remain planned. The two-Worker design needs to pass the proof of concept in M5 before any page moves to production.
+**Status — 22 December 2026.** The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands), [M2 shared contracts](compatibility.md#shared-contracts), [M3 extension isolation](compatibility.md#spicetify-extension) and [M4 backend isolation](compatibility.md#native-void-backend) are complete. M5–M10 remain planned. The two-Worker design needs to pass the proof of concept in M5 before any page moves to production.
 
 Move every website route to TanStack Start in a Bun workspace managed with Vite+. Keep the [V1 room service](boxscast-v1.md), installed Spicetify extensions, paired browsers and OBS sources working throughout the migration. A user with a valid session and an existing OBS URL should be able to refresh both after deployment and keep streaming.
 
@@ -44,7 +44,7 @@ boxscast-ext  (existing native Void Worker)
                                                    pages, SSR and assets
 ```
 
-The [extension stores credentials by origin](../apps/extension/src/session.ts). The [editor API](../routes/api/editor/%5Bid%5D.ts) checks the request origin, scopes its cookie to the room and builds OBS URLs from the origin. Keep these paths and the public hostname stable. Reserve API and room paths for the backend, including errors and ordinary HTTP requests to a WebSocket path. Keep each Worker's deployment checks local to that Worker.
+The [extension stores credentials by origin](../apps/extension/src/session.ts). The [editor API](../apps/backend/routes/api/editor/%5Bid%5D.ts) checks the request origin, scopes its cookie to the room and builds OBS URLs from the origin. Keep these paths and the public hostname stable. Reserve API and room paths for the backend, including errors and ordinary HTTP requests to a WebSocket path. Keep each Worker's deployment checks local to that Worker.
 
 **Alternative if M5 fails.** Evaluate [TanStack Start SPA mode](https://tanstack.com/start/latest/docs/framework/react/guide/spa-mode) with prerendered public pages and [static assets served by the native Void app](https://void.cloud/guide/app-types#adding-a-backend-to-a-static-site). This keeps one Worker and gives up request-time Start SSR and server functions. Document how the SPA shell, deep links, assets and plain-text licenses work before adopting this alternative.
 
@@ -159,7 +159,7 @@ Verify TypeScript 7 compatibility, the resolution of the two Void versions, gene
 - [x] Inventory imports, generated types, asset paths and release scripts that assume the repository root. Record API responses, status codes, headers and WebSocket connection behavior.
 - [x] Follow the [existing testing guide](compatibility.md). Record test counts, failures, build time, web and extension sizes, dashboard screenshots and the overlay baseline.
 - [x] Rehearse the [extension release](boxscast-release.md) locally without publishing. Retain the previous known-good website and Worker versions for rollback.
-- [x] Record `vpx void info --json` and compare the source and [backend lockfile](../void.lock.json) against the resource list below. Keep credentials, private URLs and secret values out of reports.
+- [x] Record `vpx void info --json` and compare the source and [backend lockfile](../apps/backend/void.lock.json) against the resource list below. Keep credentials, private URLs and secret values out of reports.
 
 See the [baseline report](m0-compatibility-baseline.md) and [browser continuity test](compatibility.md#browser-continuity-across-a-worker-change). Recheck live resource identities before rollout.
 
@@ -238,16 +238,18 @@ The local M2 and M3 bundles used the same paired session on the M2 Worker. With 
 
 ### M4 — Isolate the native Void backend
 
-- [ ] Move API routes, the [room route](../routes/rooms/%5Bid%5D.ws.ts), server services, cron, database directory and environment schema together with the existing [Void configuration](../void.config.ts) and backend lockfile. Preserve the Cloudflare Worker identity explicitly.
-- [ ] Keep `defineRoom()`, `getRoom()` and the existing storage and authentication logic. Keep the old website usable with the relocated backend during the transition.
-- [ ] Compare `vpx void info --json` and generated bindings with M0. Confirm the class, namespace, migration history, instance keys, expiry index, rate limits and recovery key. Verify that only one [cleanup job](../crons/rooms.ts) runs.
-- [ ] Extend the [room integration suite](../tests/rooms.ts) with malformed messages, invalid credentials and origins, ordinary HTTP requests to a socket path, restart recovery and a previously persisted room and session. Exercise limits only on loopback.
+- [x] Move API routes, the [room route](../apps/backend/routes/rooms/%5Bid%5D.ws.ts), server services, cron, database directory and environment schema together with the existing [Void configuration](../apps/backend/void.config.ts) and backend lockfile. Preserve the Cloudflare Worker identity explicitly.
+- [x] Keep `defineRoom()`, `getRoom()` and the existing storage and authentication logic. Keep the old website usable with the relocated backend during the transition.
+- [x] Compare `vpx void info --json` from `apps/backend` and generated bindings with M0. Confirm the class, namespace, migration history, instance keys, expiry index, rate limits and recovery key. Verify that only one [cleanup job](../apps/backend/crons/rooms.ts) runs.
+- [x] Extend the [room integration suite](../tests/rooms.ts) with malformed messages, invalid credentials and origins, ordinary HTTP requests to a socket path, restart recovery and a previously persisted room and session. Exercise limits only on loopback.
 
 | Method and endpoint    | Behavior to preserve                                                                                                                     |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `POST /api/sessions`   | Create a room, validate origin, apply rate limits and return publisher and viewer credentials                                            |
 | `POST /api/editor/:id` | `pair`, `ticket`, `copy`, `reset`, `logout` and `revokeAll` with the same validation, cookies, response bodies, headers and status codes |
 | `WS /rooms/:id`        | Authenticate publisher, viewer and editor connections and preserve playback, updates, close codes and reconnect behavior                 |
+
+The [local upgrade checks](compatibility.md#native-void-backend) reopened a room and editor session created on M3. The M4 build matched the M0 Worker configuration and retained the same SQLite class, migration, rate limits, secret binding and single scheduled job. Production verification remains part of rollout.
 
 **Exit when** the old website and extension work with the relocated backend, stored configuration is accessible, and there is no unexpected database migration or new production room namespace.
 

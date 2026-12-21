@@ -1,22 +1,58 @@
 /// <reference types="node" />
-// Run against a live Void server with vpx tests/rooms.ts [origin].
+// Run against a live Void server with vpx tests/rooms.ts [origin | --restart].
 import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
+import { get } from 'node:http'
 import { z } from 'zod'
 import { defaults } from '@boxscast/shared/appearance'
 import { localServer } from '../scripts/local-origin'
-import { roomClient } from './room-client'
+import { roomClient, waitForRestart } from './room-client'
 
-const local = process.argv.at(2) === undefined
+const target = process.argv.at(2)
+const restart = target === '--restart'
+if (restart && !process.stdin.isTTY) {
+	throw new Error('--restart needs an interactive terminal')
+}
+const local = target === undefined || restart
 const {
 	origin,
 	protocol: scheme,
 	hostname,
-} = new URL(process.argv.at(2) ?? localServer().origin)
+} = new URL(local ? localServer().origin : target)
 assert(
 	scheme === 'https:' ||
 		(scheme === 'http:' && ['127.0.0.1', 'localhost'].includes(hostname))
 )
 const { create, join, close } = roomClient(origin)
+
+// WebSocket hides the HTTP status of a rejected upgrade.
+async function expectForbiddenUpgrade(id: string, source: string) {
+	const status = await new Promise<number | undefined>((resolve, reject) => {
+		get(
+			origin + '/rooms/' + id,
+			{
+				signal: AbortSignal.timeout(10000),
+				headers: {
+					Origin: source,
+					Connection: 'Upgrade',
+					Upgrade: 'websocket',
+					'Sec-WebSocket-Version': '13',
+					'Sec-WebSocket-Key': randomBytes(16).toString('base64'),
+				},
+			},
+			(response) => {
+				response.resume()
+				resolve(response.statusCode)
+			}
+		)
+			.on('upgrade', (_, socket) => {
+				socket.destroy()
+				reject(new Error('Unexpected room upgrade'))
+			})
+			.on('error', reject)
+	})
+	assert.equal(status, 403)
+}
 
 try {
 	const denied = await fetch(origin + '/api/sessions', {
@@ -27,6 +63,18 @@ try {
 	const a = await create()
 	const b = await create()
 	assert.notEqual(a.id, b.id)
+	if (local) {
+		const http = await fetch(origin + '/rooms/' + a.id)
+		assert.equal(http.status, 426)
+		assert.equal(await http.text(), 'Upgrade Required')
+		await expectForbiddenUpgrade(a.id, 'https://example.invalid')
+		await expectForbiddenUpgrade('invalid-id', origin)
+		const malformed = await join(a.id)
+		malformed.sendText('{')
+		await malformed.expectClose(1007)
+		await (await join(a.id, 'too-short')).expectClose(1007)
+		await (await join(a.id, 'x'.repeat(72))).expectClose(4401)
+	}
 	// A viewer can join before Spotify starts but cannot reset the URL.
 	const early = await join(a.id, a.viewerToken)
 	assert.deepEqual(await early.next(), { type: 'ready', role: 'viewer' })
@@ -229,7 +277,7 @@ try {
 			assert.equal((await post({ action: 'ticket' })).status, 429)
 		}
 		await (await join(other.id, credential, 2)).expectClose(4401)
-		const editor = await join(room.id, credential, 2)
+		let editor = await join(room.id, credential, 2)
 		assert.deepEqual(await editor.next(), {
 			type: 'ready',
 			role: 'editor',
@@ -281,6 +329,29 @@ try {
 		})
 		assert.equal((await editor.next()).type, 'config.updated')
 		assert.equal((await editor.next()).type, 'config.saved')
+		async function reopenEditor() {
+			const socket = await join(room.id, await getTicket(), 2)
+			assert.deepEqual(await socket.next(), {
+				type: 'ready',
+				role: 'editor',
+				protocol: 2,
+			})
+			const saved = await socket.next()
+			assert(saved.type === 'config.snapshot' && saved.revision === 2)
+			assert.deepEqual(saved.config.appearance, defaults)
+			assert.deepEqual(await socket.next(), {
+				type: 'publisher.status',
+				connected: false,
+			})
+			assert.deepEqual(await socket.next(), { type: 'playback', track: null })
+			return socket
+		}
+		if (restart) {
+			editor.close()
+			await waitForRestart()
+			// Request a fresh ticket with the original session cookie.
+			editor = await reopenEditor()
+		}
 		const copy = async () =>
 			z
 				.object({ url: z.string() })
@@ -312,12 +383,7 @@ try {
 		assert((await copy()) === replacementUrl)
 		returning.close()
 		await newViewer.next()
-		const restored = await join(room.id, await getTicket(), 2)
-		await restored.next()
-		const restoredConfig = await restored.next()
-		assert(
-			restoredConfig.type === 'config.snapshot' && restoredConfig.revision === 2
-		)
+		const restored = await reopenEditor()
 		assert.equal((await post({ action: 'logout' })).status, 200)
 		await editor.expectClose(4401)
 		await restored.expectClose(4401)

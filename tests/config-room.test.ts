@@ -1,8 +1,8 @@
 import { afterEach, expect, it, vi } from 'vite-plus/test'
 import { createSync } from '../src/dashboard-sync'
-import route from '../routes/rooms/[id].ws'
-import { retentionMs } from '../server/retention'
-import { digest, token } from '../server/credentials'
+import route from '../apps/backend/routes/rooms/[id].ws'
+import { retentionMs } from '../apps/backend/server/retention'
+import { digest, token } from '../apps/backend/server/credentials'
 import { defaults, stickers, pixels } from '@boxscast/shared/appearance'
 import {
 	clientMessage,

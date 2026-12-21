@@ -1,10 +1,25 @@
 /// <reference types="node" />
 import assert from 'node:assert/strict'
 import { on, once } from 'node:events'
+import { createInterface } from 'node:readline/promises'
 import { z } from 'zod'
 import { serverMessage } from '@boxscast/shared/protocol'
 
 export const spotifyOrigin = 'https://xpui.app.spotify.com'
+
+export async function waitForRestart() {
+	const terminal = createInterface({
+		input: process.stdin,
+		output: process.stdout,
+	})
+	try {
+		await terminal.question(
+			'Restart or replace the local Worker with the same data, key and port. Press Enter when ready.\n'
+		)
+	} finally {
+		terminal.close()
+	}
+}
 
 // Node accepts upgrade headers, but the project's DOM constructor omits them.
 const NodeWebSocket = WebSocket as new (
@@ -57,6 +72,7 @@ export function roomClient(origin: string, socketOrigin?: string) {
 		if (token) send({ type: 'auth', token, protocol })
 		return {
 			send,
+			sendText: (text: string) => socket.send(text),
 			close: () => socket.close(),
 			async expectClose(code: number) {
 				assert.equal(await closed, code)

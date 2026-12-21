@@ -3,9 +3,10 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"build": "vp -C ../.. build",
-		"deploy": "cd ../.. && void deploy --platform cloudflare",
-		"dev": "vp -C ../.. dev",
+		"build": "vp build",
+		"codegen": "vpx ../../scripts/link-backend-env.ts && void prepare",
+		"deploy": "void deploy --platform cloudflare",
+		"dev": "vp dev",
 		"typecheck": "tsc -p tsconfig.json"
 	},
 	"dependencies": {

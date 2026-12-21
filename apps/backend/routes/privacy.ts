@@ -1,5 +1,5 @@
 import { defineHandler } from 'void'
-import policy from '../PRIVACY.md?raw'
+import policy from '../../../PRIVACY.md?raw'
 
 // The policy uses only headings, paragraphs and plain HTTPS links.
 const content = policy
