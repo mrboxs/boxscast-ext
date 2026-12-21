@@ -15,7 +15,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { NowPlaying } from '../src/components/overlay/NowPlaying'
 import { defaults, themes, illustrated } from '@boxscast/shared/appearance'
 
-const assets = resolve('dist/client/assets')
+const assets = resolve('apps/backend/dist/client/assets')
 const styles = readdirSync(assets)
 	.filter((file) => file.endsWith('.css'))
 	.map((file) => readFileSync(join(assets, file), 'utf8'))

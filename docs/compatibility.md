@@ -25,11 +25,19 @@ Use Bun 1.4.5 and the root lockfile. Installation runs `void prepare` before the
 | `vp run dev:backend`                                      | Start the existing Void Worker and its website without repacking the extension.                                    |
 | `vp run dev:web`                                          | Preview the SPA and sample dashboard on port 5174 (5175 if V1 uses 5174). No API or WebSocket server.              |
 | `vp run build`                                            | Type-check the workspaces and build the hosted extension, website and Worker.                                      |
-| `vp run build:backend`                                    | Build the deployable V1 Worker and its client assets under `dist/ssr` and `dist/client`.                           |
+| `vp run build:backend`                                    | Build the deployable V1 Worker and its client assets under `apps/backend/dist/{ssr,client}`.                       |
 | `vp run build:web`                                        | Build a separate static preview under `dist/web`.                                                                  |
 | `vp run build:extension` / `vp run build:extension:local` | Produce the hosted or loopback bundle in `dist/extension` or `dist/extension-local`.                               |
 
-The workspace manifests and TypeScript projects live in `apps/{web,backend,extension}` and `packages/shared`. The current sources still resolve dependencies from the repository root, so [Bun uses hoisting](../bunfig.toml). The [root Vite+ config](../vite.config.ts) combines web and backend plugins for V1. Keep Void commands at the root until the backend moves. This preserves the existing `.env`, `.void/v3` state and deployment configuration.
+The workspace manifests and TypeScript projects live in `apps/{web,backend,extension}` and `packages/shared`. The V1 React source still resolves dependencies from the repository root, so [Bun uses hoisting](../bunfig.toml).
+
+### Native Void backend
+
+[The backend workspace](../apps/backend/package.json) owns the V1 Worker. Run Void commands such as `vpx void info --json` from `apps/backend`. From the repository root, run `vp -C apps/backend run codegen` to regenerate types in `apps/backend/.void`. The [Cloudflare workflow](../.github/workflows/void-deploy.yml) already targets this workspace.
+
+The [Worker](../apps/backend/vite.config.ts) and [standalone preview](../apps/web/vite.config.ts) use the same [V1 HTML entry](../apps/backend/index.html) and [SPA configuration](../scripts/v1-website.ts). Only the Worker serves API requests, WebSockets, privacy and license routes. Keep the local key and port in the repository's ignored `.env`. Void persists local rooms under the existing root `.void/v3` directory. Keep that directory when switching versions.
+
+To test an upgrade without a browser, run `vpx tests/rooms.ts --restart` from the candidate checkout against the original local Worker. At the prompt, stop the server and start the candidate with the same key, storage and loopback port. Press Enter when it is ready. The test uses the original editor cookie to fetch a new ticket, checks the saved configuration and recovers the original OBS URL before testing revocation. Use disposable local rooms. Passing an explicit origin skips the loopback-only checks, including limit tests.
 
 ### Shared contracts
 

@@ -1,11 +1,10 @@
 /// <reference types="node" />
 // Run against loopback with vpx tests/continuity.ts [--restart].
 import assert from 'node:assert/strict'
-import { createInterface } from 'node:readline/promises'
 import { chromium, type BrowserContext, type Page } from 'playwright-core'
 import { z } from 'zod'
 import { localServer } from '../scripts/local-origin'
-import { roomClient, spotifyOrigin } from './room-client'
+import { roomClient, spotifyOrigin, waitForRestart } from './room-client'
 
 const { origin } = localServer()
 const restart = process.argv.includes('--restart')
@@ -42,20 +41,6 @@ async function copyUrl(dashboard: Page, id: string) {
 	assert.equal(response.status(), 200)
 	assert.equal(response.headers()['cache-control'], 'no-store')
 	return z.object({ url: z.string() }).parse(await response.json()).url
-}
-
-async function waitForRestart() {
-	const terminal = createInterface({
-		input: process.stdin,
-		output: process.stdout,
-	})
-	try {
-		await terminal.question(
-			'Restart or replace the local Worker with the same data, key and port. Press Enter when ready.\n'
-		)
-	} finally {
-		terminal.close()
-	}
 }
 
 const browser = await chromium.launch({

@@ -1,6 +1,5 @@
 import { defineConfig } from 'vite-plus'
-import { backend } from './apps/backend/vite.ts'
-import { website } from './apps/web/vite.config.ts'
+import { website } from './scripts/v1-website.ts'
 
 const ignorePatterns = [
 	'**/node_modules/**',
@@ -33,18 +32,15 @@ const lintJsPlugins = [
 	},
 ]
 
-// V1 still serves the SPA and the room service from one native Void Worker.
 export default defineConfig({
-	...website,
-	...backend,
-	// Keep this after the spreads so vp can read the pack target statically.
+	resolve: website.resolve,
+	plugins: website.plugins,
 	defaultPackage: {
-		dev: '.',
-		build: '.',
-		preview: '.',
+		dev: './apps/backend',
+		build: './apps/backend',
+		preview: './apps/backend',
 		pack: './apps/extension',
 	},
-	plugins: [...website.plugins, ...backend.plugins],
 	test: {
 		include: ['**/*.{test,spec}.{ts,tsx}'],
 		exclude: ignorePatterns,
