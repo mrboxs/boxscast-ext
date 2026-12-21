@@ -3,12 +3,12 @@ import { createSync } from '../src/dashboard-sync'
 import route from '../routes/rooms/[id].ws'
 import { retentionMs } from '../server/retention'
 import { digest, token } from '../server/credentials'
-import { defaults, stickers, pixels } from '../shared/appearance'
+import { defaults, stickers, pixels } from '@boxscast/shared/appearance'
 import {
 	clientMessage,
 	serverMessage,
 	type ServerMessage,
-} from '../shared/protocol'
+} from '@boxscast/shared/protocol'
 
 const schedule = vi.hoisted(() =>
 	vi.fn<(id: string, at: number) => Promise<void>>()

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { on, once } from 'node:events'
 import { z } from 'zod'
-import { serverMessage } from '../shared/protocol'
+import { serverMessage } from '@boxscast/shared/protocol'
 
 export const spotifyOrigin = 'https://xpui.app.spotify.com'
 

@@ -18,7 +18,7 @@ import {
 	pixels,
 	illustrated,
 	type Appearance,
-} from '../../shared/appearance'
+} from '@boxscast/shared/appearance'
 import { Button } from './ui/button'
 import { Card, CardHeader, CardTitle, CardContent, CardAction } from './ui/card'
 import {

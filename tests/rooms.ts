@@ -2,7 +2,7 @@
 // Run against a live Void server with vpx tests/rooms.ts [origin].
 import assert from 'node:assert/strict'
 import { z } from 'zod'
-import { defaults } from '../shared/appearance'
+import { defaults } from '@boxscast/shared/appearance'
 import { localServer } from '../scripts/local-origin'
 import { roomClient } from './room-client'
 

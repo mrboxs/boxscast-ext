@@ -9,8 +9,8 @@ import {
 	IconCheck,
 	IconPlugConnectedX,
 } from '@tabler/icons-react'
-import { defaults, type Appearance } from '../shared/appearance'
-import { displayLifetime } from '../shared/playback'
+import { defaults, type Appearance } from '@boxscast/shared/appearance'
+import { displayLifetime } from '@boxscast/shared/playback'
 import { createSync, type SyncState } from './dashboard-sync'
 import { BrandLogo } from './components/BrandLogo'
 import { AppearanceControls } from './components/AppearanceControls'
@@ -22,8 +22,8 @@ import { Badge } from './components/ui/badge'
 import { Card, CardHeader, CardTitle, CardContent } from './components/ui/card'
 import { Alert, AlertTitle, AlertDescription } from './components/ui/alert'
 import { Skeleton } from './components/ui/skeleton'
-import { joinRoom } from '../shared/connection'
-import type { Track } from '../shared/protocol'
+import { joinRoom } from '@boxscast/shared/connection'
+import type { Track } from '@boxscast/shared/protocol'
 import {
 	InputGroup,
 	InputGroupAddon,

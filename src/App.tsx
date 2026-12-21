@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { joinRoom } from '../shared/connection'
+import { joinRoom } from '@boxscast/shared/connection'
 import {
 	AnimatePresence,
 	MotionConfig,
@@ -11,8 +11,8 @@ import { NowPlaying } from './components/overlay/NowPlaying'
 import { useCover } from './components/overlay/use-cover'
 import './components/overlay/overlay.css'
 import { createOverlayState } from './overlay-state'
-import { defaults, pixels, stickers } from '../shared/appearance'
-import type { Track } from '../shared/protocol'
+import { defaults, pixels, stickers } from '@boxscast/shared/appearance'
+import type { Track } from '@boxscast/shared/protocol'
 import { startPairing } from './dashboard-session'
 
 const Dashboard = lazy(() => import('./Dashboard'))

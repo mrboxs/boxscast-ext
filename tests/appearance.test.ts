@@ -1,7 +1,7 @@
 import { expect, it } from 'vite-plus/test'
-import { defaults, readAppearance, themes } from '../shared/appearance'
-import { overlayConfig } from '../shared/config'
-import { legacyTrack } from '../shared/protocol'
+import { defaults, readAppearance, themes } from '@boxscast/shared/appearance'
+import { overlayConfig } from '@boxscast/shared/config'
+import { legacyTrack } from '@boxscast/shared/protocol'
 
 const appearance = legacyTrack.shape.appearance
 

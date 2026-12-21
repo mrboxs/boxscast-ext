@@ -15,15 +15,15 @@ One room connects Spotify, the browser dashboard and OBS. The dashboard saves ap
 
 ## Playback
 
-The [wire protocol](../shared/protocol.ts) separates playback from configuration in protocol 2. Each room has one active publisher. A replacement starts a new sequence. A null track can mean unsupported content, so editors receive publisher presence separately.
+The [wire protocol](../packages/shared/src/protocol.ts) separates playback from configuration in protocol 2. Each room has one active publisher. A replacement starts a new sequence. A null track can mean unsupported content, so editors receive publisher presence separately.
 
-The [playback rules](../shared/playback.ts) send track and state changes, seeks with at least 1.5 seconds of drift, and corrections every 30 seconds while playing. The room timestamps playback. A playing snapshot expires after 65 seconds or 1.5 seconds past the projected end, whichever comes first.
+The [playback rules](../packages/shared/src/playback.ts) send track and state changes, seeks with at least 1.5 seconds of drift, and corrections every 30 seconds while playing. The room timestamps playback. A playing snapshot expires after 65 seconds or 1.5 seconds past the projected end, whichever comes first.
 
 Pause age survives same-track seeks, theme changes and viewer refreshes. Viewers apply the configured hide delay. Disconnect clears playback. The room keeps no listening history.
 
 ## Appearance and autosave
 
-The [configuration schema](../shared/config.ts) wraps [appearance settings](../shared/appearance.ts) in schema version 1. Revision 0 means no saved document. Explicitly saving the defaults creates a revision.
+The [configuration schema](../packages/shared/src/config.ts) wraps [appearance settings](../packages/shared/src/appearance.ts) in schema version 1. Revision 0 means no saved document. Explicitly saving the defaults creates a revision.
 
 The [dashboard sync logic](../src/dashboard-sync.ts) groups edits over 150 ms and allows one pending save. A write includes the base revision and request ID. Only the matching acknowledgement completes it. A stale revision prompts the user to keep or discard local changes. After an interruption the editor reads a fresh snapshot before retrying.
 

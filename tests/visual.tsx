@@ -13,7 +13,7 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { NowPlaying } from '../src/components/overlay/NowPlaying'
-import { defaults, themes, illustrated } from '../shared/appearance'
+import { defaults, themes, illustrated } from '@boxscast/shared/appearance'
 
 const assets = resolve('dist/client/assets')
 const styles = readdirSync(assets)

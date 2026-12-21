@@ -1,5 +1,5 @@
 {
 	"extends": "../../tsconfig.base.json",
-	"include": ["../../shared", "room-types.ts"],
-	"exclude": ["../../shared/connection.ts"]
+	"include": ["src", "room-types.ts"],
+	"exclude": ["src/connection.ts"]
 }

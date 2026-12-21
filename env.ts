@@ -1,6 +1,6 @@
 import { defineEnv } from 'void/env'
 import { z } from 'zod'
-import { localPort } from './shared/local.ts'
+import { localPort } from '@boxscast/shared/local'
 
 export default defineEnv({
 	VITE_BOXSCAST_LOCAL_PORT: localPort,

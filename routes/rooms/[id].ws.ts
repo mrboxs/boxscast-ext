@@ -12,7 +12,11 @@ import {
 	readConfig,
 	saveConfig,
 } from '../../server/room-config'
-import { defaults, illustrated, type Appearance } from '../../shared/appearance'
+import {
+	defaults,
+	illustrated,
+	type Appearance,
+} from '@boxscast/shared/appearance'
 import {
 	exchange,
 	grantAccess,
@@ -27,9 +31,9 @@ import {
 	serverMessage,
 	type ServerMessage,
 	type LegacyTrack,
-} from '../../shared/protocol'
+} from '@boxscast/shared/protocol'
 import { dueKey, registerRoom, retentionMs } from '../../server/retention'
-import { pauseStart, positionAt } from '../../shared/playback'
+import { pauseStart, positionAt } from '@boxscast/shared/playback'
 
 const maxViewers = 8
 const maxEditors = 8
