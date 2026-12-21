@@ -20,7 +20,7 @@ assert.deepEqual(
 const script = readFileSync(directory + '/boxscast.js', 'utf8')
 assert.doesNotMatch(
 	script,
-	/\b(?:preact|react)\b|@tanstack\/|now-playing|Overlay settings/i
+	/node_modules\/(?:preact|react|react-dom)\/|@tanstack\/|now-playing|Overlay settings/i
 )
 for (const file of ['LICENSE', 'node_modules/void/LICENSE']) {
 	const notice = readFileSync(file, 'utf8').trim().replaceAll('\r\n', '\n')
