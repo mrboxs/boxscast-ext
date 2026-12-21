@@ -4,7 +4,7 @@
 	"type": "module",
 	"scripts": {
 		"build": "vp build",
-		"codegen": "void prepare",
+		"codegen": "vpx ../../scripts/link-backend-env.ts && void prepare",
 		"deploy": "void deploy --platform cloudflare",
 		"dev": "vp dev",
 		"typecheck": "tsc -p tsconfig.json"
