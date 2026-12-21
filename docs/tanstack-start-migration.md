@@ -1,6 +1,6 @@
 # Boxscast migration to TanStack Start
 
-**Status — 21 December 2026.** The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands) and [M2 shared contracts](compatibility.md#shared-contracts) are complete. M3–M10 remain planned. The two-Worker design needs to pass the proof of concept in M5 before any page moves to production.
+**Status — 21 December 2026.** The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands), [M2 shared contracts](compatibility.md#shared-contracts) and [M3 extension isolation](compatibility.md#spicetify-extension) are complete. M4–M10 remain planned. The two-Worker design needs to pass the proof of concept in M5 before any page moves to production.
 
 Move every website route to TanStack Start in a Bun workspace managed with Vite+. Keep the [V1 room service](boxscast-v1.md), installed Spicetify extensions, paired browsers and OBS sources working throughout the migration. A user with a valid session and an existing OBS URL should be able to refresh both after deployment and keep streaming.
 
@@ -44,7 +44,7 @@ boxscast-ext  (existing native Void Worker)
                                                    pages, SSR and assets
 ```
 
-The [extension stores credentials by origin](../extension/session.ts). The [editor API](../routes/api/editor/%5Bid%5D.ts) checks the request origin, scopes its cookie to the room and builds OBS URLs from the origin. Keep these paths and the public hostname stable. Reserve API and room paths for the backend, including errors and ordinary HTTP requests to a WebSocket path. Keep each Worker's deployment checks local to that Worker.
+The [extension stores credentials by origin](../apps/extension/src/session.ts). The [editor API](../routes/api/editor/%5Bid%5D.ts) checks the request origin, scopes its cookie to the room and builds OBS URLs from the origin. Keep these paths and the public hostname stable. Reserve API and room paths for the backend, including errors and ordinary HTTP requests to a WebSocket path. Keep each Worker's deployment checks local to that Worker.
 
 **Alternative if M5 fails.** Evaluate [TanStack Start SPA mode](https://tanstack.com/start/latest/docs/framework/react/guide/spa-mode) with prerendered public pages and [static assets served by the native Void app](https://void.cloud/guide/app-types#adding-a-backend-to-a-static-site). This keeps one Worker and gives up request-time Start SSR and server functions. Document how the SPA shell, deep links, assets and plain-text licenses work before adopting this alternative.
 
@@ -227,10 +227,12 @@ The [restart test](compatibility.md#browser-continuity-across-a-worker-change) r
 
 ### M3 — Isolate the Spicetify extension
 
-- [ ] Move the extension and its globals into `apps/extension`. Keep the [Vite+ Pack behavior](../apps/extension/vite.config.ts), inline SVG and modal CSS, origin selection and hosted-only update checks.
-- [ ] Keep the root release version consistent across the [modal](../extension/modal.ts), [update checker](../extension/updates.ts), [release script](../scripts/prepare-release.ts) and [bundle tests](../tests/bundle.ts).
-- [ ] Preserve `dist/extension/boxscast.js`, `dist/extension/boxscast.js.sha256` and `dist/extension-local/boxscast.js` for current tooling. Keep local and hosted outputs separate.
-- [ ] Verify one browser IIFE with no split chunks, React website or Start runtime. Check the project and dependency license notices, production origin, absence of loopback URLs and secrets, checksum and simulated Spicetify lifecycle.
+- [x] Move the extension and its globals into `apps/extension`. Keep the [Vite+ Pack behavior](../apps/extension/vite.config.ts), inline SVG and modal CSS, origin selection and hosted-only update checks.
+- [x] Keep the root release version consistent across the [modal](../apps/extension/src/modal.ts), [update checker](../apps/extension/src/updates.ts), [release script](../scripts/prepare-release.ts) and [bundle tests](../tests/bundle.ts).
+- [x] Preserve `dist/extension/boxscast.js`, `dist/extension/boxscast.js.sha256` and `dist/extension-local/boxscast.js` for current tooling. Keep local and hosted outputs separate.
+- [x] Verify one browser IIFE with no split chunks, React website or Start runtime. Check the project and dependency license notices, production origin, absence of loopback URLs and secrets, checksum and simulated Spicetify lifecycle.
+
+The local M2 and M3 bundles used the same paired session on the M2 Worker. With a simulated Spicetify player, the Chromium overlay kept the saved theme and original OBS URL across the upgrade and displayed new tracks from both builds.
 
 **Exit when** the extension can build and run against the original backend independently of the new website, and release preparation succeeds without publishing.
 

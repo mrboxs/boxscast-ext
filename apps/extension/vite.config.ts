@@ -5,10 +5,10 @@ import { localServer } from '../../scripts/local-origin.ts'
 
 const root = resolve(import.meta.dirname, '../..')
 const hostedOrigin = 'https://boxscast-ext.isntboxs.workers.dev'
-const extensionOrigin =
-	process.env.BOXSCAST_ORIGIN === 'local'
-		? localServer().origin
-		: (process.env.BOXSCAST_ORIGIN ?? hostedOrigin)
+const local = process.env.BOXSCAST_ORIGIN === 'local'
+const extensionOrigin = local
+	? localServer().origin
+	: (process.env.BOXSCAST_ORIGIN ?? hostedOrigin)
 
 // Spicetify installs one JS file. Inline both assets from the same white mark.
 const symbol = readFileSync(
@@ -16,25 +16,24 @@ const symbol = readFileSync(
 	'utf8'
 )
 const modalCss = readFileSync(
-	resolve(root, 'extension/modal.css'),
+	resolve(import.meta.dirname, 'src/modal.css'),
 	'utf8'
 ).replace('__BOXSCAST_LOGO__', encodeURIComponent(symbol))
 
 export default defineConfig({
 	pack: {
-		cwd: root,
 		define: {
 			__BOXSCAST_SYMBOL__: JSON.stringify(symbol),
 			__BOXSCAST_MODAL_CSS__: JSON.stringify(modalCss),
 			__BOXSCAST_ORIGIN__: JSON.stringify(extensionOrigin),
 			__BOXSCAST_UPDATES__: JSON.stringify(extensionOrigin === hostedOrigin),
 		},
-		entry: { boxscast: 'extension/index.ts' },
+		entry: { boxscast: 'src/index.ts' },
 		format: 'iife',
 		platform: 'browser',
 		target: 'es2022',
 		dts: false,
-		outDir: 'dist/extension',
+		outDir: resolve(root, local ? 'dist/extension-local' : 'dist/extension'),
 		deps: {
 			onlyBundle: ['void'],
 			alwaysBundle: [/^void\//, /^@boxscast\/shared\//],

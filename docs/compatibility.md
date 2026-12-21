@@ -35,7 +35,21 @@ The workspace manifests and TypeScript projects live in `apps/{web,backend,exten
 
 Import the [shared package](../packages/shared/package.json) through its named subpaths. The Worker, browser and extension use the same `@boxscast/shared/protocol` schemas. Server rendering can import `@boxscast/shared/playback` without opening a socket. The [SSR test](../tests/shared-ssr.test.ts) checks this in Node.
 
-The website and extension import `@boxscast/shared/connection`, which loads the [browser route declaration](../packages/shared/browser.d.ts) at type-check time. Only the backend loads generated Void bindings. After `void prepare`, the [backend type check](../apps/backend/room-types.ts) compares the [client contract](../packages/shared/room-types.ts) with the generated route and the room schema in both directions. The extension alone includes `globals.d.ts`.
+The website and extension import `@boxscast/shared/connection`, which loads the [browser route declaration](../packages/shared/browser.d.ts) at type-check time. Only the backend loads generated Void bindings. After `void prepare`, the [backend type check](../apps/backend/room-types.ts) compares the [client contract](../packages/shared/room-types.ts) with the generated route and the room schema in both directions.
+
+### Spicetify extension
+
+The [extension workspace](../apps/extension/package.json) owns its [Spicetify types](../apps/extension/globals.d.ts) and [Pack configuration](../apps/extension/vite.config.ts). Run these commands from the repository root to test both bundles without building the website or starting a Worker.
+
+```sh
+vp -C apps/extension run typecheck
+vp run build:extension
+vp run test:bundle
+vp run build:extension:local
+vp run test:bundle --local
+```
+
+Only the official hosted build checks GitHub for updates. To rehearse a release locally, unset `BOXSCAST_ORIGIN` and run `vp -C apps/extension run release v1.0.0` with the tag matching the [root version](../package.json). The script writes the hosted bundle, checksum and release notes to `dist/extension`. Only the [tag workflow](../.github/workflows/release.yml) publishes them.
 
 ### VS Code on Windows
 

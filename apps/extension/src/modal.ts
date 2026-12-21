@@ -1,4 +1,4 @@
-import { version } from '../package.json'
+import { version } from '../../../package.json'
 import { origin } from './session'
 
 declare const __BOXSCAST_SYMBOL__: string

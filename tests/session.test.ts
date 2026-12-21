@@ -19,7 +19,7 @@ afterEach(() => {
 	vi.useRealTimers()
 })
 it('keeps opt-in through an offline first launch and a temporary server failure', async () => {
-	const { getSession, key } = await import('../extension/session')
+	const { getSession, key } = await import('../apps/extension/src/session')
 	request
 		.mockRejectedValueOnce(new TypeError('Offline'))
 		.mockResolvedValueOnce(new Response(null, { status: 503 }))
@@ -32,7 +32,7 @@ it('keeps opt-in through an offline first launch and a temporary server failure'
 	expect(store.setItem).toHaveBeenCalledWith(key, JSON.stringify(session))
 })
 it('reuses the saved room on Spotify restart', async () => {
-	const { getSession } = await import('../extension/session')
+	const { getSession } = await import('../apps/extension/src/session')
 	store.getItem.mockReturnValue(JSON.stringify(session))
 	await expect(
 		getSession(new AbortController().signal, vi.fn())
@@ -40,7 +40,7 @@ it('reuses the saved room on Spotify restart', async () => {
 	expect(request).not.toHaveBeenCalled()
 })
 it('respects rate limits and cancels retries when broadcasting is disabled', async () => {
-	const { getSession } = await import('../extension/session')
+	const { getSession } = await import('../apps/extension/src/session')
 	request.mockResolvedValue(new Response(null, { status: 429 }))
 	const controller = new AbortController()
 	const result = getSession(controller.signal, vi.fn())

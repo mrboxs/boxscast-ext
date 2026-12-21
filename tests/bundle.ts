@@ -1,7 +1,7 @@
 /// <reference types="node" />
 // Exercise the actual Spicetify bundle without a desktop, credentials or network.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { mock } from 'node:test'
 import { setImmediate } from 'node:timers/promises'
 import { runInNewContext } from 'node:vm'
@@ -9,11 +9,19 @@ import pkg from '../package.json' with { type: 'json' }
 import { localServer } from '../scripts/local-origin'
 
 const local = process.argv.includes('--local')
-const script = readFileSync(
-	local ? 'dist/extension-local/boxscast.js' : 'dist/extension/boxscast.js',
-	'utf8'
+const directory = local ? 'dist/extension-local' : 'dist/extension'
+// Spicetify installs just this script, so a second chunk or stylesheet is lost.
+assert.deepEqual(
+	readdirSync(directory, { encoding: 'utf8', recursive: true }).filter((file) =>
+		/\.(?:[cm]?js|css)$/.test(file)
+	),
+	['boxscast.js']
 )
-assert.doesNotMatch(script, /preact|now-playing|Overlay settings/i)
+const script = readFileSync(directory + '/boxscast.js', 'utf8')
+assert.doesNotMatch(
+	script,
+	/node_modules\/(?:preact|react|react-dom)\/|@tanstack\/|now-playing|Overlay settings/i
+)
 for (const file of ['LICENSE', 'node_modules/void/LICENSE']) {
 	const notice = readFileSync(file, 'utf8').trim().replaceAll('\r\n', '\n')
 	assert(
