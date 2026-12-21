@@ -4,7 +4,7 @@
 	"type": "module",
 	"scripts": {
 		"build": "vp pack",
-		"build:local": "BOXSCAST_ORIGIN=local vp pack --out-dir dist/extension-local",
+		"build:local": "BOXSCAST_ORIGIN=local vp pack",
 		"release": "vpx ../../scripts/prepare-release.ts",
 		"typecheck": "tsc -p tsconfig.json"
 	},

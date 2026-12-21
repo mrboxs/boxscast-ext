@@ -1,5 +1,5 @@
 import { expect, it } from 'vite-plus/test'
-import { artworkId } from '../extension/artwork'
+import { artworkId } from '../apps/extension/src/artwork'
 import { playback } from '@boxscast/shared/protocol'
 import { coverPalette } from '../src/components/overlay/palette'
 import { accentColors, lightSwatch } from '../src/components/overlay/accents'

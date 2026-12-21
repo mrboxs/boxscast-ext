@@ -35,14 +35,15 @@ const lintJsPlugins = [
 
 // V1 still serves the SPA and the room service from one native Void Worker.
 export default defineConfig({
+	...website,
+	...backend,
+	// Keep this after the spreads so vp can read the pack target statically.
 	defaultPackage: {
 		dev: '.',
 		build: '.',
 		preview: '.',
 		pack: './apps/extension',
 	},
-	...website,
-	...backend,
 	plugins: [...website.plugins, ...backend.plugins],
 	test: {
 		include: ['**/*.{test,spec}.{ts,tsx}'],

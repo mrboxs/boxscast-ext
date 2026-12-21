@@ -3,5 +3,5 @@
 	"compilerOptions": {
 		"lib": ["ES2023", "DOM"]
 	},
-	"include": ["../../extension", "../../globals.d.ts"]
+	"include": ["src", "globals.d.ts"]
 }
