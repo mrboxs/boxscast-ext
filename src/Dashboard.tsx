@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import './dashboard.css'
+import './components/overlay/overlay.css'
 import { post } from './dashboard-session'
 import {
 	IconCopy,

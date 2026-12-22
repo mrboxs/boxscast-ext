@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 
 // Stream the probe back so the integration check can detect buffering.
-export const Route = createFileRoute('/check')({
+export const Route = createFileRoute('/start/check')({
 	server: {
 		handlers: {
 			POST: ({ request }) =>

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { sampleCover, channels } from './palette'
 
-const fallback = new URL('./record-cover.svg', import.meta.url).href
+const fallback = '/record-cover.svg'
+
 export function coverUrl(id?: string) {
 	return id ? 'https://i.scdn.co/image/' + id : fallback
 }

@@ -25,7 +25,7 @@ if (!styles.includes('.now-playing')) throw new Error('Run vp run build first')
 
 const sample =
 	'data:image/svg+xml;base64,' +
-	readFileSync('src/components/overlay/record-cover.svg').toString('base64')
+	readFileSync('brand/web/record-cover.svg').toString('base64')
 const cards = themes.map((theme) => (
 	<div className="overlay" key={theme}>
 		<NowPlaying

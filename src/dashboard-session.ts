@@ -13,12 +13,15 @@ export function post(
 	})
 }
 
-// Remove the grant before loading the dashboard chunk or replaying effects.
-export function startPairing() {
-	const id = /^\/dashboard\/([a-f0-9-]{36})$/.exec(location.pathname)?.[1]
+// Strip the one-time grant without losing the router’s history entry.
+export function startPairing(
+	id = location.pathname.slice('/dashboard/'.length)
+) {
 	const grant = location.hash.slice(1)
-	if (grant) history.replaceState(null, '', location.pathname)
-	if (!id) return Promise.resolve(null)
+	if (grant) {
+		history.replaceState(history.state, '', location.pathname + location.search)
+	}
+	if (!/^[a-f0-9-]{36}$/.test(id)) return Promise.resolve(null)
 	if (!grant) return Promise.resolve(id)
 	return post(id, { action: 'pair', grant }).then(
 		(response) =>
