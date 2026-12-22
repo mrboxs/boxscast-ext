@@ -19,9 +19,34 @@ export default defineMiddleware(async (c, next) => {
 		}
 	}
 	if (api || rooms || !c.env.WEBSITE) return next()
-	try {
-		return await c.env.WEBSITE.fetch(c.req.raw)
-	} catch {
-		return c.text('Website unavailable', 503)
+	// Open V1 tabs can still request lazy chunks. Exclude the SPA fallback.
+	if (path.startsWith('/assets/')) {
+		const asset = await c.env.ASSETS.fetch(c.req.raw)
+		return asset.headers.get('content-type')?.startsWith('text/html')
+			? c.text('Not Found', 404)
+			: asset
 	}
+	let response: Response
+	try {
+		response = await c.env.WEBSITE.fetch(c.req.raw)
+	} catch {
+		response = c.text('Website unavailable', 503)
+	}
+	// Keep upstream failures out of the broadcast, including thrown bindings.
+	if (
+		response.status >= 500 &&
+		(path === '/overlay' || path.startsWith('/overlay/'))
+	) {
+		return new Response(
+			'<!doctype html><meta name="referrer" content="no-referrer">',
+			{
+				status: response.status,
+				headers: {
+					'Content-Type': 'text/html; charset=utf-8',
+					'Cache-Control': 'no-store',
+				},
+			}
+		)
+	}
+	return response
 })

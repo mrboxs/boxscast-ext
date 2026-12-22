@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import Dashboard from '@/Dashboard'
+import { LazyDashboard } from '@/LazyDashboard'
 import { startPairing } from '@/dashboard-session'
 
 export const Route = createFileRoute('/dashboard/$id')({
@@ -15,6 +15,6 @@ export const Route = createFileRoute('/dashboard/$id')({
 			exchange.current ??= startPairing(id)
 			setPairing(exchange.current)
 		}, [id])
-		return pairing && <Dashboard pairing={pairing} />
+		return pairing && <LazyDashboard pairing={pairing} />
 	},
 })

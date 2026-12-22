@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import assert from 'node:assert/strict'
+import { readdirSync } from 'node:fs'
 import { request, type IncomingMessage } from 'node:http'
 import { chromium } from 'playwright-core'
 import { localServer } from '../scripts/local-origin'
@@ -72,6 +73,12 @@ for (const title of [
 	assert(notices.includes(title + '\n\n'), title)
 }
 if (!home.includes('tanstack-start-dev-client-entry')) {
+	// A tab opened before cutover can still request a V1 script.
+	const script = readdirSync('apps/backend/dist/client/assets').find((file) =>
+		file.endsWith('.js')
+	)
+	assert(script)
+	await read('/assets/' + script, 'text/javascript')
 	assert(notices.endsWith(origin + '/third-party-licenses.txt'))
 	// A V1 fallback can return 200 with licenses for the wrong bundle.
 	assert.match(
@@ -82,6 +89,7 @@ if (!home.includes('tanstack-start-dev-client-entry')) {
 await checkStream()
 for (const path of [
 	'/missing',
+	'/assets/missing.js',
 	'/start/assets/missing.js',
 	'/api/missing',
 	'/rooms',
