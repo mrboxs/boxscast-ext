@@ -3,5 +3,13 @@
 	"compilerOptions": {
 		"types": ["void/env", "vite/client"]
 	},
-	"include": ["routes", "server", "env.ts", "crons", "db", "room-types.ts"]
+	"include": [
+		"routes",
+		"middleware",
+		"server",
+		"env.ts",
+		"crons",
+		"db",
+		"room-types.ts"
+	]
 }

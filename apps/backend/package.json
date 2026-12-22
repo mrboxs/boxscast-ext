@@ -7,6 +7,7 @@
 		"codegen": "vpx ../../scripts/link-backend-env.ts && void prepare",
 		"deploy": "void deploy --platform cloudflare",
 		"dev": "vp dev",
+		"dev:start": "vp dev --mode start",
 		"typecheck": "tsc -p tsconfig.json"
 	},
 	"dependencies": {

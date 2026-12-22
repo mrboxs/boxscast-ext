@@ -1,30 +1,47 @@
 import { resolve } from 'node:path'
-import { defineConfig } from 'vite-plus'
-import { localServer } from '../../scripts/local-origin.ts'
-import { repoRoot, website } from '../../scripts/v1-website.ts'
+import babel from '@rolldown/plugin-babel'
+import tailwindcss from '@tailwindcss/vite'
+import { devtools } from '@tanstack/devtools-vite'
+import { tanstackStart } from '@tanstack/react-start/plugin/vite'
+import react, { reactCompilerPreset } from '@vitejs/plugin-react'
+import { defineConfig, lazyPlugins } from 'vite-plus'
+import { voidPlugin } from 'void'
+import { localServer, secondaryPort } from '../../scripts/local-origin.ts'
 
-// A standalone SPA preview must not overwrite the native Worker's assets.
-export default defineConfig({
-	...website,
-	// V1 optimizes different dependencies under the same root.
-	cacheDir: resolve(repoRoot, 'node_modules/.vite-web'),
+const { host } = localServer()
+const root = resolve(import.meta.dirname, '../..')
+
+export default defineConfig(({ command, isPreview }) => ({
+	// Dev serves the Vite client under the probe. Production assets must
+	// carry the same prefix on disk for Cloudflare's asset router.
+	base: command === 'serve' && !isPreview ? '/start/' : '/',
+	build: { assetsDir: 'start/assets' },
+	resolve: { tsconfigPaths: true },
 	server: {
-		port: localServer().port === 5174 ? 5175 : 5174,
-		// Serve only SPA inputs so V1 state under .void stays private.
+		host,
+		port: secondaryPort(),
+		strictPort: true,
 		fs: {
 			allow: [
-				resolve(website.root, 'index.html'),
-				resolve(repoRoot, 'src'),
-				resolve(repoRoot, 'packages/shared/src'),
-				resolve(repoRoot, 'brand'),
-				resolve(repoRoot, 'node_modules'),
+				import.meta.dirname,
+				resolve(root, 'src'),
+				resolve(root, 'brand/web'),
+				resolve(root, 'node_modules'),
 			],
 		},
 	},
-	build: {
-		...website.build,
-		outDir: resolve(repoRoot, 'dist/web'),
-		emptyOutDir: true,
-	},
+	plugins: lazyPlugins(() => [
+		command === 'serve' &&
+			!isPreview &&
+			devtools({
+				consolePiping: { enabled: false },
+				eventBusConfig: { enabled: false },
+			}),
+		tailwindcss(),
+		voidPlugin({ remoteBindings: false }),
+		tanstackStart({ router: { basepath: '/start' } }),
+		react(),
+		babel({ presets: [reactCompilerPreset()] }),
+	]),
 	devtools: false,
-})
+}))

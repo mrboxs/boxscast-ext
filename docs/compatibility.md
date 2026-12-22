@@ -17,16 +17,18 @@ The bundle test simulates Spicetify and WebSocket events. The visual test checks
 
 ### Workspace commands
 
-Use Bun 1.4.5 and the root lockfile. Installation runs `void prepare` before the first check. To regenerate missing types and check all TypeScript projects without building, run `vp run typecheck`. From a workspace directory, use `vp run -w <task>` to run a root task.
+Use Bun 1.4.5 and the root lockfile. Installation runs `void prepare` for both Workers and `tsr generate` for the website before the first check. To regenerate missing types and check all TypeScript projects without building, run `vp run typecheck`. From a workspace directory, use `vp run -w <task>` to run a root task.
 
 | Root command                                              | Current behavior                                                                                                   |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `vp run dev`                                              | Build the local extension and serve the full V1 system on one loopback origin. Use this for pairing and OBS tests. |
 | `vp run dev:backend`                                      | Start the existing Void Worker and its website without repacking the extension.                                    |
-| `vp run dev:web`                                          | Preview the SPA and sample dashboard on port 5174 (5175 if V1 uses 5174). No API or WebSocket server.              |
-| `vp run build`                                            | Type-check the workspaces and build the hosted extension, website and Worker.                                      |
+| `vp run dev:web`                                          | Serve the isolated Start page at `/start/` on port 5174 (5175 if V1 uses 5174). No room service.                   |
+| `vp run build`                                            | Type-check the workspaces and build the hosted extension and both Workers.                                         |
 | `vp run build:backend`                                    | Build the deployable V1 Worker and its client assets under `apps/backend/dist/{ssr,client}`.                       |
-| `vp run build:web`                                        | Build a separate static preview under `dist/web`.                                                                  |
+| `vp run build:web`                                        | Build the private Start Worker and its assets under `apps/web/dist/{server,client}`.                               |
+| `vp run dev:start` / `vp run preview:start`               | Run V1 and the Start probe together with HMR or with the compiled service binding.                                 |
+| `vp run dev:v1` / `vp run build:v1`                       | Serve the standalone V1 SPA or build it under `dist/web`.                                                          |
 | `vp run build:extension` / `vp run build:extension:local` | Produce the hosted or loopback bundle in `dist/extension` or `dist/extension-local`.                               |
 
 The workspace manifests and TypeScript projects live in `apps/{web,backend,extension}` and `packages/shared`. The V1 React source still resolves dependencies from the repository root, so [Bun uses hoisting](../bunfig.toml).
@@ -35,9 +37,27 @@ The workspace manifests and TypeScript projects live in `apps/{web,backend,exten
 
 [The backend workspace](../apps/backend/package.json) owns the V1 Worker. Run Void commands such as `vpx void info --json` from `apps/backend`. From the repository root, run `vp -C apps/backend run codegen` to regenerate types in `apps/backend/.void`. The [Cloudflare workflow](../.github/workflows/void-deploy.yml) already targets this workspace.
 
-The [Worker](../apps/backend/vite.config.ts) and [standalone preview](../apps/web/vite.config.ts) use the same [V1 HTML entry](../apps/backend/index.html) and [SPA configuration](../scripts/v1-website.ts). Only the Worker serves API requests, WebSockets, privacy and license routes. Keep the local key and port in the repository's ignored `.env`. Void persists local rooms under the existing root `.void/v3` directory. Keep that directory when switching versions.
+The [Worker](../apps/backend/vite.config.ts) and [standalone V1 preview](../apps/web/vite.v1.ts) use the same [V1 HTML entry](../apps/backend/index.html) and [SPA configuration](../scripts/v1-website.ts). Only the Worker serves API requests, WebSockets, privacy and license routes. Keep the local key and port in the repository's ignored `.env`. Void persists local rooms under the existing root `.void/v3` directory. Keep that directory when switching versions.
 
 To test an upgrade without a browser, run `vpx tests/rooms.ts --restart` from the candidate checkout against the original local Worker. At the prompt, stop the server and start the candidate with the same key, storage and loopback port. Press Enter when it is ready. The test uses the original editor cookie to fetch a new ticket, checks the saved configuration and recovers the original OBS URL before testing revocation. Use disposable local rooms. Passing an explicit origin skips the loopback-only checks, including limit tests.
+
+### TanStack Start integration check
+
+The [Start page](../apps/web/src/routes/index.tsx) lives at `/start/` during M5. Use the trailing slash. The V1 landing page, dashboard, overlay, privacy and licenses stay on the native Worker. The [middleware](../apps/backend/middleware/website.ts) forwards only the probe prefix when the `WEBSITE` service is bound. It passes the original request and response streams through. Room upgrades and API requests never depend on Start.
+
+1. **Development.** Set the [local key](#local-worker) and run `vp run dev:start`. Wait for both servers. Open `http://127.0.0.1:5173/start/` and use **Check connection**. Use the same origin for V1 and the local extension. Change `VITE_BOXSCAST_LOCAL_PORT` before starting to override 5173. Only the native server needs the recovery key. The [Vite proxy](../apps/backend/vite.config.ts) forwards the probe and HMR to a second loopback port. Editing the heading should preserve the button result.
+2. **Service binding.** Stop development. Run `vp run build` and then `vp run preview:start`. The [preview](../scripts/preview-start.ts) reads both Cloudflare builds into Miniflare and binds `WEBSITE` to `boxscast-web`. It uses disposable rooms, a random key and no external Worker registry. Rebuild before previewing changed code.
+3. **Checks.** In another terminal run `vp run test:start` against each mode. It requires [Chromium](#browser-continuity-across-a-worker-change). The [test](../tests/start.ts) checks server HTML, hydration, fonts, icon, scripts, styles, a streamed POST and a native publisher. Run `vpx tests/continuity.ts` for pairing, editor cookies and OBS, and `vpx tests/rooms.ts` for the full room suite. The room suite exercises rate limits, so run it last.
+
+Using the compiled website as a Void auxiliary Worker returned HTML 404s for its JS. Running Start in front of native Void also redirected a rejected room upgrade. The native server therefore owns the public port. Development exercises Start's Vite server while the compiled preview exercises an actual Worker service binding.
+
+#### Independent web rollout rehearsal
+
+`vp run build:web` rebuilds only the website. The [web config](../apps/web/void.config.ts) disables public URLs and declares no room resources, secrets or schedules. The existing workflow deploys V1 alone. An isolated Cloudflare rehearsal needs its own test backend and a service entry `{ binding: 'WEBSITE', service: 'boxscast-web' }` in that backend's `cloudflare.services`. Deploy the web workspace independently with `vp -C apps/web run deploy` only in the intended account. Verify it through the binding before changing any public route.
+
+Save the current release's fingerprinted files from `apps/web/dist/client/start/assets/` outside the build tree. On a fresh candidate checkout, put those files in the ignored `apps/web/public/start/assets/` before building. Vite copies them alongside the new chunks. Keep only the release assets that are still needed. For a rollback build, include the candidate's assets alongside the restored server. A plain rebuild drops retired URLs and can break open tabs.
+
+In the local rehearsal, two Miniflare instances shared an isolated registry. Replacing only the web build and rolling it back kept the same publisher and viewer sockets delivering playback. Both generations of retained JS and CSS returned 200. With a failing web handler, `/start/` returned 503, V1 still served the dashboard, session creation succeeded and the same sockets delivered another update. Actual staging deployment and rollback remain unverified.
 
 ### Shared contracts
 
