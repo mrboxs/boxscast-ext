@@ -38,3 +38,6 @@ dist-ssr
 routeTree.gen.ts
 *.tsbuildinfo
 .vitest/
+
+# Retained client assets for a Start rollout rehearsal
+/apps/web/public/start/assets/

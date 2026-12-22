@@ -14,3 +14,7 @@ export function localServer() {
 	const host = '127.0.0.1'
 	return { host, port, origin: new URL('http://' + host + ':' + port).origin }
 }
+
+export function secondaryPort() {
+	return localServer().port === 5174 ? 5175 : 5174
+}

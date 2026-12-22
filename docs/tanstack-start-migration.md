@@ -1,6 +1,6 @@
 # Boxscast migration to TanStack Start
 
-**Status — 22 December 2026.** The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands), [M2 shared contracts](compatibility.md#shared-contracts), [M3 extension isolation](compatibility.md#spicetify-extension) and [M4 backend isolation](compatibility.md#native-void-backend) are complete. M5–M10 remain planned. The two-Worker design needs to pass the proof of concept in M5 before any page moves to production.
+**Status — 22 December 2026.** The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands), [M2 shared contracts](compatibility.md#shared-contracts), [M3 extension isolation](compatibility.md#spicetify-extension) and [M4 backend isolation](compatibility.md#native-void-backend) are complete. The [M5 two-Worker proof](compatibility.md#tanstack-start-integration-check) passed locally. Independent Cloudflare staging verification is still pending. M6–M10 remain planned.
 
 Move every website route to TanStack Start in a Bun workspace managed with Vite+. Keep the [V1 room service](boxscast-v1.md), installed Spicetify extensions, paired browsers and OBS sources working throughout the migration. A user with a valid session and an existing OBS URL should be able to refresh both after deployment and keep streaming.
 
@@ -255,12 +255,15 @@ The [local upgrade checks](compatibility.md#native-void-backend) reopened a room
 
 ### M5 — Prove the Start integration before migrating pages
 
-- [ ] Adapt the sibling scaffold's router, root document, TypeScript, route generator and shadcn configuration. Reuse Boxscast's UI SDK Nova components and styles. Give the web Worker its own configuration and identity. Leave scaffold lockfiles, generated types, credentials and deployment metadata behind.
-- [ ] Follow the [Void integration guide](https://void.cloud/integrations/frameworks/tanstack-start). Order the website plugins as development-only TanStack Devtools, Tailwind, `voidPlugin()`, `tanstackStart()`, React and the React Compiler Babel preset. Keep Void immediately before Start.
-- [ ] Create a minimal SSR page in an isolated environment. Exercise the service binding from the native Worker. Preserve the public URL, request method, response status, content type, headers and streaming behavior.
-- [ ] Check HTML, JS chunks, CSS, fonts, icons, deep links, assets after a second deployment and missing assets. Verify API errors and WebSocket upgrades reach the native backend even when website routing fails. Test that an unavailable website Worker leaves existing room traffic operational.
-- [ ] Test [Void auxiliary Workers](https://void.cloud/reference/api/plugin) for local development. Preserve one configurable loopback origin, defaulting to `http://127.0.0.1:5173`, across the local extension, website, editor cookies, API and sockets. Verify hot reload and isolate local data from production bindings.
-- [ ] Confirm an independent web deployment, an end-to-end check through the binding and a rollback while the backend continues serving V1.
+- [x] Adapt the sibling scaffold's router, root document, TypeScript, route generator and shadcn configuration. Reuse Boxscast's UI SDK Nova components and styles. Give the web Worker its own configuration and identity. Leave scaffold lockfiles, generated types, credentials and deployment metadata behind.
+- [x] Follow the [Void integration guide](https://void.cloud/integrations/frameworks/tanstack-start). Order the website plugins as development-only TanStack Devtools, Tailwind, `voidPlugin()`, `tanstackStart()`, React and the React Compiler Babel preset. Keep Void immediately before Start.
+- [x] Create a minimal SSR page in an isolated environment. Exercise the service binding from the native Worker. Preserve the public URL, request method, response status, content type, headers and streaming behavior.
+- [x] Check HTML, JS chunks, CSS, fonts, icons, deep links, assets after a second deployment and missing assets. Verify API errors and WebSocket upgrades reach the native backend even when website routing fails. Test that an unavailable website Worker leaves existing room traffic operational.
+- [x] Test [Void auxiliary Workers](https://void.cloud/reference/api/plugin) for local development. Preserve one configurable loopback origin, defaulting to `http://127.0.0.1:5173`, across the local extension, website, editor cookies, API and sockets. Verify hot reload and isolate local data from production bindings.
+- [x] Rehearse an independent web release and rollback in isolated local runtimes with active room sockets.
+- [ ] Confirm an independent Cloudflare staging deployment, an end-to-end check through the binding and a rollback while the backend continues serving V1.
+
+**Local result.** The private `boxscast-web` Worker serves only the `/start/` probe through an optional service binding. V1 remains the default. Use the [rollout rehearsal](compatibility.md#independent-web-rollout-rehearsal) to retain old chunk URLs during both upgrade and rollback.
 
 **Decision before M6.** Proceed with two Workers only after SSR, hydration, static files, local development, HTTP, WebSockets and independent deployment pass together. If a blocker remains, keep the current site active and test the [single-Worker alternative](#proposed-architecture) before moving pages. Record the chosen design and its limitations.
 
