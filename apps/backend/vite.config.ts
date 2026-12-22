@@ -13,7 +13,8 @@ const { host, port } = localServer()
 
 function startDevProxy(): Plugin {
 	let proxy: HttpProxy.ProxyServer
-	const prefix = '/start/'
+	// Forward Start's pages, assets and HMR, leaving native routes on Void.
+	const websitePath = /^\/(?!(?:api|rooms)(?:[/?]|$))/
 	return {
 		name: 'boxscast:start-dev',
 		apply: (_, env) => env.command === 'serve' && env.mode === 'start',
@@ -21,7 +22,7 @@ function startDevProxy(): Plugin {
 		config: () => ({
 			server: {
 				proxy: {
-					[prefix]: {
+					[websitePath.source]: {
 						target: 'http://' + host + ':' + secondaryPort(),
 						ws: true,
 						configure(server) {
@@ -35,7 +36,7 @@ function startDevProxy(): Plugin {
 			// Void handles POSTs before Vite's built-in proxy. Forward HTTP early
 			// and let Vite proxy only the matching HMR upgrades.
 			server.middlewares.use((req, res, next) => {
-				if (req.url?.startsWith(prefix)) return proxy.web(req, res)
+				if (req.url && websitePath.test(req.url)) return proxy.web(req, res)
 				next()
 			})
 		},

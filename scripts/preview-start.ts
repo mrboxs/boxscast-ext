@@ -63,4 +63,4 @@ const preview = new Miniflare({
 	enableDevRegistry: false,
 	workers: [entry, { config: web }],
 })
-process.stdout.write(new URL('/start/', await preview.ready).href + '\n')
+process.stdout.write((await preview.ready).href + '\n')

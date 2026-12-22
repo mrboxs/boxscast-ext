@@ -1,6 +1,6 @@
 # Boxscast migration to TanStack Start
 
-**Status — 22 December 2026.** The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands), [M2 shared contracts](compatibility.md#shared-contracts), [M3 extension isolation](compatibility.md#spicetify-extension) and [M4 backend isolation](compatibility.md#native-void-backend) are complete. The [M5 two-Worker proof](compatibility.md#tanstack-start-integration-check) passed locally. Independent Cloudflare staging verification is still pending. M6–M10 remain planned.
+**Status — 23 December 2026.** The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands), [M2 shared contracts](compatibility.md#shared-contracts), [M3 extension isolation](compatibility.md#spicetify-extension) and [M4 backend isolation](compatibility.md#native-void-backend) are complete. The M5 two-Worker proof and [M6 website routes](compatibility.md#tanstack-start-integration-check) passed locally. Independent Cloudflare staging verification is still pending. Production remains on V1. M7–M10 remain planned.
 
 Move every website route to TanStack Start in a Bun workspace managed with Vite+. Keep the [V1 room service](boxscast-v1.md), installed Spicetify extensions, paired browsers and OBS sources working throughout the migration. A user with a valid session and an existing OBS URL should be able to refresh both after deployment and keep streaming.
 
@@ -263,13 +263,13 @@ The [local upgrade checks](compatibility.md#native-void-backend) reopened a room
 - [x] Rehearse an independent web release and rollback in isolated local runtimes with active room sockets.
 - [ ] Confirm an independent Cloudflare staging deployment, an end-to-end check through the binding and a rollback while the backend continues serving V1.
 
-**Local result.** The private `boxscast-web` Worker serves only the `/start/` probe through an optional service binding. V1 remains the default. Use the [rollout rehearsal](compatibility.md#independent-web-rollout-rehearsal) to retain old chunk URLs during both upgrade and rollback.
+**Local result.** M5 tested the private `boxscast-web` Worker at `/start/` through an optional service binding. M6 replaces that page with real routes and keeps the streaming check at `POST /start/check`. V1 remains the default. Use the [rollout rehearsal](compatibility.md#independent-web-rollout-rehearsal) to retain old chunk URLs during both upgrade and rollback.
 
-**Decision before M6.** Proceed with two Workers only after SSR, hydration, static files, local development, HTTP, WebSockets and independent deployment pass together. If a blocker remains, keep the current site active and test the [single-Worker alternative](#proposed-architecture) before moving pages. Record the chosen design and its limitations.
+**Decision for M6.** Continue with two Workers in local development and isolated previews. The independent deployment and rollback rehearsal passed in Miniflare. Verify the same sequence on Cloudflare staging before routing public traffic to Start. If a blocker remains, keep V1 active and test the [single-Worker alternative](#proposed-architecture).
 
 ### M6 — Move website routing and public pages
 
-Replace [manual pathname routing](../src/App.tsx) with file routes. Keep route modules focused on parameters, rendering, metadata and error handling. Use [selective SSR](https://tanstack.com/start/latest/docs/framework/react/guide/selective-ssr) for browser-dependent features.
+The [Start file routes](../apps/web/src/routes/) use [selective SSR](https://tanstack.com/start/latest/docs/framework/react/guide/selective-ssr) for browser-dependent features. The [V1 entry](../src/main.tsx) retains its own dispatch for the unbound Worker. The two sites share the [landing page](../src/Landing.tsx), [dashboard](../src/Dashboard.tsx) and [viewer](../src/OverlayPage.tsx) until the feature migrations.
 
 | Public path      | Target under `apps/web/src/routes/` | Rendering and expected behavior                                             |
 | ---------------- | ----------------------------------- | --------------------------------------------------------------------------- |
@@ -280,12 +280,12 @@ Replace [manual pathname routing](../src/App.tsx) with file routes. Keep route m
 | `/privacy`       | `privacy.tsx`                       | SSR from [PRIVACY.md](../PRIVACY.md)                                        |
 | `/licenses`      | `licenses.ts`                       | Server route returning plain text and a working link to the bundled notices |
 
-- [ ] Move head metadata, `HeadContent`, `Scripts`, stylesheet, icons, manifest and `no-referrer` policy to the root document. Preserve the existing landing page copy, branding and links.
-- [ ] Make the [theme provider](../src/components/theme-provider.tsx) safe during SSR and hydration. Check storage access, theme changes, browser globals and artwork fallback URLs. Keep development tools and shared loading or error UI out of OBS.
-- [ ] Resolve license files through the appropriate workspace dependencies. Verify `/third-party-licenses.txt` against a production build.
-- [ ] Test direct loads, reloads, history navigation, links, missing routes and missing assets. Check the response status and body as well as the page shown in a browser.
+- [x] Move head metadata, `HeadContent`, `Scripts`, stylesheet, icons, manifest and `no-referrer` policy to the root document. Preserve the existing landing page copy, branding and links.
+- [x] Make the [theme provider](../src/components/theme-provider.tsx) safe during SSR and hydration. Check storage access, theme changes, browser globals and artwork fallback URLs. Keep development tools and shared loading or error UI out of OBS.
+- [x] Resolve license files through the appropriate workspace dependencies. Verify `/third-party-licenses.txt` against a production build.
+- [x] Test direct loads, reloads, history navigation, links, missing routes and missing assets. Check the response status and body as well as the page shown in a browser.
 
-**Exit when** public pages, metadata and assets work through the intended public origin without hydration errors. Leave the old dashboard and overlay available until M7 and M8 pass.
+**Local result.** The [route checks](../tests/start.ts) passed in development and the compiled preview. The [continuity check](../tests/continuity.ts) also passed with the existing editor and viewer. The V1 paths remain available through `vp run dev`.
 
 ### M7 — Migrate the dashboard
 

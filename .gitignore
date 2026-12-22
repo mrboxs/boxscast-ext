@@ -40,4 +40,4 @@ routeTree.gen.ts
 .vitest/
 
 # Retained client assets for a Start rollout rehearsal
-/apps/web/public/start/assets/
+/brand/web/start/assets/

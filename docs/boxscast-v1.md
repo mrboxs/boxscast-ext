@@ -11,7 +11,7 @@ One room connects Spotify, the browser dashboard and OBS. The dashboard saves ap
 | [Spicetify publisher](../apps/extension/src/index.ts) | Remembers opt-in per server, shares eligible music tracks and starts pairing.     |
 | [Dashboard](../src/Dashboard.tsx)                     | Edits appearance, previews playback and manages viewer URLs and browser sessions. |
 | [Room](../apps/backend/routes/rooms/%5Bid%5D.ws.ts)   | Authenticates peers, stores configuration and broadcasts playback and appearance. |
-| [OBS viewer](../src/App.tsx)                          | Renders the overlay and advances progress locally. Viewer access is read-only.    |
+| [OBS viewer](../src/OverlayPage.tsx)                  | Renders the overlay and advances progress locally. Viewer access is read-only.    |
 
 ## Playback
 
