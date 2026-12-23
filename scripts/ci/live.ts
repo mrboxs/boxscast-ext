@@ -15,9 +15,13 @@ assert(
 	'Check Cloudflare credentials and deployment account'
 )
 const [app, phase] = process.argv.slice(2)
+const expectedVersion = process.argv.at(4)
 assert(phase === 'before' || phase === 'after')
 assert(app === 'web' || app === 'backend')
 const backend = app === 'backend'
+if (backend && phase === 'after') {
+	assert(site === 'start' || site === 'v1', 'Set the expected backend routing')
+}
 if (!backend) assert(stage === 'staging' || stage === 'production')
 const name = backend
 	? 'boxscast-ext'
@@ -64,6 +68,14 @@ assert(
 )
 const version = versions[0].version_id
 process.stdout.write(phase + ' ' + name + ' version ' + version + '\n')
+// During recovery the operator knows the exact version from the release record.
+if (expectedVersion !== undefined) {
+	assert.equal(
+		version,
+		z.uuid().parse(expectedVersion),
+		'Unexpected active version'
+	)
+}
 
 const { resources } = z
 	.object({
