@@ -10,9 +10,9 @@ import { localServer } from './local-origin.ts'
 
 const [mode, app] = process.argv.slice(2)
 const check = mode === '--check'
-if (check) assert(app === 'web' || app === 'backend')
+if (check) assert(app === 'web' || app === 'backend' || app === 'v1')
 const backend = await worker('backend')
-const web = app === 'backend' ? undefined : await worker('web')
+const web = !check || app === 'web' ? await worker('web') : undefined
 const { host, port } = localServer()
 const key = randomBytes(32).toString('hex')
 const entry = localBackend(backend, key, web?.name)
@@ -68,7 +68,7 @@ if (check) {
 		})
 		const suites = web
 			? ['start', 'continuity', 'dashboard', 'overlay']
-			: ['rooms']
+			: [app === 'v1' ? 'continuity' : 'rooms']
 		for (const suite of process.argv.includes('--smoke-only') ? [] : suites) {
 			// The event loop must remain free to serve requests while the suite runs.
 			const { stdout } = await promisify(execFile)(

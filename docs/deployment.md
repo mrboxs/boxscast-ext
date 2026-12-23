@@ -8,12 +8,12 @@
 
 | Change    | Additional checks                                                                                                                                    |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Website   | Build both Workers, compare the 13 themes with V1 and the PNG baseline, exercise navigation, pairing, editing and OBS through a service binding      |
+| Website   | Build both Workers, compare 13 themes, check pairing and OBS on V1 and Start, and exercise Start navigation and editing through the binding          |
 | Backend   | Check the compiled Worker, migration history and room integration without a website binding                                                          |
 | Extension | Build and simulate hosted and loopback bundles separately                                                                                            |
 | All three | Rebuild M0 in isolation and exercise the [upgrade and rollback matrix](compatibility.md#upgrade-and-rollback) with the published and rebuilt bundles |
 
-To repeat the Worker checks locally, run `vp install --frozen-lockfile`, `vp run build:backend`, `vp run test:workers backend`, `vp run build:web`, `vp run test:visual` and `vp run test:workers web`. The tests start and stop Miniflare with disposable rooms and a random backend key. Set `CHROMIUM` to the Chrome for Testing executable used in Check for comparable pixels. See [compatibility checks](compatibility.md) for individual tests.
+To repeat the Worker checks locally, run `vp install --frozen-lockfile`, `vp run build:backend`, `vp run test:workers backend`, `vp run test:workers v1`, `vp run build:web`, `vp run test:visual` and `vp run test:workers web`. The tests start and stop Miniflare with disposable rooms and a random backend key. Set `CHROMIUM` to the Chrome for Testing executable used in Check for comparable pixels. See [compatibility checks](compatibility.md) for individual tests.
 
 ## One-time setup before deployment
 
@@ -89,6 +89,8 @@ The staging and preview backends had independent recovery keys, SQLite room name
 4. To roll back, revert the website change on `main` and repeat the website workflow. This preserves the departing build's assets for open tabs. For urgent recovery use the recorded previous Worker version following [Void rollback guidance](https://void.cloud/integrations/cloudflare#readiness-and-rollback). A version rollback may drop newer URLs. Retest the original OBS link, dashboard and session. Leave the extension and room namespace in place.
 
 ## Backend release and routing
+
+The backend workflow retains the last public V1 assets for open tabs. The first release verifies the original files against [M0 SHA-256 digests](../scripts/ci/m0-assets.json). Later releases read `/assets/v1.json` through the public backend. A V1 release records its own files, while a Start release carries forward the last public V1 manifest. Use a clean checkout so retained files in `brand/web/assets/` stay out of the candidate build and the private website.
 
 Run [Deploy backend](../.github/workflows/deploy-backend.yml) on `main`. The routing input must agree with the protected backend environment. Keep `v1` until the isolated release and rollback rehearsal passes. To switch, approve `start` in the backend environment and select it at dispatch. The job checks Start through the preview binding before deploying the native Worker. After verifying the public revision, update the web environment to match. Use the same sequence with `v1` to restore the SPA.
 

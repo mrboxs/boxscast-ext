@@ -14,6 +14,11 @@ it('checks only the consumers of a scoped change', () => {
 	const backend = { ...docs, code: true, backend: true }
 	expect(affected(['docs/compatibility.md', 'docs/images/x.png'])).toEqual(docs)
 	expect(affected(['apps/web/src/router.tsx', 'README.md'])).toEqual(web)
+	expect(affected(['src/main.tsx'])).toEqual(web)
+	expect(affected(['apps/backend/index.html'])).toEqual({
+		...web,
+		backend: true,
+	})
 	expect(affected(['PRIVACY.md'])).toEqual(web)
 	expect(affected(['brand/logos/symbol-white.svg'])).toEqual({
 		...web,

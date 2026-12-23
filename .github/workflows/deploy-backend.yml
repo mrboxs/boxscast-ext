@@ -53,6 +53,8 @@ jobs:
           vp -C apps/web run --no-cache build
           vp run test:workers web --smoke-only
           vpx scripts/ci/smoke.ts preview
+      - name: Retain the last public V1 assets for open tabs
+        run: vpx scripts/ci/assets.ts backend
       - name: Verify live room resources and deploy the backend
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

@@ -75,10 +75,11 @@ jobs:
           }
           PROFILE
           echo "CHROMIUM=/opt/boxscast-ci/chrome-linux64/chrome" >> "$GITHUB_ENV"
-      - name: Check rendering and browser journeys through the service binding
+      - name: Check rendering and browser journeys on V1 and Start
         if: steps.scope.outputs.web == 'true'
         run: |
           vp run test:visual
+          vp run test:workers v1
           vp run test:workers web
       - name: Rehearse V1 upgrade and rollback with the released publisher
         if: steps.scope.outputs.web == 'true' && steps.scope.outputs.backend == 'true' && steps.scope.outputs.extension == 'true'

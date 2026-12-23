@@ -17,7 +17,7 @@ export function affected(files: Array<string>) {
 		} else if (file.startsWith('apps/backend/') || file === 'tests/rooms.ts') {
 			apps.add('backend')
 			if (
-				/^apps\/backend\/(middleware\/|routes\/|(?:vite|void)\.config\.ts$)/.test(
+				/^apps\/backend\/(middleware\/|routes\/|index\.html$|(?:vite|void)\.config\.ts$)/.test(
 					file
 				)
 			) {

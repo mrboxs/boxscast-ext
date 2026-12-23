@@ -39,6 +39,7 @@ routeTree.gen.ts
 *.tsbuildinfo
 .vitest/
 
-# Retained client assets for a Start rollout rehearsal
+# Retained client assets for V1 and Start releases
+/brand/web/assets/
 /brand/web/start/assets/
 /brand/web/start/release.json
