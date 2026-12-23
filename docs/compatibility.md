@@ -179,6 +179,18 @@ Use the [V1 desktop acceptance checklist](boxscast-release.md#release-3--desktop
 
 ## Desktop coverage
 
+### M12 production continuity
+
+**24 December 2026 · Linux · [production cutover](deployment.md#m12-production-cutover)**. A temporary copy of Spotify Desktop with Spicetify 2.46.7 used the signed-in profile and the released v1.0.0 extension. Its installed bytes matched the [Marketplace checksum](m0-compatibility-baseline.md). The browser and OBS Studio 33.0.3 used separate private test profiles. OBS ran a 480 × 120 Browser Source over a solid color with streaming and recording off.
+
+- On V1, the extension shared live playback and opened the editor from its menu. The test browser exchanged one grant, saved Paper and retained the bookmark and viewer URL privately. Spotify restarted and reconnected before the switch.
+- After activation, the original V1 tabs reconnected and the previous script still loaded. The same browser profile reopened the bookmark on Start with the original HttpOnly cookie, Paper and the exact viewer URL. Saving Midnight updated the new viewer and the open V1 editor. Reloading retained the change.
+- After the editor and viewer went offline for three seconds, saving Paper again updated both versions. There was one pairing exchange across the entire browser check. Native OBS displayed playback before and after a cache-bypassing refresh of the original source. Turning sharing off made every pixel transparent. Reconnecting restored playback without changing the source.
+
+The test ended with sharing off, the private OBS instance closed and playback restored in the original Spotify installation. The dedicated room verifies this session across the switch. The [24-hour comparison](cloudflare-cost.md#m12-production-comparison) covers broader production behavior.
+
+### Earlier desktop checks
+
 **23 December 2026 · M11 · `5683d63` · Linux (x86-64)**
 
 Spotify Desktop 1.3.12.2781 ran with the signed-in profile, Spicetify 2.46.7 and the local extension in a temporary copy of the installed application. OBS Studio 33.0.3 with obs-browser 2.27.6 ran on a private virtual X11 display. The test routed links from the native Boxscast menu into a disposable Chromium profile and called the editor copy endpoint without changing the system clipboard.

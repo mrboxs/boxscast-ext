@@ -37,6 +37,8 @@ vpx scripts/ci/usage.ts /private/path/v1.json /private/path/start.json
 
 The report shows requests, errors and CPU in microseconds for `boxscast-ext` and `boxscast-web` separately. Change is Start minus V1. An empty series prints `no sample` and has no delta. The web Worker can receive preview probes even while V1 is public. A forwarded request can involve both Workers, so use the backend for public traffic volume and reconcile billing separately. The script rejects [GraphQL errors](https://developers.cloudflare.com/analytics/graphql-api/errors/) even on HTTP 200. Verify the time windows and review the Durable Object sections of both exports manually.
 
+Run [BoxscastRollout](../scripts/rollout.graphql) with the same variables for each window. It groups HTTP responses by script, status code and invocation outcome. Count 4xx and 5xx separately. Leave code 0 out of both groups. The missing-API smoke probe deliberately produces a 404. Compare successful cleanup minutes with the 96 expected quarter-hour slots. A room RPC in a missing slot is supporting evidence only. If any result reaches its row limit, split the window at a minute boundary and rerun both halves.
+
 - Check [Worker metrics](https://developers.cloudflare.com/workers/observability/metrics-and-analytics/) for both scripts as soon as traffic changes. Review HTTP 4xx and 5xx responses, failed asset requests, pairing, editor sessions and WebSocket reconnects separately from invocation errors. Repeat the room checks on any anomaly. Follow the [rollback criteria](deployment.md#rollback-decisions) immediately if continuity breaks.
 - Compare CPU and errors per request at similar traffic volumes. Confirm the backend cleanup runs every 15 minutes. Investigate missed runs against the scheduled invocation history.
 - Review [Durable Object metrics](https://developers.cloudflare.com/durable-objects/observability/metrics-and-analytics/) by invocation type and status. Investigate CPU, memory and internal failures immediately. Separate client disconnects from exceptions. Track rows read and written, storage, duration and inbound messages. An empty series means no sample was returned.
@@ -45,6 +47,21 @@ The report shows requests, errors and CPU in microseconds for `boxscast-ext` and
 - Compare the first full day with the forecast at the observed streamer count and playback hours. Pause rollout if errors persist or usage exceeds the expected range. This is a manual check with no scheduled CI jobs.
 
 **Pre-V1 baseline** for the 24 hours ending 16 December 2026 at 18:45 UTC. The Worker recorded 109 requests, 214,234 µs CPU and no errors. Durable Objects recorded 539 raw invocations, four client disconnects, one response stream disconnect, 102 rows read and three written. No CPU, memory or fatal internal errors were reported. Stored bytes had no sample.
+
+## M12 production comparison
+
+The [production switch](deployment.md#m12-production-cutover) occurred during the second beginning at 19:27:29 UTC on 23 December 2026. The two 24-hour windows exclude that second. End times are exclusive.
+
+| Window            | Start (UTC)          | End (UTC)            |
+| ----------------- | -------------------- | -------------------- |
+| V1 baseline       | 22 Dec 2026 19:27:29 | 23 Dec 2026 19:27:29 |
+| Start observation | 23 Dec 2026 19:27:30 | 24 Dec 2026 19:27:30 |
+
+**V1 baseline.** The native Worker reported 415 requests, 1,492,503 µs CPU and zero invocation errors. HTTP responses included ten 404s, one 426 and no 5xx. The private website handled 18 preview requests with 424,024 µs CPU and no errors. Analytics recorded 95 successful cleanup minutes and no failures. The missing minute was 23 December at 16:30 UTC. Successful room RPCs appeared in all 96 slots.
+
+The namespace recorded 71 HTTP invocations, 114 RPCs and 3,812 hibernation messages, or about 376 request equivalents. All 66 HTTP error records were disconnects. The namespace used 5.65 GB-s, read 702 rows and wrote 163. No CPU limit, memory limit or fatal internal errors appeared. Stored bytes had no sample.
+
+**Start observation in progress.** The initial check through 19:31:21 UTC found no Worker errors or HTTP 5xx. Two 404s coincided with the missing-API probes. The 19:30 cleanup succeeded. This sample includes asset verification traffic. Wait for the full window and delayed analytics before comparing costs, reconnects and failure rates or closing M12.
 
 ## V1 first-day results
 
