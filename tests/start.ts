@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { readdirSync } from 'node:fs'
 import { request, type IncomingMessage } from 'node:http'
+import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright-core'
 import { localServer } from '../scripts/local-origin'
 import { roomClient, spotifyOrigin } from './room-client'
@@ -187,13 +188,27 @@ try {
 	)
 
 	// A broken OBS bookmark should stay transparent and silent.
-	await page.goto(origin + '/overlay/invalid', ready)
+	await page.goto(origin + '/overlay/' + crypto.randomUUID(), ready)
 	await page.locator('.overlay').waitFor()
 	assert.equal(await page.locator('body').innerText(), '')
 	assert.equal(
 		await page.evaluate(() => getComputedStyle(document.body).backgroundColor),
 		'rgba(0, 0, 0, 0)'
 	)
+	// While the next route loads, its fragment must never open a viewer socket.
+	await page.route(
+		'**/*',
+		async (route) => {
+			await delay(250)
+			await route.continue()
+		},
+		{ times: 1 }
+	)
+	await page.evaluate(() => {
+		history.pushState({}, '', '/dashboard/invalid#' + 'a'.repeat(72))
+	})
+	await page.getByText('Preview only', { exact: true }).waitFor()
+	assert.deepEqual(failures, [])
 	// Browser privacy settings can deny access to the storage object itself.
 	await page.addInitScript(() => {
 		Object.defineProperty(window, 'localStorage', {
