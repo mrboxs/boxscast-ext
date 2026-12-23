@@ -1,6 +1,8 @@
 # Boxscast migration to TanStack Start
 
-**Status — 23 December 2026.** The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands), [M2 shared contracts](compatibility.md#shared-contracts), [M3 extension isolation](compatibility.md#spicetify-extension) and [M4 backend isolation](compatibility.md#native-void-backend) are complete. The M5 two-Worker proof, [M6 website routes](compatibility.md#tanstack-start-integration-check), [M7 dashboard](compatibility.md#dashboard-editing) and [M8 OBS viewer](compatibility.md#obs-viewer) passed locally. Independent Cloudflare staging verification is still pending. Production remains on V1. The [M9 workflows](deployment.md) are in place. M10 passed the [local upgrade and rollback matrix](compatibility.md#upgrade-and-rollback). Desktop playback and live rollout verification remain open before SPA removal.
+**Status — 23 December 2026.** The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands), [M2 shared contracts](compatibility.md#shared-contracts), [M3 extension isolation](compatibility.md#spicetify-extension) and [M4 backend isolation](compatibility.md#native-void-backend) are complete. The M5 two-Worker proof, [M6 website routes](compatibility.md#tanstack-start-integration-check), [M7 dashboard](compatibility.md#dashboard-editing) and [M8 OBS viewer](compatibility.md#obs-viewer) passed locally. The [M9 workflows](deployment.md) are in place. M10 passed the [local upgrade and rollback matrix](compatibility.md#upgrade-and-rollback). Production remains on V1.
+
+**Planned next steps.** [M11](#m11--verify-desktop-playback-and-cloudflare-staging) covers signed-in desktop playback and staging. [M12](#m12--switch-production-to-start-and-monitor-the-rollout) switches public traffic to Start and monitors it for at least 24 hours. [M13](#m13--retire-the-v1-spa-and-clean-up-the-workspace) removes the old SPA only after those checks pass.
 
 Move every website route to TanStack Start in a Bun workspace managed with Vite+. Keep the [V1 room service](boxscast-v1.md), installed Spicetify extensions, paired browsers and OBS sources working throughout the migration. A user with a valid session and an existing OBS URL should be able to refresh both after deployment and keep streaming.
 
@@ -342,7 +344,7 @@ The [Start route](../apps/web/src/routes/overlay/%24id.tsx) and [V1 entry](../sr
 - [x] Preserve the [tagged extension release](../.github/workflows/release.yml) and [Marketplace synchronization](../.github/workflows/marketplace.yml). Website changes must never publish an extension.
 - [x] Use the pinned runtime, frozen lockfile and explicit working directories. Run each app's prepare and build steps with its own configuration. Disable caching for deployments and keep local extension artifacts out of releases.
 - [x] Keep the recovery key on the backend. Check [generated configuration and migrations](../scripts/ci/worker.ts) and [live deployment metadata](../scripts/ci/live.ts) before deployment.
-- [ ] Configure protected environments and isolated bindings. Rehearse a web-only release and rollback on Cloudflare and confirm the original backend resources against the [deployment guide](deployment.md).
+- [ ] Verify the workflows on Cloudflare during [M11 staging](#m11--verify-desktop-playback-and-cloudflare-staging) and [M12 production checks](#m12--switch-production-to-start-and-monitor-the-rollout).
 - [x] Test the website through a service binding in isolation locally. [Void can activate a Worker without a public URL without an automatic readiness check](https://void.cloud/integrations/cloudflare). Verify the candidate before the public entry point uses it.
 
 | Change                   | Validation                         | Delivery                                |
@@ -362,19 +364,58 @@ The [Start route](../apps/web/src/routes/overlay/%24id.tsx) and [V1 entry](../sr
 
 - [x] Update [CI change selection](../scripts/ci/scope.ts) so edits to [rooms.ts](../tests/rooms.ts) select backend checks and edits to [continuity.ts](../tests/continuity.ts) select website checks. Skip extension bundle tests when only these files change.
 
-### M10 — Run final regression checks and clean up
+### M10 — Verify local regression coverage and rollback
 
 - [x] Run a frozen install in a clean directory and verify generated types, formatting, lint, all 15 test files, both extension bundles, the release checksum, both Workers, browser checks and all 13 themes.
 - [x] Validate the generated backend configuration with and without `WEBSITE`, run the bound local smoke test and check staging and production website builds. These checks use local output and disposable bindings.
 - [x] Rehearse the [six combinations](#cross-version-matrix) locally. Restore the V1 site on the relocated backend, then restore the original Worker and its assets. Preserve the [M0 archive and checksums](m0-compatibility-baseline.md).
 - [x] Reopen the original 480 × 120 Browser Source in native OBS before the upgrade, on Start and after website rollback. See [desktop coverage](compatibility.md#desktop-coverage).
-- [ ] Repeat the signed-in Spotify and Spicetify workflow with a private test room. Complete the [staging and production checks](deployment.md#before-cutover) and the observation period.
-- [ ] After rollout validation, retire the old SPA entry, manual pathname routing, redundant build configuration and duplicate styles. Remove only dependencies confirmed unused.
 - [x] Update the [README](../README.md#development), [architecture](boxscast-v1.md), [testing](compatibility.md), [deployment and rollback](deployment.md) and [workspace guidance](../AGENTS.md). Document generated types and environment ownership.
 
-**Retirement gate.** The unbound native Worker still serves [the V1 entry](../apps/backend/index.html) and [manual routes](../src/main.tsx). The [standalone V1 build](../apps/web/vite.v1.ts) and [shared build configuration](../scripts/v1-website.ts) also support regression comparisons. Retain them through rollout. When the gate passes, move the remaining shared UI and license helpers out of root `src/` before removing the fallback. Replace the live V1 visual comparison with the pinned baseline and verify archived rollback independently before dropping the old build tasks.
+**Exit when** a clean checkout reproduces the local checks and the same test room survives both upgrade and rollback. M10 used a simulated player for native OBS playback. The isolated Spotify installation reached the login screen.
 
-**Exit when** all compatibility checks pass and the final workspace layout is documented and reproducible from a clean checkout.
+### M11 — Verify desktop playback and Cloudflare staging
+
+Keep public routing on `v1` throughout M11. Use dedicated test rooms and record app versions, build revisions and results. Keep credentials and private links out of reports.
+
+#### Signed-in desktop acceptance
+
+- [ ] Run the [desktop checks](compatibility.md#desktop-checks) with a signed-in Spotify Desktop profile, Spicetify and a private 480 × 120 OBS Browser Source. Open the sample dashboard before connecting and confirm it creates no room.
+- [ ] Pair from the native extension menu, save a theme and copy the OBS URL. Check play, pause, resume, seek, track changes, visibility delays and transparency. Refresh the source after a seek and verify progress resumes correctly.
+- [ ] Close Spotify, save another edit and restart Spotify. Verify the original bookmark, saved appearance and OBS source. Interrupt the connection, turn sharing off during retry and confirm it stays off after restart. Test URL reset and revocation in a separate disposable room.
+
+#### Staging and rollback rehearsal
+
+- [ ] Prepare the [protected environments and private Workers](deployment.md#one-time-setup-before-deployment). Verify the staging and preview backends have separate test keys, storage and room namespaces. Confirm each `WEBSITE` binding reaches its intended web revision.
+- [ ] Run the full [Check workflow](../.github/workflows/check.yml). Integrate the migration branch through `dev` into `main` with the V1 fallback intact. Both manual deploy workflows require `main`. Run [Deploy website](../.github/workflows/deploy-web.yml) with promotion disabled for staging.
+- [ ] Create a room on V1 at the staging origin. Keep that origin, room, browser profile and OBS scene across the switch to Start. Check assets, dashboard saves, playback and reconnects through the backend. Deploy and roll back the website independently of the backend and extension.
+- [ ] Rehearse [both recovery paths](deployment.md#before-cutover) on staging. Remove the binding to serve V1 on the relocated backend, then restore the previous compatible Worker and its assets. After each change, verify the original cookie, exact OBS URL, playback and a new save.
+
+**Exit when** signed-in desktop playback passes and the staging upgrade, independent website release and both rollback paths preserve the test room. Resolve any mismatch before switching public traffic.
+
+### M12 — Switch production to Start and monitor the rollout
+
+- [ ] After M11 passes, record the known-good production Worker versions, matching assets and routing choice privately. Verify the live `RoomsIdWs` namespace, SQLite migration history, recovery key binding, rate limits and 15-minute cleanup schedule against the [baseline](m0-compatibility-baseline.md).
+- [ ] With public routing still on V1, use the installed V1 extension to pair a private production test room. Save a theme, bookmark the dashboard and keep the original OBS scene for comparison.
+- [ ] [Promote the verified website](deployment.md#website-release-and-rollback). Check its revision, HTML, assets and streamed responses through the isolated preview backend. Confirm the public origin still serves V1.
+- [ ] Follow the [backend routing procedure](deployment.md#backend-release-and-routing). Set `BOXSCAST_WEBSITE=start` in the protected backend environment and select `start` at dispatch. Verify the public revision before updating the website environment to match.
+- [ ] Reopen the original bookmark and refresh the existing Browser Source. Verify playback, editing, reconnects and assets in already-open tabs without reinstalling the extension, pairing again or changing the OBS URL.
+- [ ] Keep V1 available for **at least 24 hours after cutover**. Compare [rollout metrics](cloudflare-cost.md#rollout-monitoring) with V1, including HTTP 4xx and 5xx responses, pairing and session failures, WebSocket reconnects, missing assets, Durable Object errors, Worker CPU, requests, scheduled cleanup and cost.
+
+**Exit when** the public checks pass, the observation period is complete and no rollout regression remains unresolved. If continuity breaks, follow the [rollback procedure](#rollback), verify the original room and repeat the observation period after the next cutover.
+
+### M13 — Retire the V1 SPA and clean up the workspace
+
+Start only after M12 passes. Keep the public native Worker, room protocol, installed extension compatibility and stored data intact.
+
+- [ ] Prove on an isolated origin that the archived V1 Worker and matching assets can restore a known room without rebuilding the SPA from the current checkout. Document how to restore that version once the `v1` routing option is gone.
+- [ ] Move shared UI, styles, brand components and license helpers still used by Start out of root `src/`. Update imports, aliases and workspace ownership before deleting legacy files.
+- [ ] Update the [visual suite](../tests/visual.tsx) to compare Start with the pinned 13-theme baseline. Keep [upgrade and rollback coverage](../tests/upgrade.ts) using archived or pinned V1 builds. Verify the replacement tests before removing the old build tasks.
+- [ ] Remove the [SPA entry](../apps/backend/index.html), [manual router](../src/main.tsx), [standalone V1 build](../apps/web/vite.v1.ts), [V1 build configuration](../scripts/v1-website.ts) and obsolete fallback routes. Account for old `/assets/` requests from open tabs before retiring those files.
+- [ ] Make Start the default for integrated development, preview and deployment. Update CI, smoke checks and routing options together. Keep `/api` and `/rooms` on native Void, including errors and WebSocket upgrades.
+- [ ] Remove duplicate styles and confirmed unused dependencies. Refresh the README, architecture, testing, deployment, rollback and workspace guidance. Repeat the [release checks](#release-checks) from a clean frozen install and verify the final layout on staging.
+
+**Exit when** Start serves every website route, no current build or deployment depends on the old SPA source, and the released extension, existing sessions and OBS URLs still work. Recovery from a known-good version must remain reproducible.
 
 ## Release checks
 
@@ -406,13 +447,16 @@ Use a dedicated test room created on the baseline build. Keep its original brows
 
 ## Rollout
 
-1. **Local verification.** Exercise the complete system with local credentials and bindings. Validate both extension builds, direct links and recovery after a restart.
-2. **Isolated staging.** Use separate test resources to rehearse a V1 upgrade, service binding routing, shared assets, live playback, independent deployment and rollback.
-3. **Production preparation.** Record known-good website and Worker versions. Check actual resource identities and the cleanup schedule. Validate the website candidate through an isolated binding before changing public routing.
-4. **Cutover.** Activate the website routing. Use a private test room for smoke tests. Reopen the original bookmark and refresh the original OBS source without replacing its URL. Verify playback from the installed V1 extension and observe reconnects.
-5. **First 24 hours.** Compare HTTP 4xx and 5xx responses, pairing and session failures, WebSocket reconnects, Worker CPU and request counts, Durable Object errors, missing assets, scheduled cleanup and costs with the [V1 baseline](cloudflare-cost.md#rollout-monitoring). Investigate regressions before retiring the old site.
+| Milestone                                                       | Public website                                          | Evidence needed to proceed                                                                                   |
+| --------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| [M10](#m10--verify-local-regression-coverage-and-rollback)      | V1                                                      | Clean local checks and a successful upgrade and rollback                                                     |
+| [M11](#m11--verify-desktop-playback-and-cloudflare-staging)     | V1                                                      | Signed-in playback, independent web deployment and staging recovery                                          |
+| [M12](#m12--switch-production-to-start-and-monitor-the-rollout) | V1 until approved cutover, then Start with V1 available | Original production test room still works and at least 24 hours of monitoring show no unresolved regressions |
+| [M13](#m13--retire-the-v1-spa-and-clean-up-the-workspace)       | Start                                                   | Clean builds and release checks pass without SPA source, and archived recovery works                         |
 
 ## Rollback
+
+Through M12, the backend can serve V1 by restoring the `v1` routing choice. After M13 removes that option, restoring V1 requires the archived compatible Worker and its matching assets. A Start-only regression can still be handled by restoring the previous Start release.
 
 | Symptom                                                | Action                                                                            |
 | ------------------------------------------------------ | --------------------------------------------------------------------------------- |
@@ -427,7 +471,7 @@ Preserve the original recovery key, room storage, session records, configuration
 
 ## Review sequence and estimates
 
-The proposed eleven pull requests follow the milestones. Integrate them on the migration branch. The M9 workflows remove automatic Cloudflare deployments when merged to `main`. Each review should include the relevant before-and-after evidence and rollback procedure.
+The original estimates cover M0 through M10 on the migration branch. Review M11 through M13 separately using the [rollout evidence](#rollout). Record deployment revisions and recovery results alongside the relevant code reviews.
 
 | PR  | Milestone and scope                                      | Risk   | Engineer-days |
 | --- | -------------------------------------------------------- | ------ | ------------- |
@@ -441,17 +485,19 @@ The proposed eleven pull requests follow the milestones. Integrate them on the m
 | 08  | M7 — Dashboard migration                                 | High   | 1–2           |
 | 09  | M8 — OBS viewer migration                                | High   | 1             |
 | 10  | M9 — CI and deployment                                   | High   | 1             |
-| 11  | M10 — Regression, cleanup and documentation              | Medium | 1–2           |
-|     | **Total for one engineer, including tests**              |        | **9–13**      |
+| 11  | M10 — Local regression, rollback and documentation       | Medium | 1–2           |
+|     | **Original M0–M10 estimate for one engineer**            |        | **9–13**      |
 
-The estimate depends on the M5 integration results, dependency compatibility and access to desktop testing. Allow for the observation period after cutover.
+Schedule M11 around desktop access and staging readiness. Reserve at least 24 hours of elapsed time for M12 monitoring. Review M13 as a separate cleanup change after the production results are available.
 
 ## Definition of done
 
 - [x] One Bun workspace and lockfile support independent builds and repository-wide Vite+ checks.
 - [ ] TanStack Start owns every website route. The manual SPA router has been retired.
 - [x] Dashboard editing, conflicts, reconnects, all 13 themes and transparent OBS playback pass on the migrated site.
+- [ ] Signed-in Spotify and Spicetify playback passes with native OBS. Staging demonstrates independent website deployment and both recovery paths.
 - [ ] Existing users keep their valid sessions, OBS URLs, saved appearance and installed extension without pairing or installing again.
 - [ ] The public origin, Durable Object namespace, migration history, recovery key, rate limits and scheduled cleanup remain intact.
+- [ ] At least 24 hours of production monitoring are complete and all rollout regressions are resolved.
 - [ ] Website and backend deployments, the extension release and Marketplace synchronization follow their intended triggers.
-- [ ] Upgrade and rollback have both been demonstrated with pre-existing test data, and the final operating instructions match the deployed system.
+- [ ] A clean checkout builds and passes the release checks without SPA source. The documented rollback procedure restores access to an existing room using the archived Worker and assets while preserving stored data.
