@@ -34,7 +34,7 @@ Run `vpx scripts/prepare-release.ts v1.0.0` from the repository root after `vp i
 ## RELEASE-2 — Production readiness
 
 - [x] Confirm the final dashboard and overlay origin before distributing the extension. Preserve existing room access and OBS URLs if the hostname changes.
-- [x] Review the [Cloudflare deploy workflow](../.github/workflows/void-deploy.yml), deployment target, permissions and CI configuration **before merging to main**. A push to `main` triggers deployment.
+- [x] Review the [Cloudflare deploy workflow](https://github.com/mrboxs/boxscast-ext/blob/82962f9f0bcea13a92c8c17889d80fc6e95b357b/.github/workflows/void-deploy.yml), deployment target, permissions and CI configuration **before merging to main**. A push to `main` triggers deployment.
 - [x] Verify the production Worker secret `BOXSCAST_RECOVERY_KEY_V1` contains 32 random bytes encoded as 64 hex characters. Keep it separate from local keys, logs and release assets. Retain the original key until all stored viewer links have been re-encrypted.
 - [x] Check Durable Object bindings, migration history and the scheduled cleanup job. Prepare checks for origin restrictions, WebSocket connections, pairing and session persistence.
 - [x] Set up monitoring for errors, requests, CPU, storage and cost. See [usage checks](cloudflare-cost.md#rollout-monitoring).

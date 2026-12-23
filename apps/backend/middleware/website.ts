@@ -1,6 +1,6 @@
 import { defineMiddleware } from 'void'
 
-// Only the isolated preview binds WEBSITE. V1 has no dependency on it.
+// V1 stays available when deployment omits the Start service binding.
 declare module 'void' {
 	interface CloudBindings {
 		WEBSITE?: Fetcher

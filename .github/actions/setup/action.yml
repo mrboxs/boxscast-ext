@@ -1,0 +1,16 @@
+name: Set up Boxscast
+description: Install the pinned runtimes, frozen workspace and generated Worker types
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v6
+      with:
+        node-version: 26.12.1
+        package-manager-cache: false
+    - uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: 1.4.5
+    - shell: bash
+      run: |
+        bun install --frozen-lockfile
+        echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"

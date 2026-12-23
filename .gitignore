@@ -41,3 +41,4 @@ routeTree.gen.ts
 
 # Retained client assets for a Start rollout rehearsal
 /brand/web/start/assets/
+/brand/web/start/release.json

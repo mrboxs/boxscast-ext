@@ -35,7 +35,7 @@ The workspace manifests and TypeScript projects live in `apps/{web,backend,exten
 
 ### Native Void backend
 
-[The backend workspace](../apps/backend/package.json) owns the V1 Worker. Run Void commands such as `vpx void info --json` from `apps/backend`. From the repository root, run `vp -C apps/backend run codegen` to regenerate types in `apps/backend/.void`. The [Cloudflare workflow](../.github/workflows/void-deploy.yml) already targets this workspace.
+[The backend workspace](../apps/backend/package.json) owns the V1 Worker. Run Void commands such as `vpx void info --json` from `apps/backend`. From the repository root, run `vp -C apps/backend run codegen` to regenerate types in `apps/backend/.void`. The [manual backend workflow](../.github/workflows/deploy-backend.yml) targets this workspace. See [deployment and rollback](deployment.md).
 
 The [Worker](../apps/backend/vite.config.ts) and [standalone V1 preview](../apps/web/vite.v1.ts) use the same [V1 HTML entry](../apps/backend/index.html) and [SPA configuration](../scripts/v1-website.ts). The standalone SPA needs the native Worker for API requests, WebSockets, privacy and licenses. Keep the local key and port in the repository's ignored `.env`. Void persists local rooms under the existing root `.void/v3` directory. Keep that directory when switching versions.
 
@@ -43,7 +43,7 @@ To test an upgrade without a browser, run `vpx tests/rooms.ts --restart` from th
 
 ### TanStack Start integration check
 
-The [Start routes](../apps/web/src/routes/) use the same public paths as V1. The [middleware](../apps/backend/middleware/website.ts) reserves `/api` and `/rooms` for native Void, including errors and upgrades. With `WEBSITE` bound, it forwards website requests and response streams to Start. Without the binding the native Worker serves the [legacy SPA](../src/main.tsx), privacy and license routes. The production workflow still builds and deploys that unbound Worker.
+The [Start routes](../apps/web/src/routes/) use the same public paths as V1. The [middleware](../apps/backend/middleware/website.ts) reserves `/api` and `/rooms` for native Void, including errors and upgrades. With `WEBSITE` bound, it forwards website requests and response streams to Start. Without the binding the native Worker serves the [legacy SPA](../src/main.tsx), privacy and license routes. The default build still serves V1. The manual deployment requires an explicit routing choice.
 
 1. Set the [local key](#local-worker) and run `vp run dev:start`. Wait for both servers. Open `http://127.0.0.1:5173/` and use the same origin for the local extension. Set `VITE_BOXSCAST_LOCAL_PORT` before starting to override 5173. Only the native server needs the recovery key. The [Vite proxy](../apps/backend/vite.config.ts) forwards pages, assets and the `/__start_hmr` socket to the internal Start server.
 2. Stop development, run `vp run build` and then `vp run preview:start`. The [preview](../scripts/preview-start.ts) reads both Cloudflare builds into Miniflare and binds `WEBSITE` to `boxscast-web`. It uses disposable rooms, a random key and no external Worker registry. Rebuild before previewing changed code.
@@ -55,9 +55,9 @@ Using the compiled website as a Void auxiliary Worker returned HTML 404s for its
 
 #### Independent web rollout rehearsal
 
-`vp run build:web` rebuilds only the website. The [web config](../apps/web/void.config.ts) disables public URLs and declares no room resources, secrets or schedules. The existing workflow deploys V1 alone. An isolated Cloudflare rehearsal needs its own test backend and a service entry `{ binding: 'WEBSITE', service: 'boxscast-web' }` in that backend's `cloudflare.services`. Deploy the web workspace independently with `vp -C apps/web run deploy` only in the intended account. Verify it through the binding before changing any public route.
+`vp run build:web` rebuilds only the website. The [web config](../apps/web/void.config.ts) disables public URLs and declares no room resources, secrets or schedules. Use the [website workflow](../.github/workflows/deploy-web.yml) to rehearse a deployment through an isolated backend. Follow the [deployment guide](deployment.md) before changing any public route.
 
-Save the current release's fingerprinted files from `apps/web/dist/client/start/assets/` outside the build tree. On a clean checkout dedicated to the web release, put those files in the ignored `brand/web/start/assets/` before building. Both sites use [the same public directory](../brand/web/), so keep retained chunks out of backend builds. Vite copies them alongside the new chunks. Keep only the release assets that are still needed. For a rollback build, include the candidate's assets alongside the restored server. A plain rebuild drops retired URLs and can break open tabs.
+For a manual rehearsal, save the current release's fingerprinted files from `apps/web/dist/client/start/assets/` outside the build tree. On a clean checkout dedicated to the web release, put those files in the ignored `brand/web/start/assets/` before building. Both sites use [the same public directory](../brand/web/), so keep retained chunks out of backend builds. Vite copies them alongside the new chunks. Keep only the release assets that are still needed. For a rollback build, include the candidate's assets alongside the restored server. A plain rebuild drops retired URLs and can break open tabs.
 
 In the M5 rehearsal, two Miniflare instances shared an isolated registry. Replacing only the web build and rolling it back kept the same publisher and viewer sockets delivering playback. Both generations of retained JS and CSS returned 200. With a failing web handler, `/start/` returned 503, V1 still served the dashboard, session creation succeeded and the same sockets delivered another update. Actual staging deployment and rollback remain unverified.
 
