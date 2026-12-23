@@ -334,7 +334,7 @@ The [Start route](../apps/web/src/routes/overlay/%24id.tsx) and [V1 entry](../sr
 
 #### Follow-up from [PR #29](https://github.com/mrboxs/boxscast-ext/pull/29)
 
-- [ ] In the [visual test](../tests/visual.tsx), make `--update` replace the [baseline PNG](../tests/overlay-themes.png) only after Start and V1 both render successfully and their screenshots match byte for byte. Keep the existing baseline intact if either render fails or the images differ.
+- [x] In the [visual test](../tests/visual.tsx), make `--update` replace the [baseline PNG](../tests/overlay-themes.png) only after Start and V1 both render successfully and their screenshots match byte for byte. Keep the existing baseline intact if either render fails or the images differ.
 
 ### M9 — Separate CI and deployment
 
@@ -360,7 +360,7 @@ The [Start route](../apps/web/src/routes/overlay/%24id.tsx) and [V1 entry](../sr
 
 #### Follow-up from [PR #30](https://github.com/mrboxs/boxscast-ext/pull/30)
 
-- [ ] Update [CI change selection](../scripts/ci/scope.ts) so edits to [rooms.ts](../tests/rooms.ts) select backend checks and edits to [continuity.ts](../tests/continuity.ts) select website checks. Skip extension bundle tests when only these files change.
+- [x] Update [CI change selection](../scripts/ci/scope.ts) so edits to [rooms.ts](../tests/rooms.ts) select backend checks and edits to [continuity.ts](../tests/continuity.ts) select website checks. Skip extension bundle tests when only these files change.
 
 ### M10 — Run final regression checks and clean up
 

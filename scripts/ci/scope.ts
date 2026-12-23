@@ -9,12 +9,12 @@ export function affected(files: Array<string>) {
 			continue
 		} else if (
 			/^(apps\/web|src|brand\/web)\//.test(file) ||
-			/^tests\/(visual\.tsx|overlay-themes\.png|start\.ts|dashboard\.ts|overlay\.ts)$/.test(
+			/^tests\/(visual\.tsx|overlay-themes\.png|start\.ts|continuity\.ts|dashboard\.ts|overlay\.ts)$/.test(
 				file
 			)
 		) {
 			apps.add('web')
-		} else if (file.startsWith('apps/backend/')) {
+		} else if (file.startsWith('apps/backend/') || file === 'tests/rooms.ts') {
 			apps.add('backend')
 			if (
 				/^apps\/backend\/(middleware\/|routes\/|(?:vite|void)\.config\.ts$)/.test(
