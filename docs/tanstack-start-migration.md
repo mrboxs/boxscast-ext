@@ -1,8 +1,8 @@
 # Boxscast migration to TanStack Start
 
-**Status — 23 December 2026.** The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands), [M2 shared contracts](compatibility.md#shared-contracts), [M3 extension isolation](compatibility.md#spicetify-extension) and [M4 backend isolation](compatibility.md#native-void-backend) are complete. The M5 two-Worker proof, [M6 website routes](compatibility.md#tanstack-start-integration-check), [M7 dashboard](compatibility.md#dashboard-editing) and [M8 OBS viewer](compatibility.md#obs-viewer) passed locally. The [M9 workflows](deployment.md) are in place. M10 passed the [local upgrade and rollback matrix](compatibility.md#upgrade-and-rollback). Production remains on V1.
+**Status — 23 December 2026.** The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands), [M2 shared contracts](compatibility.md#shared-contracts), [M3 extension isolation](compatibility.md#spicetify-extension) and [M4 backend isolation](compatibility.md#native-void-backend) are complete. The M5 two-Worker proof, [M6 website routes](compatibility.md#tanstack-start-integration-check), [M7 dashboard](compatibility.md#dashboard-editing) and [M8 OBS viewer](compatibility.md#obs-viewer) passed locally. The [M9 workflows](deployment.md) are in place. M10 passed the [local upgrade and rollback matrix](compatibility.md#upgrade-and-rollback). M11 passed [signed-in desktop playback](compatibility.md#desktop-coverage) and the [direct Cloudflare rehearsal](deployment.md#staging-rehearsal). Production remains on V1.
 
-**Planned next steps.** [M11](#m11--verify-desktop-playback-and-cloudflare-staging) covers signed-in desktop playback and staging. [M12](#m12--switch-production-to-start-and-monitor-the-rollout) switches public traffic to Start and monitors it for at least 24 hours. [M13](#m13--retire-the-v1-spa-and-clean-up-the-workspace) removes the old SPA only after those checks pass.
+**Planned next steps.** Finish [M11](#m11--verify-desktop-playback-and-cloudflare-staging) with the hosted Check workflow, integration through `dev` and `main`, and the staging-only website dispatch. [M12](#m12--switch-production-to-start-and-monitor-the-rollout) switches public traffic to Start and monitors it for at least 24 hours. [M13](#m13--retire-the-v1-spa-and-clean-up-the-workspace) removes the old SPA only after those checks pass.
 
 Move every website route to TanStack Start in a Bun workspace managed with Vite+. Keep the [V1 room service](boxscast-v1.md), installed Spicetify extensions, paired browsers and OBS sources working throughout the migration. A user with a valid session and an existing OBS URL should be able to refresh both after deployment and keep streaming.
 
@@ -263,7 +263,7 @@ The [local upgrade checks](compatibility.md#native-void-backend) reopened a room
 - [x] Check HTML, JS chunks, CSS, fonts, icons, deep links, assets after a second deployment and missing assets. Verify API errors and WebSocket upgrades reach the native backend even when website routing fails. Test that an unavailable website Worker leaves existing room traffic operational.
 - [x] Test [Void auxiliary Workers](https://void.cloud/reference/api/plugin) for local development. Preserve one configurable loopback origin, defaulting to `http://127.0.0.1:5173`, across the local extension, website, editor cookies, API and sockets. Verify hot reload and isolate local data from production bindings.
 - [x] Rehearse an independent web release and rollback in isolated local runtimes with active room sockets.
-- [ ] Confirm an independent Cloudflare staging deployment, an end-to-end check through the binding and a rollback while the backend continues serving V1.
+- [x] Confirm an independent Cloudflare staging deployment, an end-to-end check through the binding and a rollback while the public backend continues serving V1.
 
 **Local result.** M5 tested the private `boxscast-web` Worker at `/start/` through an optional service binding. M6 replaces that page with real routes and keeps the streaming check at `POST /start/check`. V1 remains the default. Use the [rollout rehearsal](compatibility.md#independent-web-rollout-rehearsal) to retain old chunk URLs during both upgrade and rollback.
 
@@ -380,16 +380,18 @@ Keep public routing on `v1` throughout M11. Use dedicated test rooms and record 
 
 #### Signed-in desktop acceptance
 
-- [ ] Run the [desktop checks](compatibility.md#desktop-checks) with a signed-in Spotify Desktop profile, Spicetify and a private 480 × 120 OBS Browser Source. Open the sample dashboard before connecting and confirm it creates no room.
-- [ ] Pair from the native extension menu, save a theme and copy the OBS URL. Check play, pause, resume, seek, track changes, visibility delays and transparency. Refresh the source after a seek and verify progress resumes correctly.
-- [ ] Close Spotify, save another edit and restart Spotify. Verify the original bookmark, saved appearance and OBS source. Interrupt the connection, turn sharing off during retry and confirm it stays off after restart. Test URL reset and revocation in a separate disposable room.
+- [x] Run the [desktop checks](compatibility.md#desktop-checks) with a signed-in Spotify Desktop profile, Spicetify and a private 480 × 120 OBS Browser Source. Open the sample dashboard before connecting and confirm it creates no room.
+- [x] Pair from the native extension menu, save a theme and copy the OBS URL. Check play, pause, resume, seek, track changes, visibility delays and transparency. Refresh the source after a seek and verify progress resumes correctly.
+- [x] Close Spotify, save another edit and restart Spotify. Verify the original bookmark, saved appearance and OBS source. Interrupt the connection, turn sharing off during retry and confirm it stays off after restart. Test URL reset and revocation in a separate disposable room.
 
 #### Staging and rollback rehearsal
 
-- [ ] Prepare the [protected environments and private Workers](deployment.md#one-time-setup-before-deployment). Verify the staging and preview backends have separate test keys, storage and room namespaces. Confirm each `WEBSITE` binding reaches its intended web revision.
+- [x] Prepare the [protected environments and private Workers](deployment.md#one-time-setup-before-deployment). Verify the staging and preview backends have separate test keys, storage and room namespaces. Confirm each `WEBSITE` binding reaches its intended web revision.
 - [ ] Run the full [Check workflow](../.github/workflows/check.yml). Integrate the migration branch through `dev` into `main` with the V1 fallback intact. Both manual deploy workflows require `main`. Run [Deploy website](../.github/workflows/deploy-web.yml) with promotion disabled for staging.
-- [ ] Create a room on V1 at the staging origin. Keep that origin, room, browser profile and OBS scene across the switch to Start. Check assets, dashboard saves, playback and reconnects through the backend. Deploy and roll back the website independently of the backend and extension.
-- [ ] Rehearse [both recovery paths](deployment.md#before-cutover) on staging. Remove the binding to serve V1 on the relocated backend, then restore the previous compatible Worker and its assets. After each change, verify the original cookie, exact OBS URL, playback and a new save.
+- [x] Create a room on V1 at the staging origin. Keep that origin, room, browser profile and OBS scene across the switch to Start. Check assets, dashboard saves, playback and reconnects through the backend. Deploy and roll back the website independently of the backend and extension.
+- [x] Rehearse [both recovery paths](deployment.md#before-cutover) on staging. Remove the binding to serve V1 on the relocated backend, then restore the previous compatible Worker and its assets. After each change, verify the original cookie, exact OBS URL, playback and a new save.
+
+The [desktop results](compatibility.md#desktop-coverage) and [staging rehearsal](deployment.md#staging-rehearsal) cover separate environments. The branch run used direct Void deployments and the local Check commands. GitHub dispatch and integration through `dev` and `main` remain open.
 
 **Exit when** signed-in desktop playback passes and the staging upgrade, independent website release and both rollback paths preserve the test room. Resolve any mismatch before switching public traffic.
 
@@ -495,7 +497,7 @@ Schedule M11 around desktop access and staging readiness. Reserve at least 24 ho
 - [x] One Bun workspace and lockfile support independent builds and repository-wide Vite+ checks.
 - [ ] TanStack Start owns every website route. The manual SPA router has been retired.
 - [x] Dashboard editing, conflicts, reconnects, all 13 themes and transparent OBS playback pass on the migrated site.
-- [ ] Signed-in Spotify and Spicetify playback passes with native OBS. Staging demonstrates independent website deployment and both recovery paths.
+- [x] Signed-in Spotify and Spicetify playback passes with native OBS. Staging demonstrates independent website deployment and both recovery paths.
 - [ ] Existing users keep their valid sessions, OBS URLs, saved appearance and installed extension without pairing or installing again.
 - [ ] The public origin, Durable Object namespace, migration history, recovery key, rate limits and scheduled cleanup remain intact.
 - [ ] At least 24 hours of production monitoring are complete and all rollout regressions are resolved.

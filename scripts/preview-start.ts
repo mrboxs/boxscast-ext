@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
+import { createInterface } from 'node:readline/promises'
 import { promisify } from 'node:util'
 import { Miniflare } from 'miniflare'
 import { localBackend, worker } from './preview-worker.ts'
@@ -13,15 +14,53 @@ if (check) assert(app === 'web' || app === 'backend')
 const backend = await worker('backend')
 const web = app === 'backend' ? undefined : await worker('web')
 const { host, port } = localServer()
-const entry = localBackend(backend, randomBytes(32).toString('hex'), web?.name)
-const preview = new Miniflare({
+const key = randomBytes(32).toString('hex')
+const entry = localBackend(backend, key, web?.name)
+const options = {
 	host,
 	port,
 	cf: false,
 	enableDevRegistry: false,
 	workers: web ? [entry, { config: web }] : [entry],
-})
+} as const
+const preview = new Miniflare(options)
 process.stdout.write((await preview.ready).href + '\n')
+if (mode === '--desktop') {
+	// Keep one disposable room database and recovery key across routing changes.
+	const terminal = createInterface({
+		input: process.stdin,
+		output: process.stdout,
+	})
+	try {
+		assert(
+			web && !backend.env?.WEBSITE,
+			'Build the backend with V1 routing first'
+		)
+		process.stdout.write('Start is online. Enter v1, start, offline or quit.\n')
+		for await (const line of terminal) {
+			const command = line.trim()
+			if (command === 'quit') break
+			if (command === 'offline') {
+				// Leave the website online but drop all publisher, viewer and editor sockets.
+				await preview.setOptions({ ...options, workers: [{ config: web }] })
+			} else if (command === 'v1') {
+				await preview.setOptions({
+					...options,
+					workers: [localBackend(backend, key)],
+				})
+			} else if (command === 'start') {
+				await preview.setOptions(options)
+			} else {
+				process.stdout.write('Enter v1, start, offline or quit.\n')
+				continue
+			}
+			process.stdout.write('Desktop preview: ' + command + '\n')
+		}
+	} finally {
+		terminal.close()
+		await preview.dispose()
+	}
+}
 if (check) {
 	try {
 		await promisify(execFile)('vpx', ['scripts/ci/smoke.ts', 'local'], {

@@ -1,6 +1,10 @@
 /// <reference types="node" />
 import { afterEach, expect, it, vi } from 'vite-plus/test'
 import lock from '../apps/backend/void.lock.json' with { type: 'json' }
+import {
+	parseVoidConfig,
+	rehearsalTargets,
+} from '../scripts/ci/rehearsal-targets'
 import { affected } from '../scripts/ci/scope'
 import { release } from '../scripts/ci/website'
 
@@ -48,6 +52,34 @@ it('checks only the consumers of a scoped change', () => {
 	}
 })
 
+it('isolates the rehearsal Workers and their rate limits from production', () => {
+	const { staging, preview } = rehearsalTargets
+	expect(staging.name).toBe('boxscast-ext-staging')
+	expect(staging.service).toBe('boxscast-web-staging')
+	expect(preview.name).toBe('boxscast-ext-preview')
+	expect(preview.service).toBe('boxscast-web')
+	const ids = [
+		...lock.resolved.ratelimits.map((limit) => limit.namespace_id),
+		staging.SESSION_LIMIT,
+		staging.SOCKET_LIMIT,
+		preview.SESSION_LIMIT,
+		preview.SOCKET_LIMIT,
+	]
+	expect(new Set(ids).size).toBe(ids.length)
+})
+
+it('validates both fresh and previously deployed Void configuration', () => {
+	const config = JSON.stringify(lock.resolved)
+	expect(parseVoidConfig(config)).toEqual(lock.resolved)
+	expect(
+		parseVoidConfig('// void:published-traffic:v1:fixture\n' + config)
+	).toEqual(lock.resolved)
+	expect(() => parseVoidConfig('// unexpected\n' + config)).toThrow()
+	expect(() =>
+		parseVoidConfig('// void:published-traffic:v1:fixture\n{')
+	).toThrow()
+})
+
 it('restricts retained assets to fingerprinted client files in a single directory', () => {
 	const revision = 'a'.repeat(40)
 	const manifest = (name: string) =>
@@ -91,6 +123,44 @@ afterEach(() => {
 	vi.restoreAllMocks()
 	vi.resetModules()
 })
+
+it.each([
+	['staging-v1', 'staging', 'GET'],
+	['public', undefined, 'GET'],
+	['public', 'production', 'POST'],
+] as const)(
+	'probes %s from the %s job with %s',
+	async (target, stage, method) => {
+		vi.stubEnv('BOXSCAST_WEBSITE', 'v1')
+		vi.stubEnv('BOXSCAST_WEB_STAGE', stage)
+		vi.spyOn(process, 'argv', 'get').mockReturnValue([
+			'node',
+			'smoke.ts',
+			target,
+		])
+		const requests: Array<string> = []
+		vi.stubGlobal('fetch', (url: string, options: RequestInit) => {
+			const { pathname } = new URL(url)
+			if (pathname === '/api/missing') {
+				requests.push(options.method ?? 'GET')
+				return Promise.resolve(new Response('Not found', { status: 404 }))
+			}
+			if (pathname === '/') {
+				const home =
+					'<title>Boxscast · Now Playing</title><script src="/assets/app.js"></script><link href="/assets/app.css">'
+				return Promise.resolve(
+					new Response(home, { headers: { 'Content-Type': 'text/html' } })
+				)
+			}
+			const type = pathname.endsWith('.js') ? 'text/javascript' : 'text/css'
+			return Promise.resolve(
+				new Response('', { headers: { 'Content-Type': type } })
+			)
+		})
+		await import('../scripts/ci/smoke')
+		expect(requests).toEqual([method])
+	}
+)
 
 function simulate(
 	app: 'web' | 'backend',

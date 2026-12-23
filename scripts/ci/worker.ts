@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { readBuildOutput } from '@cloudflare/build-output-utils'
+import { parseVoidConfig, rehearsalTargets } from './rehearsal-targets.ts'
 import lock from '../../apps/backend/void.lock.json' with { type: 'json' }
 
 const app = process.argv[2]
+const target = process.argv.at(3)
 assert(app === 'web' || app === 'backend')
+assert(
+	target === undefined ||
+		(app === 'backend' && (target === 'staging' || target === 'preview'))
+)
+const rehearsal = target === undefined ? undefined : rehearsalTargets[target]
 const dir = 'apps/' + app
-const generated: unknown = JSON.parse(
+const generated = parseVoidConfig(
 	readFileSync(dir + '/.void-wrangler.jsonc', 'utf8')
 )
 const { workers } = await readBuildOutput(dir)
@@ -18,7 +25,7 @@ assert.deepEqual(
 	app === 'web' ? [] : [{ type: 'scheduled', schedule: '*/15 * * * *' }]
 )
 assert.equal(config.workersDev, app === 'backend')
-assert.equal(config.previewUrls, app === 'backend')
+assert.equal(config.previewUrls, app === 'backend' && !rehearsal)
 
 if (app === 'web') {
 	const stage = process.env.BOXSCAST_WEB_STAGE ?? 'production'
@@ -36,15 +43,18 @@ if (app === 'web') {
 } else {
 	const site = process.env.BOXSCAST_WEBSITE ?? 'v1'
 	assert(site === 'v1' || site === 'start')
-	assert.equal(config.name, 'boxscast-ext')
+	const name = rehearsal?.name ?? 'boxscast-ext'
+	const service = rehearsal?.service ?? 'boxscast-web'
+	assert.equal(config.name, name)
+	assert.equal(lock.resolved.name, name)
+	assert.equal(lock.resolved.workers_dev, true)
+	assert.equal(lock.resolved.preview_urls, !rehearsal)
 	assert.deepEqual(
 		Reflect.get(lock.resolved, 'services'),
-		site === 'start'
-			? [{ binding: 'WEBSITE', service: 'boxscast-web' }]
-			: undefined
+		site === 'start' ? [{ binding: 'WEBSITE', service }] : undefined
 	)
 	assert.deepEqual(generated, lock.resolved)
-	assert.deepEqual(JSON.parse(lock.text), lock.resolved)
+	assert.deepEqual(parseVoidConfig(lock.text), lock.resolved)
 	assert.deepEqual(lock.resolved.migrations, [
 		{ tag: 'void-ws-v1', new_sqlite_classes: ['RoomsIdWs'] },
 	])
@@ -56,23 +66,28 @@ if (app === 'web') {
 		RoomsIdWs: { type: 'durable-object', storage: 'sqlite' },
 	})
 	assert.deepEqual(config.env, {
+		// Void injects metadata into a direct deployment build for readiness checks.
+		...(rehearsal &&
+			config.env?.__VOID_VERSION_METADATA && {
+				__VOID_VERSION_METADATA: { type: 'version-metadata' },
+			}),
 		...(site === 'start' && {
-			WEBSITE: { type: 'worker', worker: 'boxscast-web' },
+			WEBSITE: { type: 'worker', worker: service },
 		}),
 		BOXSCAST_RECOVERY_KEY_V1: { type: 'secret' },
 		RoomsIdWs: {
 			type: 'durable-object',
-			worker: 'boxscast-ext',
+			worker: name,
 			exportName: 'RoomsIdWs',
 		},
 		SESSION_LIMIT: {
 			type: 'rate-limit',
-			namespace: '582013',
+			namespace: rehearsal?.SESSION_LIMIT ?? '582013',
 			simple: { limit: 10, period: 60 },
 		},
 		SOCKET_LIMIT: {
 			type: 'rate-limit',
-			namespace: '582014',
+			namespace: rehearsal?.SOCKET_LIMIT ?? '582014',
 			simple: { limit: 60, period: 60 },
 		},
 		ASSETS: { type: 'assets' },

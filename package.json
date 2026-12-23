@@ -24,6 +24,7 @@
 		"lint": "vp lint",
 		"prepare": "vp config && vp run codegen",
 		"preview": "vp -C apps/backend preview",
+		"preview:desktop": "vpx scripts/preview-start.ts --desktop",
 		"preview:start": "vpx scripts/preview-start.ts",
 		"test:bundle": "vpx tests/bundle.ts",
 		"test:local": "vpx tests/bundle.ts --local && vpx tests/rooms.ts",

@@ -84,7 +84,7 @@ Using the compiled website as a Void auxiliary Worker returned HTML 404s for its
 
 For a manual rehearsal, save the current release's fingerprinted files from `apps/web/dist/client/start/assets/` outside the build tree. On a clean checkout dedicated to the web release, put those files in the ignored `brand/web/start/assets/` before building. Both sites use [the same public directory](../brand/web/), so keep retained chunks out of backend builds. Vite copies them alongside the new chunks. Keep only the release assets that are still needed. For a rollback build, include the candidate's assets alongside the restored server. A plain rebuild drops retired URLs and can break open tabs.
 
-In the M5 rehearsal, two Miniflare instances shared an isolated registry. Replacing only the web build and rolling it back kept the same publisher and viewer sockets delivering playback. Both generations of retained JS and CSS returned 200. With a failing web handler, `/start/` returned 503, V1 still served the dashboard, session creation succeeded and the same sockets delivered another update. Actual staging deployment and rollback remain unverified.
+In the M5 rehearsal, two Miniflare instances shared an isolated registry. Replacing only the web build and rolling it back kept the same publisher and viewer sockets delivering playback. Both generations of retained JS and CSS returned 200. With a failing web handler, `/start/` returned 503, V1 still served the dashboard, session creation succeeded and the same sockets delivered another update. See the [M11 staging record](deployment.md#staging-rehearsal) for the subsequent Cloudflare deployment and rollback.
 
 ### Shared contracts
 
@@ -151,6 +151,19 @@ The test keeps credentials in memory and calls the copy endpoint with the browse
 
 ## Desktop checks
 
+For a disposable desktop rehearsal, pick a free loopback port and use the same `VITE_BOXSCAST_LOCAL_PORT` for the local extension and preview. In a clean checkout, run the following from the repository root.
+
+```sh
+export VITE_BOXSCAST_LOCAL_PORT=5487
+BOXSCAST_WEBSITE=v1 vp run build:backend
+vp run build:web
+vp run build:extension:local
+vpx tests/bundle.ts --local
+vp run preview:desktop
+```
+
+Install the local bundle as described in [Local Worker](#local-worker). Confirm the **Local** badge before connecting. The preview starts on Start. Enter `offline` to disconnect the room service while the website stays up, `start` to reconnect or `v1` to serve the fallback. Keep this terminal open throughout the test. Switching routes keeps the Miniflare instance and random test key. Enter `quit` to discard the test state. Use the [persistent setup](#local-worker) to test across backend process restarts.
+
 Follow the [OBS setup](../README.md#connect-obs) with a private test scene and dedicated room. Resetting its URL revokes existing sources. Keep credentials and private links out of reports. Record OS, Spotify, Spicetify, OBS and obs-browser versions.
 
 Use the [V1 desktop acceptance checklist](boxscast-release.md#release-3--desktop-acceptance) for the full workflow. Include these edge cases during the run.
@@ -163,13 +176,22 @@ Use the [V1 desktop acceptance checklist](boxscast-release.md#release-3--desktop
 
 ## Desktop coverage
 
+**23 December 2026 · M11 · `5683d63` · Linux (x86-64)**
+
+Spotify Desktop 1.3.12.2781 ran with the signed-in profile, Spicetify 2.46.7 and the local extension in a temporary copy of the installed application. OBS Studio 33.0.3 with obs-browser 2.27.6 ran on a private virtual X11 display. The test routed links from the native Boxscast menu into a disposable Chromium profile and called the editor copy endpoint without changing the system clipboard.
+
+- The sample showed Midnight Lights with sharing off and no room requests. Pairing cleared the fragment and saved Paper. The same 480 × 120 Browser Source showed playback, track changes and transparent corners over a solid color.
+- A seek to 47 seconds followed by a source refresh continued from the new position. Pausing hid the card at the 5, 10 and 30 second settings. Never kept it visible past 65 seconds. Resuming restored playback.
+- With Spotify closed, the editor saved Midnight. After restarting Spotify, the original bookmark, saved theme and exact OBS URL worked. Cancelling sharing during reconnect left it off after another restart. The original application resumed playback.
+- Separate disposable rooms in the [dashboard](#dashboard-editing) and [viewer](#obs-viewer) suites covered URL reset, revocation and transparent reload. The [Cloudflare rehearsal](deployment.md#staging-rehearsal) uses a simulated publisher.
+
 **23 December 2026 · M10 · Linux (x86-64)**
 
 OBS Studio 33.0.3 with obs-browser 2.27.6 reopened the same private scene on M0, Start with the relocated backend and the V1 fallback on that backend. The test used a virtual X11 display, software rendering, a local room and the [Chromium Spicetify fixture](../tests/publisher.ts). The released bundle published before and after the switch. The rebuilt bundle published on Start.
 
 Native 480 × 120 screenshots showed the same track and fallback cover on all three visits. The solid scene color showed through the corners during playback and filled the entire frame after disconnection. No stream was started.
 
-Spicetify 2.46.7 installed the local bundle into an isolated copy of Spotify Desktop 1.3.12.2781. The injected script matched the local build byte for byte and Spotify opened to the login screen. Signed-in playback, native menu pairing and opening the system browser still need a dedicated test account. The existing desktop profile was left untouched.
+Spicetify 2.46.7 installed the local bundle into an isolated copy of Spotify Desktop 1.3.12.2781. The injected script matched the local build byte for byte and Spotify opened to the login screen. M10 stopped before sign-in and left the existing desktop profile untouched.
 
 **23 December 2026 · M8 · Linux (x86-64)**
 
