@@ -358,6 +358,10 @@ The [Start route](../apps/web/src/routes/overlay/%24id.tsx) and [V1 entry](../sr
 
 **Exit when** a web-only release and rollback work without an extension release, and the backend can deploy without replacing the room namespace or changing the public origin.
 
+#### Follow-up from [PR #30](https://github.com/mrboxs/boxscast-ext/pull/30)
+
+- [ ] Update [CI change selection](../scripts/ci/scope.ts) so edits to [rooms.ts](../tests/rooms.ts) select backend checks and edits to [continuity.ts](../tests/continuity.ts) select website checks. Skip extension bundle tests when only these files change.
+
 ### M10 — Run final regression checks and clean up
 
 - [ ] Complete the release checks below and rehearse rollback. Preserve a known-good deployable copy of the old website and its assets.
