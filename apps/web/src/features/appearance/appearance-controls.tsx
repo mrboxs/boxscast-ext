@@ -43,7 +43,7 @@ import { Switch } from '@/components/ui/switch'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Separator } from '@/components/ui/separator'
-import { lightSwatch } from '@/components/overlay/accents'
+import { lightSwatch } from '../overlay/lib/accents'
 
 const families = [
 	{ name: 'Classic', themes: classic },

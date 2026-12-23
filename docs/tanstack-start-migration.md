@@ -1,6 +1,6 @@
 # Boxscast migration to TanStack Start
 
-**Status — 23 December 2026.** The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands), [M2 shared contracts](compatibility.md#shared-contracts), [M3 extension isolation](compatibility.md#spicetify-extension) and [M4 backend isolation](compatibility.md#native-void-backend) are complete. The M5 two-Worker proof, [M6 website routes](compatibility.md#tanstack-start-integration-check) and [M7 dashboard](compatibility.md#dashboard-editing) passed locally. Independent Cloudflare staging verification is still pending. Production remains on V1. M8–M10 remain planned.
+**Status — 23 December 2026.** The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands), [M2 shared contracts](compatibility.md#shared-contracts), [M3 extension isolation](compatibility.md#spicetify-extension) and [M4 backend isolation](compatibility.md#native-void-backend) are complete. The M5 two-Worker proof, [M6 website routes](compatibility.md#tanstack-start-integration-check), [M7 dashboard](compatibility.md#dashboard-editing) and [M8 OBS viewer](compatibility.md#obs-viewer) passed locally. Independent Cloudflare staging verification is still pending. Production remains on V1. M9 and M10 remain planned.
 
 Move every website route to TanStack Start in a Bun workspace managed with Vite+. Keep the [V1 room service](boxscast-v1.md), installed Spicetify extensions, paired browsers and OBS sources working throughout the migration. A user with a valid session and an existing OBS URL should be able to refresh both after deployment and keep streaming.
 
@@ -269,7 +269,7 @@ The [local upgrade checks](compatibility.md#native-void-backend) reopened a room
 
 ### M6 — Move website routing and public pages
 
-The [Start file routes](../apps/web/src/routes/) use [selective SSR](https://tanstack.com/start/latest/docs/framework/react/guide/selective-ssr) for browser-dependent features. The [V1 entry](../src/main.tsx) retains its own dispatch for the unbound Worker. The two sites share the [landing page](../src/Landing.tsx), [dashboard](../apps/web/src/features/dashboard/dashboard-page.tsx) and [viewer](../src/OverlayPage.tsx) during the migration.
+The [Start file routes](../apps/web/src/routes/) use [selective SSR](https://tanstack.com/start/latest/docs/framework/react/guide/selective-ssr) for browser-dependent features. The [V1 entry](../src/main.tsx) retains its own dispatch for the unbound Worker. The two sites share the [landing page](../src/Landing.tsx), [dashboard](../apps/web/src/features/dashboard/dashboard-page.tsx) and [viewer](../apps/web/src/features/overlay/overlay-page.tsx) during the migration.
 
 | Public path      | Target under `apps/web/src/routes/` | Rendering and expected behavior                                             |
 | ---------------- | ----------------------------------- | --------------------------------------------------------------------------- |
@@ -309,20 +309,20 @@ The [dashboard page](../apps/web/src/features/dashboard/dashboard-page.tsx) and 
 
 #### Follow-ups from [PR #28](https://github.com/mrboxs/boxscast-ext/pull/28)
 
-- [ ] In the [sample playback check](../tests/start.ts), verify that selecting Sticker switches the preview to Berry Pop while paused and that Berry Pop resumes playing.
-- [ ] In the [dashboard check](../tests/dashboard.ts), count OBS URL reset requests. Cancel should send none. Each of the two confirmed attempts should send one, including the attempt during cooldown.
-- [ ] During M8, move the `sample` override from [NowPlaying](../src/components/overlay/NowPlaying.tsx) into the [visual test fixture](../tests/visual.tsx). Set the fixture track’s playback state, pin its position for repeatable comparisons and remove the unused prop.
+- [x] In the [sample playback check](../tests/start.ts), verify that selecting Sticker switches the preview to Berry Pop while paused and that Berry Pop resumes playing.
+- [x] In the [dashboard check](../tests/dashboard.ts), count OBS URL reset requests. Cancel should send none. Each of the two confirmed attempts should send one, including the attempt during cooldown.
+- [x] During M8, move the `sample` override from [NowPlaying](../apps/web/src/features/overlay/components/now-playing.tsx) into the [visual test fixture](../tests/visual.tsx). Set the fixture track’s playback state, pin its position for repeatable comparisons and remove the unused prop.
 
 ### M8 — Migrate the OBS viewer
 
-Use one renderer for the dashboard preview and the browser source. Keep the overlay page, now-playing components, vinyl, marquee and elements under `features/overlay` with theme families, artwork assets, styles, position and cover hooks, palette helpers and the existing [overlay state logic](../src/overlay-state.ts).
+The [Start route](../apps/web/src/routes/overlay/%24id.tsx) and [V1 entry](../src/LegacyViewer.tsx) pass the room and browser fragment to the same [overlay page](../apps/web/src/features/overlay/overlay-page.tsx). A change to either creates a fresh viewer. The [playback state](../apps/web/src/features/overlay/lib/overlay-state.ts) still owns visibility and expiry. OBS and the dashboard preview share [NowPlaying](../apps/web/src/features/overlay/components/now-playing.tsx), the three [theme families](../apps/web/src/features/overlay/themes/) and the [public cover fallback](../brand/web/record-cover.svg) at `/record-cover.svg`.
 
-- [ ] Preserve `/overlay/{roomId}#{viewerToken}`. Read the viewer token in the browser and leave it in the fragment for refresh. Keep it out of query strings, server data and logs.
-- [ ] Keep one active viewer socket per mounted source. Dispose of the previous connection and timers when the room or token changes. Clear playback on disconnect.
-- [ ] Keep the 480 × 120 surface transparent from the first frame, including invalid or revoked links. Retain [Boxscast's transparent body](../src/index.css). The scaffold's opaque body background would cover the OBS scene.
-- [ ] Exclude dashboard backgrounds, development panels, spinners and visible error screens from the source. Verify transparency during startup, reconnect, idle, hide and exit transitions.
-- [ ] Check cover loading and fallback, animated vinyl, elapsed and remaining time, progress, track changes, seeks, pause and resume, reduced motion and accent modes. Preserve the pause age through a seek, appearance change and OBS refresh. Test 5, 10 and 30 seconds and **Never**.
-- [ ] Update [visual test](../tests/visual.tsx) imports and built asset paths. Compare all 13 designs with the [existing visual baseline](../tests/overlay-themes.png) and verify live rendering in native OBS.
+- [x] Preserve `/overlay/{roomId}#{viewerToken}`. Read the viewer token in the browser and leave it in the fragment for refresh. Keep it out of query strings, server data and logs.
+- [x] Keep one active viewer socket per mounted source. Dispose of the previous connection and timers when the room or token changes. Clear playback on disconnect.
+- [x] Keep the 480 × 120 surface transparent from the first frame, including invalid or revoked links. Retain [Boxscast's transparent body](../src/index.css). The scaffold's opaque body background would cover the OBS scene.
+- [x] Exclude dashboard backgrounds, development panels, spinners and visible error screens from the source. Verify transparency during startup, reconnect, idle, hide and exit transitions.
+- [x] Check cover loading and fallback, animated vinyl, elapsed and remaining time, progress, track changes, seeks, pause and resume, reduced motion and accent modes. Preserve the pause age through a seek, appearance change and OBS refresh. Test 5, 10 and 30 seconds and **Never**.
+- [x] Update [visual test](../tests/visual.tsx) imports and built asset paths. Compare all 13 designs with the [existing visual baseline](../tests/overlay-themes.png) and verify live rendering in native OBS.
 
 | Family  | Designs                                     |
 | ------- | ------------------------------------------- |
@@ -330,7 +330,11 @@ Use one renderer for the dashboard preview and the browser source. Keep the over
 | Sticker | Berry Pop, Space Cat, Mixtape, Matcha       |
 | Pixel   | Pocket, Night Rail, Dungeon, Sunny Farm     |
 
-**Exit when** the same private OBS URL works before and after the migration, visual comparisons pass and the source continues playing after the dashboard closes.
+**Local result.** All 13 themes matched the original PNG byte for byte using both builds. [Native OBS](compatibility.md#desktop-coverage) reopened the same Browser Source after switching from V1 to Start and kept playing after the dashboard closed. The [viewer check](../tests/overlay.ts) also verified transparent output after URL revocation and refresh.
+
+#### Follow-up from [PR #29](https://github.com/mrboxs/boxscast-ext/pull/29)
+
+- [ ] In the [visual test](../tests/visual.tsx), make `--update` replace the [baseline PNG](../tests/overlay-themes.png) only after Start and V1 both render successfully and their screenshots match byte for byte. Keep the existing baseline intact if either render fails or the images differ.
 
 ### M9 — Separate CI and deployment
 

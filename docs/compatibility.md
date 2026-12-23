@@ -13,7 +13,7 @@ vp run test:bundle
 vp run test:visual
 ```
 
-The bundle test simulates Spicetify and WebSocket events. The visual test checks the static theme baseline. Neither exercises desktop playback.
+The bundle test simulates Spicetify and WebSocket events. The visual test compares all 13 themes with the same PNG baseline twice, using the built Start and V1 styles and fonts. Neither exercises desktop playback.
 
 ### Workspace commands
 
@@ -47,7 +47,7 @@ The [Start routes](../apps/web/src/routes/) use the same public paths as V1. The
 
 1. Set the [local key](#local-worker) and run `vp run dev:start`. Wait for both servers. Open `http://127.0.0.1:5173/` and use the same origin for the local extension. Set `VITE_BOXSCAST_LOCAL_PORT` before starting to override 5173. Only the native server needs the recovery key. The [Vite proxy](../apps/backend/vite.config.ts) forwards pages, assets and the `/__start_hmr` socket to the internal Start server.
 2. Stop development, run `vp run build` and then `vp run preview:start`. The [preview](../scripts/preview-start.ts) reads both Cloudflare builds into Miniflare and binds `WEBSITE` to `boxscast-web`. It uses disposable rooms, a random key and no external Worker registry. Rebuild before previewing changed code.
-3. In another terminal run `vp run test:start` against each mode. This [Chromium check](../tests/start.ts) covers server HTML, assets, hydration, theme storage, client navigation, reloads, history, license notices, transparent OBS output and a streamed POST to `/start/check`. Run `vpx tests/continuity.ts` for pairing, editor cookies and playback. Run the [dashboard checks](#dashboard-editing) before `vpx tests/rooms.ts`. The room suite exercises rate limits, so run it last.
+3. In another terminal run `vp run test:start` against each mode. This [Chromium check](../tests/start.ts) covers server HTML, assets, hydration, theme storage, client navigation, reloads, history, license notices, transparent OBS output and a streamed POST to `/start/check`. Run `vpx tests/continuity.ts` for pairing, editor cookies and playback. Run the [dashboard](#dashboard-editing) and [viewer](#obs-viewer) checks before `vpx tests/rooms.ts`. The room suite exercises rate limits, so run it last.
 
 The landing page and privacy policy render on the server. Open **Preview themes** to check the client-only sample at `/dashboard`. It needs no room. The Start and V1 entries share the [dashboard](../apps/web/src/features/dashboard/) and [appearance controls](../apps/web/src/features/appearance/). Open **Licenses** for plain text. In the compiled preview, follow the final URL and check for TanStack Start in the bundled notices. Development shows the build command instead.
 
@@ -105,6 +105,12 @@ Run `vpx tests/dashboard.ts` against the local V1 Worker, Start development serv
 
 The test also exercises clipboard failures and fallback, reset confirmation and cooldown, single-browser logout and revocation across browsers. It uses an in-memory clipboard and rotates only the disposable room’s OBS URL.
 
+### OBS viewer
+
+Run `vpx tests/overlay.ts` on the same loopback port as the V1 Worker, Start development server or two-Worker preview. The [viewer check](../tests/overlay.ts) uses Chromium with reduced motion and a disposable room. It blocks cover requests to test the fallback, checks a paused seek across reload, removes the token while connected, revokes the original link and opens its replacement. It compares invalid, revoked and idle frames with a transparent 480 × 120 frame.
+
+For a native comparison, save the Browser Source in a private OBS scene over a solid color. Use a persistent local room, recovery key and origin across the [Worker change](#browser-continuity-across-a-worker-change). Reopen the same scene without editing the source URL. Verify the background shows through the corners during playback and fills the entire scene when the viewer is idle.
+
 ### Browser continuity across a Worker change
 
 Start the [local Worker](#local-worker) and run `vpx tests/continuity.ts` in another terminal. The test uses `playwright-core` with an installed Chromium. Set `CHROMIUM` to the executable's absolute path if it is outside `/usr/bin/chromium`. It saves sample and paired dashboard screenshots under `dist/`.
@@ -131,6 +137,15 @@ Use the [V1 desktop acceptance checklist](boxscast-release.md#release-3--desktop
 - Refresh the old source after resetting its URL. It should stay blank.
 
 ## Desktop coverage
+
+**23 December 2026 · M8 · Linux (x86-64)**
+
+An isolated OBS Studio 33.0.3 profile with obs-browser 2.27.6 used a 480 × 120 Browser Source on a virtual X11 display. Browser hardware acceleration was disabled for software rendering. A simulated Spotify publisher sent playback to native Void in Miniflare. The room, key, port and OBS scene stayed the same across the switch from the compiled V1 site at `1e894fc` to the Start Worker.
+
+- OBS showed the same track and pause position on both sites. The solid background showed through the corners and covered the entire frame after the five-second hide delay.
+- The dashboard switched the live source between Classic, Sticker and Pixel. After closing the dashboard, **Never** kept the paused track visible past five seconds. Resuming, seeking and changing tracks updated the source. Disconnecting the publisher cleared it.
+
+This run used local Workers and a simulated publisher. It did not repeat the desktop Spotify setup below or test Cloudflare staging.
 
 **17 December 2026 · `f2d027e` · Omarchy Linux (x86-64)**
 

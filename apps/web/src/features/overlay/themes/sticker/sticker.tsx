@@ -1,4 +1,10 @@
-import { Jacket, Labels, Meter, RecordDisc, type Layout } from './Elements'
+import {
+	Jacket,
+	Labels,
+	Meter,
+	RecordDisc,
+	type Layout,
+} from '../../components/elements'
 
 const red = 'var(--deep,#922740)',
 	cherry = 'var(--strong,#ed365f)',

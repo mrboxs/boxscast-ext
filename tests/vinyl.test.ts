@@ -1,5 +1,8 @@
 import { expect, it } from 'vite-plus/test'
-import { initialVinyl, vinylState } from '../src/components/overlay/vinyl-state'
+import {
+	initialVinyl,
+	vinylState,
+} from '../apps/web/src/features/overlay/lib/vinyl-state'
 
 function setup() {
 	let state = initialVinyl

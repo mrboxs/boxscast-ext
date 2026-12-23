@@ -45,12 +45,14 @@ try {
 	}
 	let pairs = 0
 	let tickets = 0
+	let resets = 0
 	first.on('request', (request) => {
 		if (request.url() !== origin + api) return
 		const body: unknown = request.postDataJSON()
 		if (!body || typeof body !== 'object' || !('action' in body)) return
 		if (body.action === 'pair') pairs++
 		if (body.action === 'ticket') tickets++
+		if (body.action === 'reset') resets++
 	})
 
 	// Lose an in-flight edit before it reaches Void. All other frames use the real socket.
@@ -164,10 +166,13 @@ try {
 	const original = await copy()
 	assert(original === origin + '/overlay/' + room.id + '#' + room.viewerToken)
 	await dialog(first, 'Reset URL', false)
+	assert.equal(resets, 0)
 	await dialog(first, 'Reset URL', true)
 	await visible(first, 'OBS URL changed. Copy the new URL into OBS.')
+	assert.equal(resets, 1)
 	await dialog(first, 'Reset URL', true)
 	await visible(first, 'Wait a few seconds and try again.')
+	assert.equal(resets, 2)
 	assert((await copy()) !== original)
 	await dialog(first, 'Sign out all browsers', false)
 	await dialog(first, 'Sign out all browsers', true)

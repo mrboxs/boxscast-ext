@@ -1,4 +1,10 @@
-import { Jacket, Labels, Meter, RecordDisc, type Layout } from './Elements'
+import {
+	Jacket,
+	Labels,
+	Meter,
+	RecordDisc,
+	type Layout,
+} from '../../components/elements'
 
 const lcd = '#243c22',
 	night = '#151333',

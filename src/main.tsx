@@ -5,7 +5,7 @@ import '@/index.css'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Landing } from './Landing'
 import { LazyDashboard } from '../apps/web/src/features/dashboard/lazy-dashboard'
-import { OverlayPage } from './OverlayPage'
+import { LegacyViewer } from './LegacyViewer'
 import { startPairing } from '../apps/web/src/features/dashboard/dashboard-session'
 
 function legacyPage() {
@@ -14,7 +14,7 @@ function legacyPage() {
 		return <LazyDashboard pairing={startPairing()} />
 	}
 	if (pathname.startsWith('/overlay/')) {
-		return <OverlayPage id={pathname.slice('/overlay/'.length)} />
+		return <LegacyViewer />
 	}
 	return <Landing />
 }
