@@ -20,6 +20,20 @@ query BoxscastUsage(
 					cpuTimeUs
 				}
 			}
+			website: workersInvocationsAdaptive(
+				filter: {
+					scriptName: "boxscast-web"
+					datetime_geq: $start
+					datetime_lt: $end
+				}
+				limit: 1
+			) {
+				sum {
+					requests
+					errors
+					cpuTimeUs
+				}
+			}
 			durableObjectsInvocationsAdaptiveGroups(
 				filter: {
 					namespaceId: $namespace

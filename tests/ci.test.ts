@@ -167,20 +167,32 @@ it.each([
 	}
 )
 
+const activeVersion = crypto.randomUUID()
+
 function simulate(
 	app: 'web' | 'backend',
 	resources: Array<{ name: string; type: string }>,
-	cron = '*/15 * * * *',
-	attachment?: 'route' | 'domain'
+	{
+		cron = '*/15 * * * *',
+		attachment,
+		expectedVersion,
+	}: {
+		cron?: string
+		attachment?: 'route' | 'domain'
+		expectedVersion?: string
+	} = {}
 ) {
 	const backend = app === 'backend'
-	const id = crypto.randomUUID()
 	const responses = new Map<string, unknown>([
 		[
 			'deployments',
-			{ deployments: [{ versions: [{ version_id: id, percentage: 100 }] }] },
+			{
+				deployments: [
+					{ versions: [{ version_id: activeVersion, percentage: 100 }] },
+				],
+			},
 		],
-		[id, { resources: { bindings: resources } }],
+		[activeVersion, { resources: { bindings: resources } }],
 		['schedules', { schedules: backend ? [{ cron }] : [] }],
 		['subdomain', { enabled: backend, previews_enabled: backend }],
 	])
@@ -218,13 +230,28 @@ function simulate(
 		'node',
 		'live.ts',
 		app,
-		'before',
+		...(expectedVersion ? ['after', expectedVersion] : ['before']),
 	])
 	return import('../scripts/ci/live')
 }
 
 it('accepts the original room deployment', async () => {
 	await simulate('backend', bindings)
+})
+it('verifies the recorded backend version and V1 routing after recovery', async () => {
+	vi.stubEnv('BOXSCAST_WEBSITE', 'v1')
+	await simulate('backend', bindings, { expectedVersion: activeVersion })
+})
+it('rejects the wrong active website version even at 100% traffic', async () => {
+	await expect(
+		simulate('web', [], { expectedVersion: crypto.randomUUID() })
+	).rejects.toThrow('Unexpected active version')
+})
+it('never infers V1 recovery from an invalid routing choice', async () => {
+	vi.stubEnv('BOXSCAST_WEBSITE', 'invalid')
+	await expect(
+		simulate('backend', bindings, { expectedVersion: activeVersion })
+	).rejects.toThrow('Set the expected backend routing')
 })
 it('blocks deployment without the original room namespace', async () => {
 	await expect(
@@ -240,7 +267,9 @@ it('blocks deployment without the recovery binding', async () => {
 	)
 })
 it('rejects a different cleanup schedule', async () => {
-	await expect(simulate('backend', bindings, '0 0 * * *')).rejects.toThrow()
+	await expect(
+		simulate('backend', bindings, { cron: '0 0 * * *' })
+	).rejects.toThrow()
 })
 it('blocks a website with a recovery secret', async () => {
 	await expect(simulate('web', bindings.slice(0, 1))).rejects.toThrow(
@@ -250,7 +279,7 @@ it('blocks a website with a recovery secret', async () => {
 it.each(['route', 'domain'] as const)(
 	'rejects a private Worker with a public %s',
 	async (attachment) => {
-		await expect(simulate('web', [], undefined, attachment)).rejects.toThrow(
+		await expect(simulate('web', [], { attachment })).rejects.toThrow(
 			'Unexpected public website ' + attachment
 		)
 	}

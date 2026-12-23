@@ -93,8 +93,29 @@ The staging and preview backends had independent recovery keys, SQLite room name
 
 1. Run [Deploy website](../.github/workflows/deploy-web.yml) on `main`. The default stops after staging. A private Worker can activate without a readiness request. The job therefore checks the website through the staging backend, including HTML, JavaScript, CSS, the reserved API path, a streamed POST with its original URL, and the revision manifest.
 2. For a release, enable `promote`. The same run must pass staging before the production job. Verify the staging origin and record the last working version and commit before approving. The workflow rebuilds the same commit in the production workspace. Once Start is public, it retains one generation of fingerprinted assets, validating their SHA-256 digests before copying. Void rebuilds at deploy time. The web job never deploys the backend.
-3. Confirm the new revision through the preview backend and verify the current public routing at `https://boxscast-ext.isntboxs.workers.dev`. Before cutover this public check expects V1. The original Worker serves SPA HTML for unknown GETs. The website job checks that a POST to the missing API route returns a non-HTML 404 while production is still on V1. Both backend routing modes and the Start website checks require a non-HTML 404 for GET. After cutover it expects the deployed Start revision. A failed smoke check after activation requires recovery.
-4. To roll back, revert the website change on `main` and repeat the website workflow. This preserves the departing build's assets for open tabs. For urgent recovery use the recorded previous Worker version following [Void rollback guidance](https://void.cloud/integrations/cloudflare#readiness-and-rollback). A version rollback may drop newer URLs. Retest the original OBS link, dashboard and session. Leave the extension and room namespace in place.
+3. Confirm the new revision through the preview backend and verify the current public routing at `https://boxscast-ext.isntboxs.workers.dev`. Before cutover this public check expects V1. The original Worker serves SPA HTML for unknown GETs. The website job checks that a POST to the missing API route returns a non-HTML 404 while production is still on V1. Both backend routing modes and the Start website checks require a non-HTML 404 for GET. After cutover it expects the deployed Start revision. If verification fails after activation, pause and [check the live revision](#recheck-a-deployment-without-publishing-again).
+4. To roll back, revert the website change on `main` and repeat the website workflow. This preserves the departing build's assets for open tabs. For urgent recovery, follow the [rollback decisions](#rollback-decisions).
+
+### Recheck a deployment without publishing again
+
+The [smoke check](../scripts/ci/smoke.ts) repeats the full probe when an otherwise healthy binding returns a valid manifest with a different SHA. It logs both revisions and waits 3, 6, 9, 12, then four times 15 seconds (90 seconds of sleep plus request time). Other remote failures still have five attempts, three seconds apart. Local failures stop immediately. Only a successful check emits a revision to GitHub Actions.
+
+If the SHA still differs, pause promotion. Verify the active Worker version, its traffic percentage and the backend's `WEBSITE` target. Rerunning the deploy job uploads another version. Instead, set `WEB_SHA` to the **full 40-character website commit** from the release record and run only the applicable probe from a clean shell at the repository root. These checks use public test endpoints and require no Cloudflare token.
+
+```sh
+# Staging binding
+BOXSCAST_WEB_STAGE=staging GITHUB_SHA="$WEB_SHA" vpx scripts/ci/smoke.ts staging
+# Isolated preview binding to the private production website
+BOXSCAST_WEB_STAGE=production GITHUB_SHA="$WEB_SHA" vpx scripts/ci/smoke.ts preview
+# Public Start after a backend switch, using the revision verified on preview
+BOXSCAST_WEBSITE=start WEB_REVISION="$WEB_SHA" vpx scripts/ci/smoke.ts public
+# Relocated backend serving V1
+BOXSCAST_WEBSITE=v1 vpx scripts/ci/smoke.ts public
+# Original V1 Worker with the legacy missing-API POST check
+BOXSCAST_WEB_STAGE=production BOXSCAST_WEBSITE=v1 vpx scripts/ci/smoke.ts public
+```
+
+Keep `BOXSCAST_WEB_STAGE` unset for backend probes. A successful manual check helps diagnose propagation. The production job still requires a passing staging job.
 
 ## Backend release and routing
 
@@ -106,7 +127,50 @@ The [build check](../scripts/ci/worker.ts) verifies the SQLite export, `void-ws-
 
 ## After cutover
 
-Recheck a dedicated room through the public origin. Monitor errors, reconnects, missing assets, scheduled cleanup and usage for [the first 24 hours](tanstack-start-migration.md#rollout). Keep V1 and its assets available during that window. If the website is unhealthy, restore the last working website version or select `v1` in the backend workflow. If routing or native room behavior regresses, restore the known-good compatible backend. Recheck session continuity after either recovery.
+Recheck a dedicated room through the public origin. Follow [rollout monitoring](cloudflare-cost.md#rollout-monitoring) for at least 24 hours. Keep V1 and its assets available. Record UTC times, versions, routing, symptoms and verification results privately.
+
+## Rollback decisions
+
+Pause concurrent releases while diagnosing a failure. Before a public switch, a failed preview, split deployment or unexpected binding, migration or namespace blocks promotion. Leave V1 serving traffic. After a switch, use the smallest recovery that restores the affected path.
+
+| Signal                                                                                                             | Action                                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Healthy site with a stale SHA only                                                                                 | [Recheck propagation](#recheck-a-deployment-without-publishing-again). Hold further changes until the binding and revision agree.                                                             |
+| Isolated 4xx, disconnect or traffic spike                                                                          | Compare with V1 at similar volume. Check the existing room and investigate repeated failures, rising 5xx, Worker or Durable Object errors, or missed cleanup.                                 |
+| Broken assets or hydration, failed dashboard saves, lost bookmark session, blank or opaque OBS with valid playback | On a confirmed public regression, restore the last working website immediately. If there is no verified Start predecessor, restore V1 through [Deploy backend](#backend-release-and-routing). |
+| Website unreachable, or rollback build cannot retrieve the live assets                                             | Restore the recorded compatible V1 backend version directly if workflow recovery cannot run.                                                                                                  |
+| API, room upgrades, playback or reconnects fail on the native backend                                              | Restore the last compatible backend and its matching assets. Stop if resource identity or migration history differs and reconcile before changing versions.                                   |
+
+Do not wait for the 24-hour report to recover a broken session or public outage. Keep the distributed extension, room storage, recovery key and viewer URLs intact.
+
+### Emergency recovery without GitHub Actions
+
+1. Use independent Cloudflare operator access and the private release record. In **Workers & Pages → the affected Worker → Deployments**, verify the account, active version and the exact known-good **Worker Version ID**. Check that its assets and routing match the record. For the backend, verify the same SQLite namespace, `void-ws-v1` history, recovery binding and rate limits. Stop if [Cloudflare rollback restrictions](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/) apply. Never force an atomic migration or recreate resources.
+2. Choose **Rollback** on that version in Cloudflare, or use one of the [Void rollback commands](https://void.cloud/integrations/cloudflare#readiness-and-rollback) below from a trusted checkout with the frozen dependencies and the intended Cloudflare account selected. Run only the command for the affected Worker. Supply its recorded full version ID. A version rollback sends it all traffic and can drop newer asset URLs.
+
+   For the private website (`boxscast-web`) use the verified website version.
+
+   ```sh
+   (cd apps/web && BOXSCAST_WEB_STAGE=production vpx void project rollback "${WEB_VERSION_ID:?}" --platform cloudflare)
+   ```
+
+   For native routing or room recovery (`boxscast-ext`) use the compatible backend version.
+
+   ```sh
+   (cd apps/backend && vpx void project rollback "${BACKEND_VERSION_ID:?}" --platform cloudflare)
+   ```
+
+3. Check routes, custom domains and the 15-minute backend schedule explicitly. Void can retain current triggers if a version lacks a complete trigger snapshot. Verify that the website remains private. Run the [live checks](../scripts/ci/live.ts) from the root with the matching operator credentials, `CLOUDFLARE_ACCOUNT_ID` and the verified `ROOMS_NAMESPACE_ID`. Keep tokens out of shell history and the release record.
+
+   Set `BOXSCAST_WEBSITE` to the restored routing choice (`v1` or `start`). Use the target version ID for the restored Worker and the previously active ID for the untouched Worker. Each check requires the specified version to serve 100% of traffic.
+
+   ```sh
+   BOXSCAST_WEB_STAGE=production vpx scripts/ci/live.ts web after "${WEB_VERSION_ID:?}"
+   BOXSCAST_WEBSITE="${BOXSCAST_WEBSITE:?}" vpx scripts/ci/live.ts backend after "${BACKEND_VERSION_ID:?}"
+   ```
+
+4. Run the matching [smoke checks](#recheck-a-deployment-without-publishing-again). Verify Start through preview when restoring the web Worker. Recheck the public site, already-open tabs, the original editor cookie, a new save and playback after refreshing the unchanged OBS source. Confirm cleanup runs again.
+5. Once GitHub is available, reconcile `BOXSCAST_WEBSITE` in `backend-production` and `web-production` with verified live routing. Reconcile the release commit on `main` before resuming deployments. Record the recovery result. Start a fresh 24-hour observation period after the next successful switch.
 
 ## Extension distribution
 

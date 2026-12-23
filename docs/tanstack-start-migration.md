@@ -396,6 +396,15 @@ Keep public routing on `v1` throughout M11. Use dedicated test rooms and record 
 
 **M11 passed on 24 December 2026.** [Signed-in Spotify and Spicetify](compatibility.md#desktop-coverage) drove native OBS on loopback. The separate [seven-step Cloudflare rehearsal](deployment.md#staging-rehearsal) used a simulated publisher and preserved the editor cookie, saved appearance and OBS URL through the website upgrade and both recovery paths. The [GitHub Actions run](deployment.md#github-actions-staging-verification) then verified `21a7a2c` through the staging binding. Backend deployment access moved to the protected environment. Public routing stayed on V1.
 
+#### M11 follow-up before production
+
+- [x] Separate backend and private website metrics in [BoxscastUsage](../scripts/usage.graphql). Test the [offline comparison](cloudflare-cost.md#rollout-monitoring) with synthetic responses, including missing samples and partial results.
+- [x] Reproduce the [stale staging revision](deployment.md#github-actions-staging-verification) in [automated tests](../tests/rollout.test.ts). Bound the wait for propagation, reject persistent mismatches and document [verification without another upload](deployment.md#recheck-a-deployment-without-publishing-again).
+- [x] Document [rollback criteria](deployment.md#rollback-decisions) and [recovery without GitHub Actions](deployment.md#emergency-recovery-without-github-actions) for each production Worker.
+- [ ] Review the follow-up through `dev` and `main` and confirm Check passes on the release commit. Keep public routing on V1.
+
+Production snapshots, the live comparison and any change to public routing belong to M12.
+
 ### M12 — Switch production to Start and monitor the rollout
 
 - [ ] After M11 passes, record the known-good production Worker versions, matching assets and routing choice privately. Verify the live `RoomsIdWs` namespace, SQLite migration history, recovery key binding, rate limits and 15-minute cleanup schedule against the [baseline](m0-compatibility-baseline.md).

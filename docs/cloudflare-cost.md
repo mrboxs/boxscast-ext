@@ -27,9 +27,18 @@ Run `vpx tests/rooms.ts` on the local development server. Limits and idle timeou
 
 ## Rollout monitoring
 
-Run [BoxscastUsage](../scripts/usage.graphql) in the [Cloudflare GraphQL Analytics API](https://developers.cloudflare.com/analytics/graphql-api/) with Analytics Read access. Use the account from `void.lock.json`, the live `boxscast-ext_RoomsIdWs` namespace ID and UTC timestamps `start` (inclusive) and `end` (exclusive) covering 24 hours. Keep analytics access separate from the GitHub deploy token.
+Use [BoxscastUsage](../scripts/usage.graphql) with [Cloudflare GraphQL Analytics](https://developers.cloudflare.com/analytics/graphql-api/tutorials/querying-workers-metrics/) and a separate Analytics Read token. Set `account` from the [backend lockfile](../apps/backend/void.lock.json) and `namespace` to the live `boxscast-ext_RoomsIdWs` ID. Use UTC `start` (inclusive) and `end` (exclusive). Keep the token out of GitHub deployments.
 
-- Check [Worker metrics](https://developers.cloudflare.com/workers/observability/metrics-and-analytics/) after deployment. Investigate errors and unexpected increases in requests or CPU time. Confirm scheduled invocations continue every 15 minutes.
+For the production comparison, export two complete JSON responses for the same account and namespace. Use the last full 24 hours on V1 and the first uninterrupted 24 hours on Start. Record the exact windows, active Worker versions and routing alongside the exports outside the checkout. Run the [offline comparison](../scripts/ci/usage.ts) from the repository root.
+
+```sh
+vpx scripts/ci/usage.ts /private/path/v1.json /private/path/start.json
+```
+
+The report shows requests, errors and CPU in microseconds for `boxscast-ext` and `boxscast-web` separately. Change is Start minus V1. An empty series prints `no sample` and has no delta. The web Worker can receive preview probes even while V1 is public. A forwarded request can involve both Workers, so use the backend for public traffic volume and reconcile billing separately. The script rejects [GraphQL errors](https://developers.cloudflare.com/analytics/graphql-api/errors/) even on HTTP 200. Verify the time windows and review the Durable Object sections of both exports manually.
+
+- Check [Worker metrics](https://developers.cloudflare.com/workers/observability/metrics-and-analytics/) for both scripts as soon as traffic changes. Review HTTP 4xx and 5xx responses, failed asset requests, pairing, editor sessions and WebSocket reconnects separately from invocation errors. Repeat the room checks on any anomaly. Follow the [rollback criteria](deployment.md#rollback-decisions) immediately if continuity breaks.
+- Compare CPU and errors per request at similar traffic volumes. Confirm the backend cleanup runs every 15 minutes. Investigate missed runs against the scheduled invocation history.
 - Review [Durable Object metrics](https://developers.cloudflare.com/durable-objects/observability/metrics-and-analytics/) by invocation type and status. Investigate CPU, memory and internal failures immediately. Separate client disconnects from exceptions. Track rows read and written, storage, duration and inbound messages. An empty series means no sample was returned.
 - Sum requests across statuses for each type. For the forecast, count each HTTP upgrade and RPC once and divide the raw `hibernation` message count by 20. The [20:1 billing ratio](https://developers.cloudflare.com/durable-objects/platform/pricing/#compute-billing) applies only to incoming WebSocket messages. Do not add the periodic message count again.
 - Cloudflare reports [WebSocket connection metrics](https://developers.cloudflare.com/durable-objects/observability/metrics-and-analytics/#websocket-metrics) only after the socket closes. The first day's estimate can omit upgrades for OBS sources that stay connected. Reconcile the estimate with Cloudflare's billable usage for the same period, accounting for other projects on the account.
