@@ -9,8 +9,8 @@ import {
 	AlertDialogFooter,
 	AlertDialogCancel,
 	AlertDialogAction,
-} from './ui/alert-dialog'
-import { Button } from './ui/button'
+} from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
 
 export function ConfirmAction({
 	trigger,

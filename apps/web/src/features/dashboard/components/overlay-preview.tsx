@@ -10,17 +10,27 @@ import {
 	IconPlayerPlay,
 	IconPlayerPause,
 } from '@tabler/icons-react'
-import { illustrated, type Appearance } from '@boxscast/shared/appearance'
+import type { Appearance } from '@boxscast/shared/appearance'
 import { positionAt } from '@boxscast/shared/playback'
-import { Button } from './ui/button'
+import { Button } from '@/components/ui/button'
 import type { Track } from '@boxscast/shared/protocol'
-import { NowPlaying } from './overlay/NowPlaying'
-import type { Artwork } from './overlay/use-cover'
-import { Badge } from './ui/badge'
-import { Card, CardHeader, CardTitle, CardAction, CardContent } from './ui/card'
+import { NowPlaying } from '@/components/overlay/NowPlaying'
+import type { Artwork } from '@/components/overlay/use-cover'
+import { Badge } from '@/components/ui/badge'
+import {
+	Card,
+	CardHeader,
+	CardTitle,
+	CardAction,
+	CardContent,
+} from '@/components/ui/card'
 
-import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group'
-import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import {
+	Tooltip,
+	TooltipTrigger,
+	TooltipContent,
+} from '@/components/ui/tooltip'
 
 const backgrounds = [
 	{ name: 'Landscape', icon: IconPhoto },
@@ -133,18 +143,13 @@ export function OverlayPreview({
 			<CardContent className="flex flex-1 flex-col gap-3">
 				<div
 					data-background={background}
-					className="preview-stage relative isolate grid min-h-40 flex-1 place-items-center overflow-hidden rounded-lg p-3 has-[.illustrated]:min-h-52 sm:min-h-52 sm:p-6 lg:min-h-72"
+					className="preview-stage relative isolate grid min-h-40 flex-1 place-items-center overflow-hidden rounded-lg p-3 has-[.illustrated]:min-h-52 has-[button]:min-h-52 sm:min-h-52 sm:p-6 lg:min-h-72"
 				>
 					<div className="relative aspect-[4/1] w-full max-w-[480px] min-w-0 [container-type:inline-size]">
-						{!track && illustrated(appearance.theme) ? (
-							<Sample appearance={appearance} cover={cover} />
+						{track ? (
+							<NowPlaying cover={cover} appearance={appearance} track={track} />
 						) : (
-							<NowPlaying
-								cover={cover}
-								appearance={appearance}
-								track={track ?? sample}
-								sample={!track}
-							/>
+							<Sample appearance={appearance} cover={cover} />
 						)}
 					</div>
 				</div>

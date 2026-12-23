@@ -1,6 +1,6 @@
 # Boxscast migration to TanStack Start
 
-**Status — 23 December 2026.** The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands), [M2 shared contracts](compatibility.md#shared-contracts), [M3 extension isolation](compatibility.md#spicetify-extension) and [M4 backend isolation](compatibility.md#native-void-backend) are complete. The M5 two-Worker proof and [M6 website routes](compatibility.md#tanstack-start-integration-check) passed locally. Independent Cloudflare staging verification is still pending. Production remains on V1. M7–M10 remain planned.
+**Status — 23 December 2026.** The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands), [M2 shared contracts](compatibility.md#shared-contracts), [M3 extension isolation](compatibility.md#spicetify-extension) and [M4 backend isolation](compatibility.md#native-void-backend) are complete. The M5 two-Worker proof, [M6 website routes](compatibility.md#tanstack-start-integration-check) and [M7 dashboard](compatibility.md#dashboard-editing) passed locally. Independent Cloudflare staging verification is still pending. Production remains on V1. M8–M10 remain planned.
 
 Move every website route to TanStack Start in a Bun workspace managed with Vite+. Keep the [V1 room service](boxscast-v1.md), installed Spicetify extensions, paired browsers and OBS sources working throughout the migration. A user with a valid session and an existing OBS URL should be able to refresh both after deployment and keep streaming.
 
@@ -269,7 +269,7 @@ The [local upgrade checks](compatibility.md#native-void-backend) reopened a room
 
 ### M6 — Move website routing and public pages
 
-The [Start file routes](../apps/web/src/routes/) use [selective SSR](https://tanstack.com/start/latest/docs/framework/react/guide/selective-ssr) for browser-dependent features. The [V1 entry](../src/main.tsx) retains its own dispatch for the unbound Worker. The two sites share the [landing page](../src/Landing.tsx), [dashboard](../src/Dashboard.tsx) and [viewer](../src/OverlayPage.tsx) until the feature migrations.
+The [Start file routes](../apps/web/src/routes/) use [selective SSR](https://tanstack.com/start/latest/docs/framework/react/guide/selective-ssr) for browser-dependent features. The [V1 entry](../src/main.tsx) retains its own dispatch for the unbound Worker. The two sites share the [landing page](../src/Landing.tsx), [dashboard](../apps/web/src/features/dashboard/dashboard-page.tsx) and [viewer](../src/OverlayPage.tsx) during the migration.
 
 | Public path      | Target under `apps/web/src/routes/` | Rendering and expected behavior                                             |
 | ---------------- | ----------------------------------- | --------------------------------------------------------------------------- |
@@ -289,23 +289,29 @@ The [Start file routes](../apps/web/src/routes/) use [selective SSR](https://tan
 
 ### M7 — Migrate the dashboard
 
-Move the existing [dashboard](../src/Dashboard.tsx) first. After confirming equivalent behavior, separate the header, connection status, overlay preview, OBS URL actions and session controls. Keep browser session and socket hooks under `features/dashboard` alongside the page, session logic, sync logic and CSS. Keep theme selection, accents and display controls under `features/appearance`.
+The [dashboard page](../apps/web/src/features/dashboard/dashboard-page.tsx) and [appearance controls](../apps/web/src/features/appearance/) now live in the web workspace. Both Start and V1 render the same editor. The [session hook](../apps/web/src/features/dashboard/hooks/use-dashboard-session.ts) starts pairing when the room route mounts. A failed [editor import](../apps/web/src/features/dashboard/lazy-dashboard.tsx) leaves that exchange running. The [connection hook](../apps/web/src/features/dashboard/hooks/use-dashboard-connection.ts) owns the socket, sync state and cleanup.
 
 #### Sample and pairing
 
-- [ ] Open `/dashboard` with sample playback and editable appearance. No room, pairing request or server save should occur.
-- [ ] Preserve `/dashboard/{roomId}#{grant}`. Read the fragment in the browser, remove it from history while preserving router state, then submit the grant exactly once. Obtain the editor cookie, request a fresh single-use ticket, connect the editor WebSocket and apply the initial snapshot.
-- [ ] Test preloading, StrictMode, retries, reloads, back/forward navigation and switching rooms. Neither a preload nor a repeated render may consume a grant. Keep credentials out of SSR output, loader caches, logs, analytics and development panels.
-- [ ] Preserve the room-scoped HttpOnly cookie, SameSite policy and expiry. Confirm an existing bookmark works without a new grant. Exercise expired grants, invalid sessions and temporary failures separately.
+- [x] Open `/dashboard` with sample playback and editable appearance. No room, pairing request or server save should occur.
+- [x] Preserve `/dashboard/{roomId}#{grant}`. Read the fragment in the browser, remove it from history while preserving router state, then submit the grant exactly once. Obtain the editor cookie, request a fresh single-use ticket, connect the editor WebSocket and apply the initial snapshot.
+- [x] Test preloading, StrictMode, retries, reloads, back/forward navigation and switching rooms. Neither a preload nor a repeated render may consume a grant. Keep credentials out of SSR output, loader caches, logs, analytics and development panels.
+- [x] Preserve the room-scoped HttpOnly cookie, SameSite policy and expiry. Confirm an existing bookmark works without a new grant. Exercise expired grants, invalid sessions and temporary failures separately.
 
 #### Editing and session actions
 
-- [ ] Preserve [autosave](../src/dashboard-sync.ts) with a 150 ms debounce, one pending write, a 15-second timeout and a matching request ID for acknowledgements. Retain base revisions and both manual conflict choices.
-- [ ] Test edits from two tabs and a network interruption during a save. Read a fresh snapshot before retrying. Verify edits while Spotify is closed and the editor remains connected to the backend.
-- [ ] Test Copy OBS URL, clipboard fallback, confirmed reset, cooldown, session expiry, logout, sign out all browsers and editor reconnect. Verify a revoked session cannot continue editing.
-- [ ] Verify loading, error and saved states and clean up old sockets, timers and pending work when switching rooms or leaving the page.
+- [x] Preserve [autosave](../apps/web/src/features/dashboard/dashboard-sync.ts) with a 150 ms debounce, one pending write, a 15-second timeout and a matching request ID for acknowledgements. Retain base revisions and both manual conflict choices.
+- [x] Test edits from two tabs and a network interruption during a save. Read a fresh snapshot before retrying. Verify edits while Spotify is closed and the editor remains connected to the backend.
+- [x] Test Copy OBS URL, clipboard fallback, confirmed reset, cooldown, session expiry, logout, sign out all browsers and editor reconnect. Verify a revoked session cannot continue editing.
+- [x] Verify loading, error and saved states and clean up old sockets, timers and pending work when switching rooms or leaving the page.
 
-**Exit when** a V1 publisher can pair, edit, reconnect, copy and reset URLs with the new dashboard. A previously paired browser must retain its valid session and saved appearance.
+**Local result.** The [continuity check](../tests/continuity.ts) reopened a V1 bookmark on Start with the original cookie, saved theme and OBS URL. The [dashboard checks](../tests/dashboard.ts) exercised interrupted saves, both conflict choices, URL rotation and session revocation. An unchanged pre-migration extension bundle paired and published playback through native Void with a simulated Spicetify player. Native desktop verification remains part of the release checks.
+
+#### Follow-ups from [PR #28](https://github.com/mrboxs/boxscast-ext/pull/28)
+
+- [ ] In the [sample playback check](../tests/start.ts), verify that selecting Sticker switches the preview to Berry Pop while paused and that Berry Pop resumes playing.
+- [ ] In the [dashboard check](../tests/dashboard.ts), count OBS URL reset requests. Cancel should send none. Each of the two confirmed attempts should send one, including the attempt during cooldown.
+- [ ] During M8, move the `sample` override from [NowPlaying](../src/components/overlay/NowPlaying.tsx) into the [visual test fixture](../tests/visual.tsx). Set the fixture track’s playback state, pin its position for repeatable comparisons and remove the unused prop.
 
 ### M8 — Migrate the OBS viewer
 

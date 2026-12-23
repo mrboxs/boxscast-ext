@@ -89,7 +89,7 @@
 		box-shadow: inset 0 0 0 1px #fff9;
 	}
 	.preview-stage[data-background='Landscape'] {
-		background: center / cover url('./components/dusk.svg');
+		background: center / cover url('./dusk.svg');
 	}
 	.preview-stage[data-background='Transparency grid'] {
 		background: repeating-conic-gradient(#73737e 0 25%, #62626c 0 50%) 0 0 /

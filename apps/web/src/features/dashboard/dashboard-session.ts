@@ -3,13 +3,15 @@ export function post(
 	command:
 		| { action: 'pair'; grant: string }
 		| { action: 'reset'; confirm: true }
-		| { action: 'ticket' | 'copy' | 'logout' | 'revokeAll' }
+		| { action: 'ticket' | 'copy' | 'logout' | 'revokeAll' },
+	signal?: AbortSignal
 ) {
 	return fetch('/api/editor/' + id, {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify(command),
 		cache: 'no-store',
+		signal,
 	})
 }
 
@@ -32,4 +34,22 @@ export function startPairing(
 					: ('failed' as const),
 		() => 'failed' as const
 	)
+}
+
+export type Pairing = ReturnType<typeof startPairing>
+
+export async function ticket(id: string, signal: AbortSignal) {
+	const response = await post(id, { action: 'ticket' }, signal)
+	if (response.status === 401) return null
+	if (!response.ok) throw new Error('Ticket unavailable')
+	const data: unknown = await response.json()
+	if (
+		data &&
+		typeof data === 'object' &&
+		'ticket' in data &&
+		typeof data.ticket === 'string'
+	) {
+		return data.ticket
+	}
+	return null
 }

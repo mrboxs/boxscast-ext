@@ -15,6 +15,7 @@ export default defineConfig({
 			allow: [
 				resolve(website.root, 'index.html'),
 				resolve(repoRoot, 'src'),
+				resolve(repoRoot, 'apps/web/src/features'),
 				resolve(repoRoot, 'packages/shared/src'),
 				resolve(repoRoot, 'brand'),
 				resolve(repoRoot, 'node_modules'),
