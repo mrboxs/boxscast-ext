@@ -1,14 +1,13 @@
 import { useSyncExternalStore, type CSSProperties } from 'react'
-import { illustrated, type Appearance } from '@boxscast/shared/appearance'
-import type { Artwork } from './use-cover'
-import { Illustrated } from './Illustrated'
+import type { Appearance } from '@boxscast/shared/appearance'
+import type { Artwork } from '../../hooks/use-cover'
 import type { Track } from '@boxscast/shared/protocol'
-import { usePosition } from './use-position'
+import { usePosition } from '../../hooks/use-position'
 import type { MotionValue } from 'motion/react'
-import { SlidingNumber } from '../ui/sliding-number'
-import { Vinyl } from './Vinyl'
-import { useVinyl } from './use-vinyl'
-import { Marquee } from './Marquee'
+import { SlidingNumber } from '@/components/ui/sliding-number'
+import { Vinyl } from '../../components/vinyl'
+import { useVinyl } from '../../hooks/use-vinyl'
+import { Marquee } from '../../components/marquee'
 
 const preference =
 	typeof window !== 'undefined'
@@ -72,43 +71,23 @@ function Timeline({ track, reduced }: { track: Track; reduced: boolean }) {
 	)
 }
 
-type Props = {
-	track: Track
-	appearance: Appearance
-	rotation?: MotionValue<number>
-	sample?: boolean
-	cover?: Artwork
-}
-
-export function NowPlaying(props: Props) {
-	const { theme } = props.appearance
-	if (illustrated(theme)) {
-		return (
-			<Illustrated
-				theme={theme}
-				track={props.track}
-				appearance={props.appearance}
-				cover={props.cover}
-				playing={props.track.playing || !!props.sample}
-			/>
-		)
-	}
-	return <Classic {...props} />
-}
-
-function Classic({
+export function Classic({
 	track,
 	appearance: settings,
 	rotation,
-	sample = false,
 	cover,
-}: Props) {
+}: {
+	track: Track
+	appearance: Appearance
+	rotation?: MotionValue<number>
+	cover?: Artwork
+}) {
 	const reduced = useSyncExternalStore(
 		subscribeMotion,
 		() => preference?.matches ?? false,
 		() => false
 	)
-	const playing = track.playing || sample
+	const { playing } = track
 	const record = useVinyl(track.artworkId, playing && !!settings.vinyl, cover)
 	return (
 		<section

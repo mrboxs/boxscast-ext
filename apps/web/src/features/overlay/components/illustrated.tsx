@@ -5,25 +5,24 @@ import {
 	type IllustratedTheme,
 } from '@boxscast/shared/appearance'
 import type { Track } from '@boxscast/shared/protocol'
-import { accentColors } from './accents'
-import type { Artwork } from './use-cover'
-import { Sticker } from './Sticker'
-import { Pixel } from './Pixel'
+import { accentColors } from '../lib/accents'
+import type { Artwork } from '../hooks/use-cover'
+import { Sticker } from '../themes/sticker/sticker'
+import { Pixel } from '../themes/pixel/pixel'
 
 export function Illustrated({
 	track,
 	theme,
 	appearance,
 	cover,
-	playing,
 }: {
 	track: Track
 	theme: IllustratedTheme
 	appearance: Appearance
 	cover?: Artwork
-	playing: boolean
 }) {
 	const id = useId()
+	const { playing } = track
 	const sticker = stickers.some((t) => t === theme)
 	const { accent, artwork, vinyl, progress } = appearance
 	const custom =

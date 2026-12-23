@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vite-plus/test'
 import { defaults, stickers, pixels } from '@boxscast/shared/appearance'
-import { NowPlaying } from '../src/components/overlay/NowPlaying'
+import { NowPlaying } from '../apps/web/src/features/overlay/components/now-playing'
 
 const track = {
 	id: 'spotify:track:test',

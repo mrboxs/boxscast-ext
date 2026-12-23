@@ -14,8 +14,8 @@ import type { Appearance } from '@boxscast/shared/appearance'
 import { positionAt } from '@boxscast/shared/playback'
 import { Button } from '@/components/ui/button'
 import type { Track } from '@boxscast/shared/protocol'
-import { NowPlaying } from '@/components/overlay/NowPlaying'
-import type { Artwork } from '@/components/overlay/use-cover'
+import { NowPlaying } from '../../overlay/components/now-playing'
+import type { Artwork } from '../../overlay/hooks/use-cover'
 import { Badge } from '@/components/ui/badge'
 import {
 	Card,

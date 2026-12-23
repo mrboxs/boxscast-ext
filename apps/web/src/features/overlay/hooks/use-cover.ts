@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { sampleCover, channels } from './palette'
+import { sampleCover, channels } from '../lib/palette'
 
 const fallback = '/record-cover.svg'
 

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useReducer } from 'react'
-import { initialVinyl, vinylState, type Cover } from './vinyl-state'
+import { initialVinyl, vinylState, type Cover } from '../lib/vinyl-state'
 import { coverUrl } from './use-cover'
 
 export function useVinyl(

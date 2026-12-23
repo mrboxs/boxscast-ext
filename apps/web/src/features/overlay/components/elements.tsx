@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import type { IllustratedTheme } from '@boxscast/shared/appearance'
 import type { Track } from '@boxscast/shared/protocol'
-import { usePosition } from './use-position'
-import type { Artwork } from './use-cover'
-import { Marquee } from './Marquee'
+import { usePosition } from '../hooks/use-position'
+import type { Artwork } from '../hooks/use-cover'
+import { Marquee } from './marquee'
 
 export type Layout = {
 	id: string
