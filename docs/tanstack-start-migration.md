@@ -332,6 +332,10 @@ The [Start route](../apps/web/src/routes/overlay/%24id.tsx) and [V1 entry](../sr
 
 **Local result.** All 13 themes matched the original PNG byte for byte using both builds. [Native OBS](compatibility.md#desktop-coverage) reopened the same Browser Source after switching from V1 to Start and kept playing after the dashboard closed. The [viewer check](../tests/overlay.ts) also verified transparent output after URL revocation and refresh.
 
+#### Follow-up from [PR #29](https://github.com/mrboxs/boxscast-ext/pull/29)
+
+- [ ] In the [visual test](../tests/visual.tsx), make `--update` replace the [baseline PNG](../tests/overlay-themes.png) only after Start and V1 both render successfully and their screenshots match byte for byte. Keep the existing baseline intact if either render fails or the images differ.
+
 ### M9 — Separate CI and deployment
 
 - [ ] Plan repository validation in `check.yml` and separate `deploy-web.yml` and `deploy-backend.yml` workflows. Review the [current automatic main deployment](../.github/workflows/void-deploy.yml) before merging any structural work.
