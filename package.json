@@ -28,6 +28,7 @@
 		"test:bundle": "vpx tests/bundle.ts",
 		"test:local": "vpx tests/bundle.ts --local && vpx tests/rooms.ts",
 		"test:start": "vpx tests/start.ts",
+		"test:upgrade": "vpx tests/upgrade.ts",
 		"test:visual": "vpx tests/visual.tsx",
 		"test:workers": "vpx scripts/preview-start.ts --check",
 		"typecheck": "vp run codegen && tsc -b"

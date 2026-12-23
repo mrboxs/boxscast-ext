@@ -1,8 +1,9 @@
 /// <reference types="node" />
 // Run against loopback with vpx tests/continuity.ts [--restart].
 import assert from 'node:assert/strict'
-import { chromium, type BrowserContext, type Page } from 'playwright-core'
+import { chromium, type BrowserContext } from 'playwright-core'
 import { z } from 'zod'
+import { copyUrl } from './editor-client'
 import { localServer } from '../scripts/local-origin'
 import { roomClient, spotifyOrigin, waitForRestart } from './room-client'
 
@@ -29,18 +30,6 @@ async function checkSample(context: BrowserContext) {
 	await sample.screenshot({ ...snapshot, path: 'dist/dashboard-sample.png' })
 	assert.equal(requests, 0, 'Sample dashboard contacted the room service')
 	await sample.close()
-}
-
-// Use the browser's cookie jar without putting a private link on the clipboard.
-async function copyUrl(dashboard: Page, id: string) {
-	const response = await dashboard.request.post(origin + '/api/editor/' + id, {
-		headers: { Origin: origin },
-		data: { action: 'copy' },
-		maxRedirects: 0,
-	})
-	assert.equal(response.status(), 200)
-	assert.equal(response.headers()['cache-control'], 'no-store')
-	return z.object({ url: z.string() }).parse(await response.json()).url
 }
 
 const browser = await chromium.launch({
@@ -97,7 +86,10 @@ try {
 				await page.getByText('Saved', { exact: true }).waitFor()
 			}
 			await page.getByRole('button', { name: 'Paper', pressed: true }).waitFor()
-			assert((await copyUrl(page, room.id)) === expectedUrl, 'OBS URL changed')
+			assert(
+				(await copyUrl(page, origin, room.id)) === expectedUrl,
+				'OBS URL changed'
+			)
 			if (first) {
 				await page.screenshot({
 					...snapshot,

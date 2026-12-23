@@ -80,3 +80,6 @@ jobs:
         run: |
           vp run test:visual
           vp run test:workers web
+      - name: Rehearse V1 upgrade and rollback with the released publisher
+        if: steps.scope.outputs.web == 'true' && steps.scope.outputs.backend == 'true' && steps.scope.outputs.extension == 'true'
+        run: vp run test:upgrade

@@ -2,7 +2,7 @@
 
 ## Reproduce locally
 
-Run the source, unit and production bundle checks from the repository root.
+Run these checks from the repository root with Node 26.12.1, Bun 1.4.5 and Chromium. Stop local dev servers first. Set `CHROMIUM` to the browser executable if it is outside `/usr/bin/chromium`. CI uses Chrome for Testing 159.0.8154.112 on Linux.
 
 ```sh
 vp install --frozen-lockfile
@@ -10,10 +10,35 @@ vp check
 vp test
 vp run build
 vp run test:bundle
+vp run build:extension:local
+vpx tests/bundle.ts --local
+vpx scripts/ci/worker.ts backend
+vpx scripts/ci/worker.ts web
+vp run test:workers backend
+vp run test:workers web
 vp run test:visual
+vp run test:upgrade
 ```
 
-The bundle test simulates Spicetify and WebSocket events. The visual test compares all 13 themes with the same PNG baseline twice, using the built Start and V1 styles and fonts. Neither exercises desktop playback.
+The build regenerates types and runs TypeScript across the workspace. The bundle tests simulate Spicetify and WebSocket events. The Worker checks inspect the generated deployment configuration, then run the real compiled handlers in Miniflare. The visual test compares all 13 themes with the same PNG baseline twice, using the built Start and V1 styles and fonts. Run the [desktop checks](#desktop-checks) separately.
+
+### Upgrade and rollback
+
+Run `vp run build` with the default V1 backend routing and hosted extension origin. Then run `vp run test:upgrade`. Use a full clone containing the original [M0 commit](m0-compatibility-baseline.md) at `82962f9` and Marketplace commit `0a18920`. The [test](../tests/upgrade.ts) exports the old source into a temporary directory, installs its frozen dependencies and builds it there. Allow about 1 GiB of temporary space for that second build. To reuse a trusted M0 build, pass the **extracted directory** containing `.cloudflare/output/v1` as the argument. Verify the archive against the M0 SHA-256 before extracting it.
+
+The test starts a loopback server with fresh storage and a random key. It checks the released JavaScript against its published checksum. A [Chromium profile](../tests/publisher.ts) supplies the Spicetify menu and player, maps the hosted bundle's network calls to the local Worker and blocks external update requests. The extension retains its hosted storage keys. The original editor profile, bookmark and OBS URL survive each transition.
+
+| Stage                          | What must pass                                                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| Released V1 on M0              | Create a room from the extension, pair the dashboard, start playback and save a theme.                             |
+| Start with the original API    | A test router keeps the original API and sockets. Reuse the existing cookie and pair a separate browser.           |
+| Start on the relocated backend | Check the original bookmark, publisher, saved theme and OBS URL through the real website binding.                  |
+| Rebuilt extension              | Reopen the same room from browser storage, pair a fresh editor and confirm a new save in a viewer without cookies. |
+| Legacy publisher               | In a second room, play legacy events and upgrade twice. Migrate once and retain the newer dashboard settings.      |
+| Website rollback               | Remove the binding, use the released publisher and save another change in the fallback SPA.                        |
+| Worker rollback                | Restore M0 with its own assets and verify it can still read and edit the same room.                                |
+
+The harness compares the Worker name, bindings, exports and schedule across builds. Each visit checks the exact copied viewer URL, fresh playback and saved appearance. No production secret, live Worker or developer room is needed. For a staging rehearsal, use [the deployment procedure](deployment.md#before-cutover) with separate resources.
 
 ### Workspace commands
 
@@ -137,6 +162,14 @@ Use the [V1 desktop acceptance checklist](boxscast-release.md#release-3--desktop
 - Refresh the old source after resetting its URL. It should stay blank.
 
 ## Desktop coverage
+
+**23 December 2026 · M10 · Linux (x86-64)**
+
+OBS Studio 33.0.3 with obs-browser 2.27.6 reopened the same private scene on M0, Start with the relocated backend and the V1 fallback on that backend. The test used a virtual X11 display, software rendering, a local room and the [Chromium Spicetify fixture](../tests/publisher.ts). The released bundle published before and after the switch. The rebuilt bundle published on Start.
+
+Native 480 × 120 screenshots showed the same track and fallback cover on all three visits. The solid scene color showed through the corners during playback and filled the entire frame after disconnection. No stream was started.
+
+Spicetify 2.46.7 installed the local bundle into an isolated copy of Spotify Desktop 1.3.12.2781. The injected script matched the local build byte for byte and Spotify opened to the login screen. Signed-in playback, native menu pairing and opening the system browser still need a dedicated test account. The existing desktop profile was left untouched.
 
 **23 December 2026 · M8 · Linux (x86-64)**
 

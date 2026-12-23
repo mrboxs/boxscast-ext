@@ -1,6 +1,6 @@
 # Boxscast migration to TanStack Start
 
-**Status — 23 December 2026.** The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands), [M2 shared contracts](compatibility.md#shared-contracts), [M3 extension isolation](compatibility.md#spicetify-extension) and [M4 backend isolation](compatibility.md#native-void-backend) are complete. The M5 two-Worker proof, [M6 website routes](compatibility.md#tanstack-start-integration-check), [M7 dashboard](compatibility.md#dashboard-editing) and [M8 OBS viewer](compatibility.md#obs-viewer) passed locally. Independent Cloudflare staging verification is still pending. Production remains on V1. The [M9 workflows](deployment.md) are implemented locally. M10 remains planned.
+**Status — 23 December 2026.** The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands), [M2 shared contracts](compatibility.md#shared-contracts), [M3 extension isolation](compatibility.md#spicetify-extension) and [M4 backend isolation](compatibility.md#native-void-backend) are complete. The M5 two-Worker proof, [M6 website routes](compatibility.md#tanstack-start-integration-check), [M7 dashboard](compatibility.md#dashboard-editing) and [M8 OBS viewer](compatibility.md#obs-viewer) passed locally. Independent Cloudflare staging verification is still pending. Production remains on V1. The [M9 workflows](deployment.md) are in place. M10 passed the [local upgrade and rollback matrix](compatibility.md#upgrade-and-rollback). Desktop playback and live rollout verification remain open before SPA removal.
 
 Move every website route to TanStack Start in a Bun workspace managed with Vite+. Keep the [V1 room service](boxscast-v1.md), installed Spicetify extensions, paired browsers and OBS sources working throughout the migration. A user with a valid session and an existing OBS URL should be able to refresh both after deployment and keep streaming.
 
@@ -354,7 +354,7 @@ The [Start route](../apps/web/src/routes/overlay/%24id.tsx) and [V1 entry](../sr
 | Root tooling or lockfile | Full validation                    | Review affected apps                    |
 | Documentation            | Document and link checks           | No app deployment                       |
 
-**Local result.** A frozen install in a clean copy built the hosted and local bundles. The release rehearsal verified the checksum and rejected a loopback origin. The compiled V1 and Start Workers passed the room and browser suites, and both renders matched the 13-theme baseline. A second web build served its revision manifest and a retained chunk through the isolated binding. Cloudflare metadata checks used simulated responses. GitHub Actions, a live deployment and rollback remain unverified.
+**Local result.** A frozen install in a clean copy built the hosted and local bundles. The release rehearsal verified the checksum and rejected a loopback origin. The compiled V1 and Start Workers passed the room and browser suites, and both renders matched the 13-theme baseline. A second web build served its revision manifest and a retained chunk through the isolated binding. Cloudflare metadata checks used simulated responses. The pull request checks passed for M9 and its follow-up. Live deployment and rollback remain unverified.
 
 **Exit when** a web-only release and rollback work without an extension release, and the backend can deploy without replacing the room namespace or changing the public origin.
 
@@ -364,9 +364,15 @@ The [Start route](../apps/web/src/routes/overlay/%24id.tsx) and [V1 entry](../sr
 
 ### M10 — Run final regression checks and clean up
 
-- [ ] Complete the release checks below and rehearse rollback. Preserve a known-good deployable copy of the old website and its assets.
+- [x] Run a frozen install in a clean directory and verify generated types, formatting, lint, all 15 test files, both extension bundles, the release checksum, both Workers, browser checks and all 13 themes.
+- [x] Validate the generated backend configuration with and without `WEBSITE`, run the bound local smoke test and check staging and production website builds. These checks use local output and disposable bindings.
+- [x] Rehearse the [six combinations](#cross-version-matrix) locally. Restore the V1 site on the relocated backend, then restore the original Worker and its assets. Preserve the [M0 archive and checksums](m0-compatibility-baseline.md).
+- [x] Reopen the original 480 × 120 Browser Source in native OBS before the upgrade, on Start and after website rollback. See [desktop coverage](compatibility.md#desktop-coverage).
+- [ ] Repeat the signed-in Spotify and Spicetify workflow with a private test room. Complete the [staging and production checks](deployment.md#before-cutover) and the observation period.
 - [ ] After rollout validation, retire the old SPA entry, manual pathname routing, redundant build configuration and duplicate styles. Remove only dependencies confirmed unused.
-- [ ] Update the README, architecture, testing, deployment, rollback and workspace guidance. Refresh source links and document the final commands, required generated types and environment ownership.
+- [x] Update the [README](../README.md#development), [architecture](boxscast-v1.md), [testing](compatibility.md), [deployment and rollback](deployment.md) and [workspace guidance](../AGENTS.md). Document generated types and environment ownership.
+
+**Retirement gate.** The unbound native Worker still serves [the V1 entry](../apps/backend/index.html) and [manual routes](../src/main.tsx). The [standalone V1 build](../apps/web/vite.v1.ts) and [shared build configuration](../scripts/v1-website.ts) also support regression comparisons. Retain them through rollout. When the gate passes, move the remaining shared UI and license helpers out of root `src/` before removing the fallback. Replace the live V1 visual comparison with the pinned baseline and verify archived rollback independently before dropping the old build tasks.
 
 **Exit when** all compatibility checks pass and the final workspace layout is documented and reproducible from a clean checkout.
 
@@ -442,9 +448,9 @@ The estimate depends on the M5 integration results, dependency compatibility and
 
 ## Definition of done
 
-- [ ] One Bun workspace and lockfile support independent builds and repository-wide Vite+ checks.
+- [x] One Bun workspace and lockfile support independent builds and repository-wide Vite+ checks.
 - [ ] TanStack Start owns every website route. The manual SPA router has been retired.
-- [ ] Dashboard editing, conflicts, reconnects, all 13 themes and transparent OBS playback pass on the migrated site.
+- [x] Dashboard editing, conflicts, reconnects, all 13 themes and transparent OBS playback pass on the migrated site.
 - [ ] Existing users keep their valid sessions, OBS URLs, saved appearance and installed extension without pairing or installing again.
 - [ ] The public origin, Durable Object namespace, migration history, recovery key, rate limits and scheduled cleanup remain intact.
 - [ ] Website and backend deployments, the extension release and Marketplace synchronization follow their intended triggers.
