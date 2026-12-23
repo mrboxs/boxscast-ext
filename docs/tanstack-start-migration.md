@@ -307,6 +307,12 @@ The [dashboard page](../apps/web/src/features/dashboard/dashboard-page.tsx) and 
 
 **Local result.** The [continuity check](../tests/continuity.ts) reopened a V1 bookmark on Start with the original cookie, saved theme and OBS URL. The [dashboard checks](../tests/dashboard.ts) exercised interrupted saves, both conflict choices, URL rotation and session revocation. An unchanged pre-migration extension bundle paired and published playback through native Void with a simulated Spicetify player. Native desktop verification remains part of the release checks.
 
+#### Follow-ups from [PR #28](https://github.com/mrboxs/boxscast-ext/pull/28)
+
+- [ ] In the [sample playback check](../tests/start.ts), verify that selecting Sticker switches the preview to Berry Pop while paused and that Berry Pop resumes playing.
+- [ ] In the [dashboard check](../tests/dashboard.ts), count OBS URL reset requests. Cancel should send none. Each of the two confirmed attempts should send one, including the attempt during cooldown.
+- [ ] During M8, move the `sample` override from [NowPlaying](../src/components/overlay/NowPlaying.tsx) into the [visual test fixture](../tests/visual.tsx). Set the fixture track’s playback state, pin its position for repeatable comparisons and remove the unused prop.
+
 ### M8 — Migrate the OBS viewer
 
 Use one renderer for the dashboard preview and the browser source. Keep the overlay page, now-playing components, vinyl, marquee and elements under `features/overlay` with theme families, artwork assets, styles, position and cover hooks, palette helpers and the existing [overlay state logic](../src/overlay-state.ts).
