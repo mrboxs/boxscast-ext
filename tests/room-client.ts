@@ -27,12 +27,12 @@ const NodeWebSocket = WebSocket as new (
 	options?: { headers: { Origin: string } }
 ) => WebSocket
 
+export const session = z.object({
+	id: z.uuid(),
+	publisherToken: z.string().length(72),
+	viewerToken: z.string().length(72),
+})
 export function roomClient(origin: string, socketOrigin?: string) {
-	const session = z.object({
-		id: z.uuid(),
-		publisherToken: z.string().length(72),
-		viewerToken: z.string().length(72),
-	})
 	async function create() {
 		const response = await fetch(origin + '/api/sessions', {
 			method: 'POST',

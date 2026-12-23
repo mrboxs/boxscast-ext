@@ -2,46 +2,10 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { promisify } from 'node:util'
-import { readBuildOutput } from '@cloudflare/build-output-utils'
-import {
-	Miniflare,
-	MiniflareWorkerConfigSchema,
-	type WorkerOptions,
-} from 'miniflare'
+import { Miniflare } from 'miniflare'
+import { localBackend, worker } from './preview-worker.ts'
 import { localServer } from './local-origin.ts'
-
-async function worker(app: string) {
-	const { workers } = await readBuildOutput(
-		resolve(import.meta.dirname, '../apps', app)
-	)
-	const { config, bundleDir, assetsDir } = workers.default
-	const { manifest } = config
-	if (!manifest || !bundleDir || !assetsDir) {
-		throw new Error('Build ' + app + ' before previewing')
-	}
-	const modules = Object.fromEntries(
-		Object.entries(manifest.modules).map(([path, { type }]) => [
-			path,
-			{ type, contents: readFileSync(resolve(bundleDir, path), 'utf8') },
-		])
-	)
-	return MiniflareWorkerConfigSchema.parse({
-		...config,
-		assets: {
-			...config.assets,
-			directory: assetsDir,
-			hasUserWorker: true,
-		},
-		manifest: {
-			modulesRoot: bundleDir,
-			mainModule: manifest.mainModule,
-			modules,
-		},
-	})
-}
 
 const [mode, app] = process.argv.slice(2)
 const check = mode === '--check'
@@ -49,19 +13,7 @@ if (check) assert(app === 'web' || app === 'backend')
 const backend = await worker('backend')
 const web = app === 'backend' ? undefined : await worker('web')
 const { host, port } = localServer()
-const entry: WorkerOptions = {
-	config: {
-		...backend,
-		env: {
-			...backend.env,
-			BOXSCAST_RECOVERY_KEY_V1: {
-				type: 'text',
-				value: randomBytes(32).toString('hex'),
-			},
-			...(web && { WEBSITE: { type: 'worker', worker: web.name } }),
-		},
-	},
-}
+const entry = localBackend(backend, randomBytes(32).toString('hex'), web?.name)
 const preview = new Miniflare({
 	host,
 	port,

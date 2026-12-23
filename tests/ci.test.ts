@@ -39,6 +39,8 @@ it('checks only the consumers of a scoped change', () => {
 		'bun.lock',
 		'packages/shared/src/protocol.ts',
 		'vite.config.ts',
+		'tests/upgrade.ts',
+		'tests/publisher.ts',
 		'.github/workflows/check.yml',
 		'unknown',
 	]) {

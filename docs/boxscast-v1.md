@@ -13,6 +13,16 @@ One room connects Spotify, the browser dashboard and OBS. The dashboard saves ap
 | [Room](../apps/backend/routes/rooms/%5Bid%5D.ws.ts)                | Authenticates peers, stores configuration and broadcasts playback and appearance. |
 | [OBS viewer](../apps/web/src/features/overlay/overlay-page.tsx)    | Renders the overlay and advances progress locally. Viewer access is read-only.    |
 
+## One origin and two Workers
+
+Spotify, the dashboard and OBS use the same public origin. The [native Worker](../apps/backend/void.config.ts) owns the room namespace, publisher and editor APIs, WebSocket upgrades, rate limits, recovery key and scheduled cleanup. It remains the entry point for both website versions.
+
+The [website middleware](../apps/backend/middleware/website.ts) keeps `/api` and `/rooms` on that Worker. With the `WEBSITE` service binding, it forwards the original request to the private [Start Worker](../apps/web/void.config.ts). Start serves fingerprinted assets under `/start/assets/`. The native Worker still answers `/assets/` requests from open V1 tabs.
+
+The [Start routes](../apps/web/src/routes/) render the landing page and privacy policy on the server. The license route returns plain text. The dashboard and overlay run in the browser, where pairing grants and viewer tokens arrive in URL fragments. The sample dashboard opens without a room. Both the editor preview and the OBS page use the [same renderer](../apps/web/src/features/overlay/).
+
+Without the binding, the native Worker serves the [V1 entry](../apps/backend/index.html) and its own assets. This is the default during rollout. [Switching back to V1](deployment.md#backend-release-and-routing) preserves the origin, stored room data and session cookies.
+
 ## Playback
 
 The [wire protocol](../packages/shared/src/protocol.ts) separates playback from configuration in protocol 2. Each room has one active publisher. A replacement starts a new sequence. A null track can mean unsupported content, so editors receive publisher presence separately.
