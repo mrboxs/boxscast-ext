@@ -4,7 +4,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { localServer } from '../local-origin.ts'
 import { deployed, origins, read } from './website.ts'
 
-const target = process.argv[2]
+const probe = process.argv[2]
+const target = probe === 'staging-v1' ? 'staging' : probe
 assert(
 	target === 'staging' ||
 		target === 'preview' ||
@@ -20,12 +21,19 @@ const {
 	WEB_REVISION,
 } = process.env
 if (target === 'public') assert(site === 'v1' || site === 'start')
-const start = target === 'staging' || target === 'preview' || site === 'start'
+const start =
+	probe === 'staging' ||
+	probe === 'preview' ||
+	((probe === 'public' || probe === 'local') && site === 'start')
 
 async function smoke() {
 	const home = await (await read(origin + '/', 'text/html')).text()
 	assert.match(home, /<title>Boxscast · Now Playing<\/title>/)
+	// The original production SPA catches unknown GETs. Only a website-only
+	// promotion can still face it. Keep GET strict for every backend deployment.
+	const legacy = target === 'public' && stage === 'production' && site === 'v1'
 	const api = await fetch(origin + '/api/missing', {
+		method: legacy ? 'POST' : 'GET',
 		redirect: 'error',
 		signal: AbortSignal.timeout(15000),
 	})
