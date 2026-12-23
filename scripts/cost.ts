@@ -1,7 +1,7 @@
 /// <reference types="node" />
 // Offline estimate. See docs/cloudflare-cost.md for rates and exclusions.
-import { shouldPublish } from '../shared/playback'
-import type { Track } from '../shared/protocol'
+import { shouldPublish } from '@boxscast/shared/playback'
+import type { Track } from '@boxscast/shared/protocol'
 
 const hours = Number(process.argv[2] ?? 4)
 const activeMs = Number(process.argv[3] ?? 5)

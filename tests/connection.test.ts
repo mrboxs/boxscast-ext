@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test'
-import { joinRoom } from '../shared/connection'
+import { joinRoom } from '@boxscast/shared/connection'
 
 const sockets: Array<TestSocket> = []
 class TestSocket extends EventTarget {

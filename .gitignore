@@ -34,5 +34,12 @@ dist-ssr
 .wrangler
 .cloudflare
 .void-wrangler.jsonc
+.tanstack
+routeTree.gen.ts
 *.tsbuildinfo
 .vitest/
+
+# Retained client assets for V1 and Start releases
+/brand/web/assets/
+/brand/web/start/assets/
+/brand/web/start/release.json

@@ -84,18 +84,16 @@ export function ThemeProvider({
 	disableTransitionOnChange = true,
 	...props
 }: ThemeProviderProps) {
-	const [theme, setThemeState] = React.useState<Theme>(() => {
-		const storedTheme = localStorage.getItem(storageKey)
-		if (isTheme(storedTheme)) {
-			return storedTheme
-		}
-
-		return defaultTheme
-	})
+	const [preference, setThemeState] = React.useState<Theme | null>(null)
+	const theme = preference ?? defaultTheme
 
 	const setTheme = React.useCallback(
 		(nextTheme: Theme) => {
-			localStorage.setItem(storageKey, nextTheme)
+			try {
+				localStorage.setItem(storageKey, nextTheme)
+			} catch {
+				// Blocked or full storage should not disable theme changes.
+			}
 			setThemeState(nextTheme)
 		},
 		[storageKey]
@@ -121,6 +119,7 @@ export function ThemeProvider({
 	)
 
 	React.useEffect(() => {
+		if (preference === null) return
 		applyTheme(theme)
 
 		if (theme !== 'system') {
@@ -137,7 +136,7 @@ export function ThemeProvider({
 		return () => {
 			mediaQuery.removeEventListener('change', handleChange)
 		}
-	}, [theme, applyTheme])
+	}, [preference, theme, applyTheme])
 
 	React.useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent) => {
@@ -157,51 +156,29 @@ export function ThemeProvider({
 				return
 			}
 
-			setThemeState((currentTheme) => {
-				const nextTheme =
-					currentTheme === 'dark'
-						? 'light'
-						: currentTheme === 'light'
-							? 'dark'
-							: getSystemTheme() === 'dark'
-								? 'light'
-								: 'dark'
-
-				localStorage.setItem(storageKey, nextTheme)
-				return nextTheme
-			})
+			const current = theme === 'system' ? getSystemTheme() : theme
+			setTheme(current === 'dark' ? 'light' : 'dark')
 		}
 
 		window.addEventListener('keydown', handleKeyDown)
-
-		return () => {
-			window.removeEventListener('keydown', handleKeyDown)
-		}
-	}, [storageKey])
+		return () => window.removeEventListener('keydown', handleKeyDown)
+	}, [theme, setTheme])
 
 	React.useEffect(() => {
-		const handleStorageChange = (event: StorageEvent) => {
-			if (event.storageArea !== localStorage) {
-				return
+		function syncTheme(event?: StorageEvent) {
+			if (event?.key != null && event.key !== storageKey) return
+			let stored: string | null = null
+			try {
+				if (event && event.storageArea !== localStorage) return
+				stored = localStorage.getItem(storageKey)
+			} catch {
+				// Privacy settings may deny access even to the storage object.
 			}
-
-			if (event.key !== storageKey) {
-				return
-			}
-
-			if (isTheme(event.newValue)) {
-				setThemeState(event.newValue)
-				return
-			}
-
-			setThemeState(defaultTheme)
+			setThemeState(isTheme(stored) ? stored : defaultTheme)
 		}
-
-		window.addEventListener('storage', handleStorageChange)
-
-		return () => {
-			window.removeEventListener('storage', handleStorageChange)
-		}
+		syncTheme()
+		window.addEventListener('storage', syncTheme)
+		return () => window.removeEventListener('storage', syncTheme)
 	}, [defaultTheme, storageKey])
 
 	const value = React.useMemo(

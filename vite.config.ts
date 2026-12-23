@@ -1,28 +1,5 @@
-import react, { reactCompilerPreset } from '@vitejs/plugin-react'
-import babel from '@rolldown/plugin-babel'
-import { defineConfig, lazyPlugins } from 'vite-plus'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import tailwindcss from '@tailwindcss/vite'
-import { voidPlugin } from 'void'
-import { localServer } from './scripts/local-origin.ts'
-
-const local = localServer()
-const hostedOrigin = 'https://boxscast-ext.isntboxs.workers.dev'
-const extensionOrigin =
-	process.env.BOXSCAST_ORIGIN === 'local'
-		? local.origin
-		: (process.env.BOXSCAST_ORIGIN ?? hostedOrigin)
-
-// Spicetify installs one JS file. Inline both assets from the same white mark.
-const symbol = readFileSync(
-	resolve(import.meta.dirname, 'brand/logos/symbol-white.svg'),
-	'utf8'
-)
-const modalCss = readFileSync(
-	resolve(import.meta.dirname, 'extension/modal.css'),
-	'utf8'
-).replace('__BOXSCAST_LOGO__', encodeURIComponent(symbol))
+import { defineConfig } from 'vite-plus'
+import { website } from './scripts/v1-website.ts'
 
 const ignorePatterns = [
 	'**/node_modules/**',
@@ -30,6 +7,12 @@ const ignorePatterns = [
 	'**/build/**',
 	'**/coverage/**',
 	'**/.vite/**',
+	'**/.void/**',
+	'**/.cloudflare/**',
+	'**/.wrangler/**',
+	'**/.void-wrangler.jsonc',
+	'**/.tanstack/**',
+	'**/routeTree.gen.ts',
 ]
 
 const lintPlugins = [
@@ -49,41 +32,18 @@ const lintJsPlugins = [
 	},
 ]
 
-// https://vite.dev/config/
 export default defineConfig({
-	publicDir: 'brand/web',
-	server: { host: local.host, port: local.port, strictPort: true },
-	build: { license: { fileName: 'third-party-licenses.txt' } },
-	pack: {
-		define: {
-			__BOXSCAST_SYMBOL__: JSON.stringify(symbol),
-			__BOXSCAST_MODAL_CSS__: JSON.stringify(modalCss),
-			__BOXSCAST_ORIGIN__: JSON.stringify(extensionOrigin),
-			__BOXSCAST_UPDATES__: JSON.stringify(extensionOrigin === hostedOrigin),
-		},
-		entry: { boxscast: 'extension/index.ts' },
-		format: 'iife',
-		platform: 'browser',
-		target: 'es2022',
-		dts: false,
-		outDir: 'dist/extension',
-		deps: {
-			onlyBundle: ['void'],
-			alwaysBundle: [/^void\//],
-		},
-		outputOptions: {
-			entryFileNames: 'boxscast.js',
-			codeSplitting: false,
-			// Spicetify installs only the JS file, so keep notices in the bundle.
-			banner:
-				'/*!\n' +
-				['LICENSE', 'node_modules/void/LICENSE']
-					.map((file) =>
-						readFileSync(resolve(import.meta.dirname, file), 'utf8').trim()
-					)
-					.join('\n\n') +
-				'\n*/',
-		},
+	resolve: website.resolve,
+	plugins: website.plugins,
+	defaultPackage: {
+		dev: './apps/backend',
+		build: './apps/backend',
+		preview: './apps/backend',
+		pack: './apps/extension',
+	},
+	test: {
+		include: ['**/*.{test,spec}.{ts,tsx}'],
+		exclude: ignorePatterns,
 	},
 	staged: {
 		'*': 'vp check --fix',
@@ -228,15 +188,4 @@ export default defineConfig({
 		},
 	},
 	devtools: false,
-	plugins: lazyPlugins(() => [
-		react(),
-		babel({ presets: [reactCompilerPreset()] }),
-		tailwindcss(),
-		voidPlugin(),
-	]),
-	resolve: {
-		alias: {
-			'@': resolve(import.meta.dirname, './src'),
-		},
-	},
 })

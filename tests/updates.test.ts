@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test'
-import { cachedRelease, checkRelease, newerRelease } from '../extension/updates'
+import {
+	cachedRelease,
+	checkRelease,
+	newerRelease,
+} from '../apps/extension/src/updates'
+import { version } from '../package.json'
 
 beforeEach(() => {
 	vi.useFakeTimers()
@@ -65,6 +70,7 @@ it('preserves the cached notice on a temporary failure and clears withdrawn rele
 	const stable = (tag: string) =>
 		Response.json({ tag_name: tag, draft: false, prerelease: false })
 	for (const withdrawn of [
+		stable('v' + version),
 		stable('0.0.0'),
 		new Response(null, { status: 404 }),
 	]) {
