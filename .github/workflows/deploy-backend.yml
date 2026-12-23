@@ -1,0 +1,64 @@
+name: Deploy backend
+
+on:
+  workflow_dispatch:
+    inputs:
+      website:
+        description: Confirm routing selected in the backend-production environment
+        type: choice
+        required: true
+        options: [v1, start]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: boxscast-cloudflare
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/check.yml
+    with:
+      app: backend
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-24.04
+    environment: backend-production
+    timeout-minutes: 20
+    env:
+      BOXSCAST_WEBSITE: ${{ vars.BOXSCAST_WEBSITE }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_WORKERS_SUBDOMAIN: isntboxs
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Require explicit agreement on the website binding
+        env:
+          EXPECTED: ${{ inputs.website }}
+        run: test "$BOXSCAST_WEBSITE" = "$EXPECTED"
+      - uses: ./.github/actions/setup
+      - name: Validate the exact backend configuration
+        run: |
+          vp -C apps/backend run --no-cache codegen
+          vp -C apps/backend run --no-cache build
+          vpx scripts/ci/worker.ts backend
+      - name: Verify Start through the isolated production binding before routing
+        id: preview
+        if: inputs.website == 'start'
+        run: vpx scripts/ci/smoke.ts preview
+      - name: Verify live room resources and deploy the backend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ROOMS_NAMESPACE_ID: ${{ vars.ROOMS_NAMESPACE_ID }}
+        run: |
+          vpx scripts/ci/live.ts backend before
+          vp -C apps/backend run --no-cache deploy
+          vpx scripts/ci/live.ts backend after
+      - name: Verify the public website and API
+        env:
+          WEB_REVISION: ${{ steps.preview.outputs.revision }}
+        run: vpx scripts/ci/smoke.ts public

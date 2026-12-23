@@ -1,6 +1,6 @@
 # Boxscast migration to TanStack Start
 
-**Status — 23 December 2026.** The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands), [M2 shared contracts](compatibility.md#shared-contracts), [M3 extension isolation](compatibility.md#spicetify-extension) and [M4 backend isolation](compatibility.md#native-void-backend) are complete. The M5 two-Worker proof, [M6 website routes](compatibility.md#tanstack-start-integration-check), [M7 dashboard](compatibility.md#dashboard-editing) and [M8 OBS viewer](compatibility.md#obs-viewer) passed locally. Independent Cloudflare staging verification is still pending. Production remains on V1. M9 and M10 remain planned.
+**Status — 23 December 2026.** The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands), [M2 shared contracts](compatibility.md#shared-contracts), [M3 extension isolation](compatibility.md#spicetify-extension) and [M4 backend isolation](compatibility.md#native-void-backend) are complete. The M5 two-Worker proof, [M6 website routes](compatibility.md#tanstack-start-integration-check), [M7 dashboard](compatibility.md#dashboard-editing) and [M8 OBS viewer](compatibility.md#obs-viewer) passed locally. Independent Cloudflare staging verification is still pending. Production remains on V1. The [M9 workflows](deployment.md) are implemented locally. M10 remains planned.
 
 Move every website route to TanStack Start in a Bun workspace managed with Vite+. Keep the [V1 room service](boxscast-v1.md), installed Spicetify extensions, paired browsers and OBS sources working throughout the migration. A user with a valid session and an existing OBS URL should be able to refresh both after deployment and keep streaming.
 
@@ -338,11 +338,12 @@ The [Start route](../apps/web/src/routes/overlay/%24id.tsx) and [V1 entry](../sr
 
 ### M9 — Separate CI and deployment
 
-- [ ] Plan repository validation in `check.yml` and separate `deploy-web.yml` and `deploy-backend.yml` workflows. Review the [current automatic main deployment](../.github/workflows/void-deploy.yml) before merging any structural work.
-- [ ] Preserve the [tagged extension release](../.github/workflows/release.yml) and [Marketplace synchronization](../.github/workflows/marketplace.yml). Website changes must never publish an extension.
-- [ ] Use the pinned runtime, frozen lockfile and explicit working directories. Run each app's prepare and build steps with its own configuration. Disable caching for deployments and keep local extension artifacts out of releases.
-- [ ] Limit the recovery key to the backend. Verify deployment targets, resource bindings, migration history and schedules before directing traffic to a candidate.
-- [ ] Test the website through a service binding in isolation. [Void can activate a Worker without a public URL without an automatic readiness check](https://void.cloud/integrations/cloudflare). Verify the candidate before the public entry point uses it.
+- [x] Replace automatic deployment on pushes to `main` with [scoped validation](../.github/workflows/check.yml) and separate manual [website](../.github/workflows/deploy-web.yml) and [backend](../.github/workflows/deploy-backend.yml) deployments.
+- [x] Preserve the [tagged extension release](../.github/workflows/release.yml) and [Marketplace synchronization](../.github/workflows/marketplace.yml). Website changes must never publish an extension.
+- [x] Use the pinned runtime, frozen lockfile and explicit working directories. Run each app's prepare and build steps with its own configuration. Disable caching for deployments and keep local extension artifacts out of releases.
+- [x] Keep the recovery key on the backend. Check [generated configuration and migrations](../scripts/ci/worker.ts) and [live deployment metadata](../scripts/ci/live.ts) before deployment.
+- [ ] Configure protected environments and isolated bindings. Rehearse a web-only release and rollback on Cloudflare and confirm the original backend resources against the [deployment guide](deployment.md).
+- [x] Test the website through a service binding in isolation locally. [Void can activate a Worker without a public URL without an automatic readiness check](https://void.cloud/integrations/cloudflare). Verify the candidate before the public entry point uses it.
 
 | Change                   | Validation                         | Delivery                                |
 | ------------------------ | ---------------------------------- | --------------------------------------- |
@@ -352,6 +353,8 @@ The [Start route](../apps/web/src/routes/overlay/%24id.tsx) and [V1 entry](../sr
 | Shared package           | All consumer tests                 | Affected apps, preserving release rules |
 | Root tooling or lockfile | Full validation                    | Review affected apps                    |
 | Documentation            | Document and link checks           | No app deployment                       |
+
+**Local result.** A frozen install in a clean copy built the hosted and local bundles. The release rehearsal verified the checksum and rejected a loopback origin. The compiled V1 and Start Workers passed the room and browser suites, and both renders matched the 13-theme baseline. A second web build served its revision manifest and a retained chunk through the isolated binding. Cloudflare metadata checks used simulated responses. GitHub Actions, a live deployment and rollback remain unverified.
 
 **Exit when** a web-only release and rollback work without an extension release, and the backend can deploy without replacing the room namespace or changing the public origin.
 
@@ -414,7 +417,7 @@ Preserve the original recovery key, room storage, session records, configuration
 
 ## Review sequence and estimates
 
-The proposed eleven pull requests follow the milestones. Integrate them on a migration branch while the current `main` workflow still deploys automatically. Each review should include the relevant before-and-after evidence and rollback procedure.
+The proposed eleven pull requests follow the milestones. Integrate them on the migration branch. The M9 workflows remove automatic Cloudflare deployments when merged to `main`. Each review should include the relevant before-and-after evidence and rollback procedure.
 
 | PR  | Milestone and scope                                      | Risk   | Engineer-days |
 | --- | -------------------------------------------------------- | ------ | ------------- |
