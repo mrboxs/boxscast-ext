@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import Dashboard from '@/Dashboard'
+import Dashboard from '#/features/dashboard/dashboard-page'
 
 const sample = Promise.resolve(null)
 

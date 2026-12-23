@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vite-plus/test'
-import { createSync } from '../src/dashboard-sync'
+import { createSync } from '../apps/web/src/features/dashboard/dashboard-sync'
 import route from '../apps/backend/routes/rooms/[id].ws'
 import { retentionMs } from '../apps/backend/server/retention'
 import { digest, token } from '../apps/backend/server/credentials'

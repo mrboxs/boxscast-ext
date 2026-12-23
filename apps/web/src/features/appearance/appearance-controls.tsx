@@ -19,21 +19,31 @@ import {
 	illustrated,
 	type Appearance,
 } from '@boxscast/shared/appearance'
-import { Button } from './ui/button'
-import { Card, CardHeader, CardTitle, CardContent, CardAction } from './ui/card'
+import { Button } from '@/components/ui/button'
+import {
+	Card,
+	CardHeader,
+	CardTitle,
+	CardContent,
+	CardAction,
+} from '@/components/ui/card'
 import {
 	Field,
 	FieldGroup,
 	FieldLabel,
 	FieldTitle,
 	FieldError,
-} from './ui/field'
-import { InputGroup, InputGroupAddon, InputGroupInput } from './ui/input-group'
-import { Switch } from './ui/switch'
-import { NativeSelect, NativeSelectOption } from './ui/native-select'
-import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group'
-import { Separator } from './ui/separator'
-import { lightSwatch } from './overlay/accents'
+} from '@/components/ui/field'
+import {
+	InputGroup,
+	InputGroupAddon,
+	InputGroupInput,
+} from '@/components/ui/input-group'
+import { Switch } from '@/components/ui/switch'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Separator } from '@/components/ui/separator'
+import { lightSwatch } from '@/components/overlay/accents'
 
 const families = [
 	{ name: 'Classic', themes: classic },

@@ -1,5 +1,8 @@
 import { afterEach, expect, it, vi } from 'vite-plus/test'
-import { createSync, type SyncState } from '../src/dashboard-sync'
+import {
+	createSync,
+	type SyncState,
+} from '../apps/web/src/features/dashboard/dashboard-sync'
 import { defaults, type Appearance } from '@boxscast/shared/appearance'
 import type { ConfigUpdate } from '@boxscast/shared/config'
 

@@ -4,9 +4,9 @@ import { createRoot } from 'react-dom/client'
 import '@/index.css'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Landing } from './Landing'
-import { LazyDashboard } from './LazyDashboard'
+import { LazyDashboard } from '../apps/web/src/features/dashboard/lazy-dashboard'
 import { OverlayPage } from './OverlayPage'
-import { startPairing } from './dashboard-session'
+import { startPairing } from '../apps/web/src/features/dashboard/dashboard-session'
 
 function legacyPage() {
 	const { pathname } = location

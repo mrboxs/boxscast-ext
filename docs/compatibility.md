@@ -47,9 +47,9 @@ The [Start routes](../apps/web/src/routes/) use the same public paths as V1. The
 
 1. Set the [local key](#local-worker) and run `vp run dev:start`. Wait for both servers. Open `http://127.0.0.1:5173/` and use the same origin for the local extension. Set `VITE_BOXSCAST_LOCAL_PORT` before starting to override 5173. Only the native server needs the recovery key. The [Vite proxy](../apps/backend/vite.config.ts) forwards pages, assets and the `/__start_hmr` socket to the internal Start server.
 2. Stop development, run `vp run build` and then `vp run preview:start`. The [preview](../scripts/preview-start.ts) reads both Cloudflare builds into Miniflare and binds `WEBSITE` to `boxscast-web`. It uses disposable rooms, a random key and no external Worker registry. Rebuild before previewing changed code.
-3. In another terminal run `vp run test:start` against each mode. This [Chromium check](../tests/start.ts) covers server HTML, assets, hydration, theme storage, client navigation, reloads, history, license notices, transparent OBS output and a streamed POST to `/start/check`. Run `vpx tests/continuity.ts` for pairing, editor cookies and playback, then `vpx tests/rooms.ts` for the full room suite. The room suite exercises rate limits, so run it last.
+3. In another terminal run `vp run test:start` against each mode. This [Chromium check](../tests/start.ts) covers server HTML, assets, hydration, theme storage, client navigation, reloads, history, license notices, transparent OBS output and a streamed POST to `/start/check`. Run `vpx tests/continuity.ts` for pairing, editor cookies and playback. Run the [dashboard checks](#dashboard-editing) before `vpx tests/rooms.ts`. The room suite exercises rate limits, so run it last.
 
-The landing page and privacy policy render on the server. Open **Preview themes** to check the client-only sample at `/dashboard`. It needs no room. The editor and OBS routes reuse the existing components. Open **Licenses** for plain text. In the compiled preview, follow the final URL and check for TanStack Start in the bundled notices. Development shows the build command instead.
+The landing page and privacy policy render on the server. Open **Preview themes** to check the client-only sample at `/dashboard`. It needs no room. The Start and V1 entries share the [dashboard](../apps/web/src/features/dashboard/) and [appearance controls](../apps/web/src/features/appearance/). Open **Licenses** for plain text. In the compiled preview, follow the final URL and check for TanStack Start in the bundled notices. Development shows the build command instead.
 
 Using the compiled website as a Void auxiliary Worker returned HTML 404s for its JS. Running Start in front of native Void also redirected a rejected room upgrade. The native server therefore owns the public port. Development exercises Start's Vite server while the compiled preview exercises an actual Worker service binding.
 
@@ -98,6 +98,12 @@ Install [Vite+](https://viteplus.dev/) and run `vp install` from the repository 
 2. Run `vp run dev` to build `dist/extension-local/boxscast.js` and start the Worker at `http://127.0.0.1:5173`. If you change `VITE_BOXSCAST_LOCAL_PORT`, restart the server and reinstall the local bundle.
 3. In a second terminal, run `vp run test:local` to check the bundle, viewer revocation, reconnects and offline edits.
 4. For desktop testing, back up the installed extension and follow the [manual installation steps](../README.md#manual-installation) from step 2 using the local bundle. Restore the original file and run `spicetify apply` when finished. Local and hosted rooms have separate credentials.
+
+### Dashboard editing
+
+Run `vpx tests/dashboard.ts` against the local V1 Worker, Start development server or compiled two-Worker preview. Use the same `VITE_BOXSCAST_LOCAL_PORT` as the server and an installed Chromium as in the [continuity check](#browser-continuity-across-a-worker-change). The test creates a disposable room, pairs two browser profiles and opens a second tab. It closes the publisher, drops a save on the way to the Worker and checks reconnect, retry and both conflict choices.
+
+The test also exercises clipboard failures and fallback, reset confirmation and cooldown, single-browser logout and revocation across browsers. It uses an in-memory clipboard and rotates only the disposable room’s OBS URL.
 
 ### Browser continuity across a Worker change
 

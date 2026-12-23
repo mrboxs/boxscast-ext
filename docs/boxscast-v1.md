@@ -6,12 +6,12 @@ One room connects Spotify, the browser dashboard and OBS. The dashboard saves ap
 
 ## Who does what
 
-| Component                                             | Responsibility                                                                    |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------- |
-| [Spicetify publisher](../apps/extension/src/index.ts) | Remembers opt-in per server, shares eligible music tracks and starts pairing.     |
-| [Dashboard](../src/Dashboard.tsx)                     | Edits appearance, previews playback and manages viewer URLs and browser sessions. |
-| [Room](../apps/backend/routes/rooms/%5Bid%5D.ws.ts)   | Authenticates peers, stores configuration and broadcasts playback and appearance. |
-| [OBS viewer](../src/OverlayPage.tsx)                  | Renders the overlay and advances progress locally. Viewer access is read-only.    |
+| Component                                                          | Responsibility                                                                    |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| [Spicetify publisher](../apps/extension/src/index.ts)              | Remembers opt-in per server, shares eligible music tracks and starts pairing.     |
+| [Dashboard](../apps/web/src/features/dashboard/dashboard-page.tsx) | Edits appearance, previews playback and manages viewer URLs and browser sessions. |
+| [Room](../apps/backend/routes/rooms/%5Bid%5D.ws.ts)                | Authenticates peers, stores configuration and broadcasts playback and appearance. |
+| [OBS viewer](../src/OverlayPage.tsx)                               | Renders the overlay and advances progress locally. Viewer access is read-only.    |
 
 ## Playback
 
@@ -25,7 +25,7 @@ Pause age survives same-track seeks, theme changes and viewer refreshes. Viewers
 
 The [configuration schema](../packages/shared/src/config.ts) wraps [appearance settings](../packages/shared/src/appearance.ts) in schema version 1. Revision 0 means no saved document. Explicitly saving the defaults creates a revision.
 
-The [dashboard sync logic](../src/dashboard-sync.ts) groups edits over 150 ms and allows one pending save. A write includes the base revision and request ID. Only the matching acknowledgement completes it. A stale revision prompts the user to keep or discard local changes. After an interruption the editor reads a fresh snapshot before retrying.
+The [dashboard sync logic](../apps/web/src/features/dashboard/dashboard-sync.ts) groups edits over 150 ms and allows one pending save. A write includes the base revision and request ID. Only the matching acknowledgement completes it. A stale revision prompts the user to keep or discard local changes. After an interruption the editor reads a fresh snapshot before retrying.
 
 ## Pairing and URL recovery
 
