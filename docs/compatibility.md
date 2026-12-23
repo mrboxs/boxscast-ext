@@ -15,12 +15,15 @@ vpx tests/bundle.ts --local
 vpx scripts/ci/worker.ts backend
 vpx scripts/ci/worker.ts web
 vp run test:workers backend
+vp run test:workers v1
 vp run test:workers web
 vp run test:visual
 vp run test:upgrade
 ```
 
-The build regenerates types and runs TypeScript across the workspace. The bundle tests simulate Spicetify and WebSocket events. The Worker checks inspect the generated deployment configuration, then run the real compiled handlers in Miniflare. The visual test compares all 13 themes with the same PNG baseline twice, using the built Start and V1 styles and fonts. Run the [desktop checks](#desktop-checks) separately.
+The build regenerates types and runs TypeScript across the workspace. The bundle tests simulate Spicetify and WebSocket events. The Worker checks inspect the generated deployment configuration, then run the real compiled handlers in Miniflare. Both `test:workers v1` and `test:workers web` run the [same browser checks](../tests/continuity.ts) for pairing, saved appearance, the original dashboard bookmark and OBS playback. The first uses the unbound V1 Worker and the second uses Start through the service binding.
+
+The visual test compares all 13 themes with the same PNG baseline twice, using the built Start and V1 styles and fonts. Run the [desktop checks](#desktop-checks) separately.
 
 ### Upgrade and rollback
 
@@ -183,7 +186,9 @@ Spotify Desktop 1.3.12.2781 ran with the signed-in profile, Spicetify 2.46.7 and
 - The sample showed Midnight Lights with sharing off and no room requests. Pairing cleared the fragment and saved Paper. The same 480 × 120 Browser Source showed playback, track changes and transparent corners over a solid color.
 - A seek to 47 seconds followed by a source refresh continued from the new position. Pausing hid the card at the 5, 10 and 30 second settings. Never kept it visible past 65 seconds. Resuming restored playback.
 - With Spotify closed, the editor saved Midnight. After restarting Spotify, the original bookmark, saved theme and exact OBS URL worked. Cancelling sharing during reconnect left it off after another restart. The original application resumed playback.
-- Separate disposable rooms in the [dashboard](#dashboard-editing) and [viewer](#obs-viewer) suites covered URL reset, revocation and transparent reload. The [Cloudflare rehearsal](deployment.md#staging-rehearsal) uses a simulated publisher.
+- Separate disposable rooms in the [dashboard](#dashboard-editing) and [viewer](#obs-viewer) suites covered URL reset, revocation and transparent reload.
+
+The [Cloudflare rehearsal](deployment.md#staging-rehearsal) used a simulated publisher with native OBS. [GitHub Actions](deployment.md#github-actions-staging-verification) later verified the integrated website at `21a7a2c` through the staging backend. The signed-in playback results above apply to the local build at `5683d63`.
 
 **23 December 2026 · M10 · Linux (x86-64)**
 

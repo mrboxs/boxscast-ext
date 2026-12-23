@@ -17,7 +17,7 @@ To repeat the Worker checks locally, run `vp install --frozen-lockfile`, `vp run
 
 ## One-time setup before deployment
 
-Use protected GitHub environments restricted to `main`. Require review for production. Set `CLOUDFLARE_ACCOUNT_ID` to the account in the [backend lockfile](../apps/backend/void.lock.json). The [setup action](../.github/actions/setup/action.yml) installs Node 26.12.1, Bun 1.4.5 and the frozen workspace. Only the Cloudflare steps receive tokens. Use separate tokens for each environment. Cloudflare’s [Workers Scripts Edit](https://developers.cloudflare.com/fundamentals/api/reference/permissions/) permission covers the account. Treat access to either web token as access to deploy other Workers in that account. Protect the workflow and the target branch accordingly. Keep the recovery key in the existing backend Worker. Never add its value to GitHub or the website.
+Use protected GitHub environments restricted to `main`. Require review for production. Set `CLOUDFLARE_ACCOUNT_ID` to the account in the [backend lockfile](../apps/backend/void.lock.json). The [setup action](../.github/actions/setup/action.yml) installs Node 26.12.1, Bun 1.4.5 and the frozen workspace. Only the Cloudflare steps receive tokens. Use separate tokens for each environment. The current tokens have [account-wide Workers access](https://developers.cloudflare.com/workers/authorization/workers/). Each can deploy other Workers in that account. Protect the workflows and the target branch accordingly. Keep the recovery key in the existing backend Worker. Never add its value to GitHub or the website.
 
 | Environment          | Secret                     | Variables and target                                                                                                                                |
 | -------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -25,7 +25,7 @@ Use protected GitHub environments restricted to `main`. Require review for produ
 | `web-production`     | `CLOUDFLARE_WEB_API_TOKEN` | Private `boxscast-web`. Set `BOXSCAST_WEBSITE` to the currently public site, initially `v1`.                                                        |
 | `backend-production` | `CLOUDFLARE_API_TOKEN`     | Existing `boxscast-ext`. Set `ROOMS_NAMESPACE_ID` from the verified live `RoomsIdWs` binding and `BOXSCAST_WEBSITE` to the approved routing choice. |
 
-Keep the original repository deployment token available until the old auto-deploy workflow has been replaced on `main`. Move backend deployment access into the protected backend environment before retiring repository-level access.
+Keep deployment secrets in their respective environments. The repository-level `CLOUDFLARE_API_TOKEN` was retired during [M11](#github-actions-staging-verification). When rotating the backend token, run the [read-only checks](../scripts/ci/live.ts) with the replacement and verify the environment secret was updated before disabling the previous token.
 
 The [live checks](../scripts/ci/live.ts) expect existing Workers. Bootstrap private website targets in isolation before the first workflow run. Use each target's own clean checkout, set `BOXSCAST_WEB_STAGE` explicitly to `staging` or `production` and follow [Void's initial deployment procedure](https://void.cloud/integrations/cloudflare). Keep public routing on V1 throughout bootstrap. Disable workers.dev and preview URLs on both web targets and verify that neither has routes, custom domains, schedules or inherited secrets.
 
@@ -72,7 +72,15 @@ The test used direct Void deployments from isolated snapshots. Both private webs
 
 One staging room, a single paired Chromium profile and one 480 × 120 OBS scene survived the V1 to Start switch, the independent web release and its rollback. The same test then restored V1 by removing the binding and by reactivating the previous compatible staging Worker with its assets. Each step reconnected the publisher, reopened the bookmark, checked the saved theme and exact viewer URL, saved a different theme and displayed new playback after a native OBS refresh. The seventh check re-enabled Start on staging and repeated the editor and OBS checks. Both V1 versions used the relocated backend. The [local upgrade matrix](compatibility.md#upgrade-and-rollback) separately covers the original M0 backend.
 
-The staging and preview backends had independent recovery keys, SQLite room namespaces and rate limits. The public Worker remained on its original V1 version. The GitHub production environments kept `BOXSCAST_WEBSITE=v1`. The hosted Check and manual staging dispatch from `main` remain pending.
+The staging and preview backends had independent recovery keys, SQLite room namespaces and rate limits. The public Worker remained on its original V1 version. Both GitHub production environments kept `BOXSCAST_WEBSITE=v1`.
+
+#### GitHub Actions staging verification
+
+**24 December 2026 (WIB) · M11 · `21a7a2c`**. The [full Check run on `main`](https://github.com/mrboxs/boxscast-ext/actions/runs/51400851837) passed, including both extension bundles, the V1 and Start browser suites, visual comparisons and the upgrade and rollback rehearsal.
+
+- **Staging deployment.** [Deploy website](../.github/workflows/deploy-web.yml) ran with `promote=false`. The [first attempt](https://github.com/mrboxs/boxscast-ext/actions/runs/51401258609/attempts/1) activated the Worker, but the smoke check still saw `5683d63`. A read-only check through the staging backend then returned `21a7a2c`. The [second attempt](https://github.com/mrboxs/boxscast-ext/actions/runs/51401258609/attempts/2) passed and skipped the production job. A separate check through the same binding matched all 29 asset SHA-256 digests against the release manifest.
+- **Backend access.** Cloudflare rejected the single-Worker scope. The replacement token used the existing account-wide `Workers Scripts Write` permission with a 90-day lifetime. It passed the read-only checks for the active V1 version, room namespace, recovery binding, rate limits and cleanup schedule. After verifying the secret in `backend-production`, we removed the repository secret and disabled the old token.
+- **Public website.** The public smoke check passed on V1. The backend deployment workflow did not run.
 
 ## Before cutover
 
