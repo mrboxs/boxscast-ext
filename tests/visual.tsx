@@ -48,10 +48,12 @@ const cards = themes.map((theme) => (
 	</div>
 ))
 const baseline = 'tests/overlay-themes.png'
+const start = resolve('dist/overlay-themes.png')
+const v1 = resolve('dist/overlay-themes-v1.png')
 mkdirSync('dist', { recursive: true })
-for (const [app, prefix, filename] of [
-	['web', 'start/assets', 'overlay-themes.png'],
-	['backend', 'assets', 'overlay-themes-v1.png'],
+for (const [app, prefix, output] of [
+	['web', 'start/assets', start],
+	['backend', 'assets', v1],
 ]) {
 	const assets = resolve('apps', app, 'dist/client', prefix)
 	const styles = readdirSync(assets)
@@ -69,7 +71,6 @@ for (const [app, prefix, filename] of [
 		'.illustrated *{animation:none!important}</style>' +
 		renderToStaticMarkup(<>{cards}</>)
 	const temp = mkdtempSync(join(tmpdir(), 'boxscast-'))
-	const output = resolve('dist', filename)
 	try {
 		const page = join(temp, 'index.html')
 		writeFileSync(page, html)
@@ -91,19 +92,22 @@ for (const [app, prefix, filename] of [
 			],
 			{ stdio: 'pipe' }
 		)
-		const actual = readFileSync(output)
-		if (app === 'web' && process.argv.includes('--update')) {
-			writeFileSync(baseline, actual)
-		}
-		if (!actual.equals(readFileSync(baseline))) {
-			throw new Error(
-				'Overlay rendering changed. Compare ' + output + ' with ' + baseline
-			)
-		}
-		process.stdout.write(
-			app + ': ' + themes.length + ' overlay theme checks passed\n'
-		)
 	} finally {
 		rmSync(temp, { recursive: true, force: true })
 	}
 }
+
+const actual = readFileSync(start)
+if (actual.length === 0 || !actual.equals(readFileSync(v1))) {
+	throw new Error('Check the Start and V1 screenshots: ' + start + ' and ' + v1)
+}
+if (process.argv.includes('--update')) {
+	writeFileSync(baseline, actual)
+} else if (!actual.equals(readFileSync(baseline))) {
+	throw new Error(
+		'Overlay rendering changed. Compare ' + start + ' with ' + baseline
+	)
+}
+process.stdout.write(
+	'Start and V1 passed all ' + themes.length + ' overlay theme checks\n'
+)

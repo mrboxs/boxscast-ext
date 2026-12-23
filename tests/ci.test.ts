@@ -7,6 +7,7 @@ import { release } from '../scripts/ci/website'
 it('checks only the consumers of a scoped change', () => {
 	const docs = { code: false, web: false, extension: false, backend: false }
 	const web = { ...docs, code: true, web: true }
+	const backend = { ...docs, code: true, backend: true }
 	expect(affected(['docs/compatibility.md', 'docs/images/x.png'])).toEqual(docs)
 	expect(affected(['apps/web/src/router.tsx', 'README.md'])).toEqual(web)
 	expect(affected(['PRIVACY.md'])).toEqual(web)
@@ -14,9 +15,11 @@ it('checks only the consumers of a scoped change', () => {
 		...web,
 		extension: true,
 	})
-	expect(affected(['apps/backend/server/retention.ts'])).toEqual({
-		...docs,
-		code: true,
+	expect(affected(['apps/backend/server/retention.ts'])).toEqual(backend)
+	expect(affected(['tests/rooms.ts'])).toEqual(backend)
+	expect(affected(['tests/continuity.ts'])).toEqual(web)
+	expect(affected(['tests/rooms.ts', 'tests/continuity.ts'])).toEqual({
+		...web,
 		backend: true,
 	})
 	expect(affected(['apps/backend/middleware/website.ts'])).toEqual({
