@@ -16,6 +16,13 @@ export function affected(files: Array<string>) {
 			apps.add('web')
 		} else if (file.startsWith('apps/backend/')) {
 			apps.add('backend')
+			if (
+				/^apps\/backend\/(middleware\/|routes\/|(?:vite|void)\.config\.ts$)/.test(
+					file
+				)
+			) {
+				apps.add('web')
+			}
 		} else if (
 			file.startsWith('apps/extension/') ||
 			file === 'tests/bundle.ts'

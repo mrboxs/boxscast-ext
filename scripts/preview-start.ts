@@ -78,7 +78,7 @@ if (check) {
 		const suites = web
 			? ['start', 'continuity', 'dashboard', 'overlay']
 			: ['rooms']
-		for (const suite of suites) {
+		for (const suite of process.argv.includes('--smoke-only') ? [] : suites) {
 			// The event loop must remain free to serve requests while the suite runs.
 			const { stdout } = await promisify(execFile)(
 				'vpx',

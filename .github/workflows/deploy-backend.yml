@@ -46,10 +46,13 @@ jobs:
           vp -C apps/backend run --no-cache codegen
           vp -C apps/backend run --no-cache build
           vpx scripts/ci/worker.ts backend
-      - name: Verify Start through the isolated production binding before routing
+      - name: Check the candidate backend locally and Start through the preview binding
         id: preview
         if: inputs.website == 'start'
-        run: vpx scripts/ci/smoke.ts preview
+        run: |
+          vp -C apps/web run --no-cache build
+          vp run test:workers web --smoke-only
+          vpx scripts/ci/smoke.ts preview
       - name: Verify live room resources and deploy the backend
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

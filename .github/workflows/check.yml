@@ -66,8 +66,15 @@ jobs:
         run: |
           curl -fsSLO --retry 3 https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/linux64/chrome-linux64.zip
           echo '6b10f4a9d82f26bff4c2ad4884f3ff955245de7cd8c9ec0745eee485fdd2f4eb  chrome-linux64.zip' | sha256sum --check
-          unzip -q chrome-linux64.zip
-          echo "CHROMIUM=$RUNNER_TEMP/chrome-linux64/chrome" >> "$GITHUB_ENV"
+          sudo unzip -q chrome-linux64.zip -d /opt/boxscast-ci
+          # Ubuntu 24.04 restricts the user namespaces Chrome needs for its sandbox.
+          sudo apparmor_parser --replace <<'PROFILE'
+          abi <abi/4.0>,
+          profile boxscast-chrome /opt/boxscast-ci/chrome-linux64/chrome flags=(unconfined) {
+            userns,
+          }
+          PROFILE
+          echo "CHROMIUM=/opt/boxscast-ci/chrome-linux64/chrome" >> "$GITHUB_ENV"
       - name: Check rendering and browser journeys through the service binding
         if: steps.scope.outputs.web == 'true'
         run: |

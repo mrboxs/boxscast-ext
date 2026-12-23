@@ -14,9 +14,13 @@ it('checks only the consumers of a scoped change', () => {
 		...web,
 		extension: true,
 	})
-	expect(affected(['apps/backend/void.config.ts'])).toEqual({
+	expect(affected(['apps/backend/server/retention.ts'])).toEqual({
 		...docs,
 		code: true,
+		backend: true,
+	})
+	expect(affected(['apps/backend/middleware/website.ts'])).toEqual({
+		...web,
 		backend: true,
 	})
 	expect(affected(['apps/extension/src/session.ts'])).toEqual({
@@ -86,7 +90,8 @@ afterEach(() => {
 function simulate(
 	app: 'web' | 'backend',
 	resources: Array<{ name: string; type: string }>,
-	cron = '*/15 * * * *'
+	cron = '*/15 * * * *',
+	attachment?: 'route' | 'domain'
 ) {
 	const backend = app === 'backend'
 	const id = crypto.randomUUID()
@@ -101,6 +106,18 @@ function simulate(
 	])
 	vi.stubGlobal('fetch', (url: string) => {
 		const path = new URL(url).pathname
+		if (!backend && !path.includes('/scripts/')) {
+			const route = path.endsWith('/routes')
+			expect(url).toContain(
+				route
+					? '/workers/services/boxscast-web-staging/environments/production/routes?show_zonename=true'
+					: '/workers/domains?service=boxscast-web-staging'
+			)
+			const attached = attachment === (route ? 'route' : 'domain')
+			return Promise.resolve(
+				Response.json({ success: true, result: attached ? [{}] : [] })
+			)
+		}
 		expect(path).toContain(
 			'/workers/scripts/' +
 				(backend ? 'boxscast-ext' : 'boxscast-web-staging') +
@@ -150,3 +167,11 @@ it('blocks a website with a recovery secret', async () => {
 		'Unexpected private website binding'
 	)
 })
+it.each(['route', 'domain'] as const)(
+	'rejects a private Worker with a public %s',
+	async (attachment) => {
+		await expect(simulate('web', [], undefined, attachment)).rejects.toThrow(
+			'Unexpected public website ' + attachment
+		)
+	}
+)

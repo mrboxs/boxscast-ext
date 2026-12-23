@@ -25,13 +25,12 @@ const name = backend
 		? 'boxscast-web-staging'
 		: 'boxscast-web'
 
+const script = 'scripts/' + name + '/'
 async function read(path: string) {
 	const response = await fetch(
 		'https://api.cloudflare.com/client/v4/accounts/' +
 			account +
-			'/workers/scripts/' +
-			name +
-			'/' +
+			'/workers/' +
 			path,
 		{
 			headers: { Authorization: 'Bearer ' + token },
@@ -57,7 +56,7 @@ const { deployments } = z
 			)
 			.min(1),
 	})
-	.parse(await read('deployments'))
+	.parse(await read(script + 'deployments'))
 const { versions } = deployments[0]
 assert(
 	versions.length === 1 && versions[0].percentage === 100,
@@ -80,15 +79,15 @@ const { resources } = z
 			),
 		}),
 	})
-	.parse(await read('versions/' + version))
+	.parse(await read(script + 'versions/' + version))
 const { bindings } = resources
 const { schedules } = z
 	.object({ schedules: z.array(z.object({ cron: z.string() })) })
-	.parse(await read('schedules'))
+	.parse(await read(script + 'schedules'))
 assert.deepEqual(schedules, backend ? [{ cron: '*/15 * * * *' }] : [])
 const visibility = z
 	.object({ enabled: z.boolean(), previews_enabled: z.boolean() })
-	.parse(await read('subdomain'))
+	.parse(await read(script + 'subdomain'))
 assert.equal(visibility.enabled, backend)
 assert.equal(visibility.previews_enabled, backend)
 if (backend) {
@@ -135,4 +134,11 @@ if (backend) {
 		),
 		'Unexpected private website binding'
 	)
+	// workers.dev visibility is independent of zone routes and custom domains.
+	const routes = await read(
+		'services/' + name + '/environments/production/routes?show_zonename=true'
+	)
+	assert.deepEqual(routes, [], 'Unexpected public website route')
+	const domains = await read('domains?service=' + name)
+	assert.deepEqual(domains, [], 'Unexpected public website domain')
 }
