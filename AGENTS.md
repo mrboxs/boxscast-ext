@@ -43,6 +43,14 @@ release. Add a tool name to select part of the graph. For example, run
 
 <!--/injected-by-void-->
 
+## Boxscast workspace
+
+- Run `vp install --frozen-lockfile` from the repository root with Bun 1.4.5 and Node 26.12.1. Keep the single root lockfile. Use `vp -C apps/<name> run <script>` for one application.
+- Run `vp run codegen` to regenerate both Workers' `.void/` directories and `apps/web/src/routeTree.gen.ts`. Leave generated files out of Git. Run `vp run typecheck` for all TypeScript projects.
+- Put Start routes and features in `apps/web/src`, native APIs, rooms and cron in `apps/backend`, Spicetify code in `apps/extension` and shared contracts in `packages/shared`. Root `src/` still contains UI shared by both sites and the fallback SPA.
+- Use `vp run dev:start` for the integrated Start site and `vp run dev` for V1. The backend reads the ignored root `.env` via `apps/backend/.env`. Keep `BOXSCAST_RECOVERY_KEY_V1` backend-only. Preserve the local port, key and `.void/v3` data across manual upgrades.
+- Follow [testing](docs/compatibility.md) for compiled Worker, extension, visual and upgrade checks. Preserve the V1 rollback path until the [rollout checks](docs/tanstack-start-migration.md#rollout) pass. Follow [deployment and rollback](docs/deployment.md) for manual releases.
+
 <!-- intent-skills:start -->
 
 # TanStack Intent - before editing files, run the matching guidance command.

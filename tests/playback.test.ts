@@ -1,4 +1,4 @@
-import { defaults } from '../shared/appearance'
+import { defaults } from '@boxscast/shared/appearance'
 import { expect, it } from 'vite-plus/test'
 import {
 	createBroadcastState,
@@ -6,8 +6,8 @@ import {
 	pauseStart,
 	positionAt,
 	shouldPublish,
-} from '../shared/playback'
-import { playback } from '../shared/protocol'
+} from '@boxscast/shared/playback'
+import { playback } from '@boxscast/shared/protocol'
 
 const track = {
 	id: 'spotify:track:1',

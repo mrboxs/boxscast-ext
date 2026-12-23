@@ -1,0 +1,68 @@
+{
+	"version": 1,
+	"source": {
+		"name": "boxscast-ext",
+		"workers_dev": true,
+		"preview_urls": true,
+		"routes": [],
+		"ratelimits": [
+			{
+				"name": "SESSION_LIMIT",
+				"namespace_id": "582013",
+				"simple": {
+					"limit": 10,
+					"period": 60
+				}
+			},
+			{
+				"name": "SOCKET_LIMIT",
+				"namespace_id": "582014",
+				"simple": {
+					"limit": 60,
+					"period": 60
+				}
+			}
+		]
+	},
+	"resolved": {
+		"ratelimits": [
+			{
+				"name": "SESSION_LIMIT",
+				"namespace_id": "582013",
+				"simple": {
+					"limit": 10,
+					"period": 60
+				}
+			},
+			{
+				"name": "SOCKET_LIMIT",
+				"namespace_id": "582014",
+				"simple": {
+					"limit": 60,
+					"period": 60
+				}
+			}
+		],
+		"account_id": "af82eb1ef0fd1d756fe34d59260dd2ec",
+		"compatibility_date": "2026-03-24",
+		"durable_objects": {
+			"bindings": [
+				{
+					"name": "RoomsIdWs",
+					"class_name": "RoomsIdWs"
+				}
+			]
+		},
+		"migrations": [
+			{
+				"tag": "void-ws-v1",
+				"new_sqlite_classes": ["RoomsIdWs"]
+			}
+		],
+		"name": "boxscast-ext",
+		"workers_dev": true,
+		"preview_urls": true,
+		"routes": []
+	},
+	"text": "{\n  \"ratelimits\": [\n    {\n      \"name\": \"SESSION_LIMIT\",\n      \"namespace_id\": \"582013\",\n      \"simple\": {\n        \"limit\": 10,\n        \"period\": 60\n      }\n    },\n    {\n      \"name\": \"SOCKET_LIMIT\",\n      \"namespace_id\": \"582014\",\n      \"simple\": {\n        \"limit\": 60,\n        \"period\": 60\n      }\n    }\n  ],\n  \"account_id\": \"af82eb1ef0fd1d756fe34d59260dd2ec\",\n  \"compatibility_date\": \"2026-03-24\",\n  \"durable_objects\": {\n    \"bindings\": [\n      {\n        \"name\": \"RoomsIdWs\",\n        \"class_name\": \"RoomsIdWs\"\n      }\n    ]\n  },\n  \"migrations\": [\n    {\n      \"tag\": \"void-ws-v1\",\n      \"new_sqlite_classes\": [\n        \"RoomsIdWs\"\n      ]\n    }\n  ],\n  \"name\": \"boxscast-ext\",\n  \"workers_dev\": true,\n  \"preview_urls\": true,\n  \"routes\": []\n}\n"
+}

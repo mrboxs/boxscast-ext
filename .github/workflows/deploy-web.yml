@@ -1,0 +1,83 @@
+name: Deploy website
+
+on:
+  workflow_dispatch:
+    inputs:
+      promote:
+        description: Also deploy the verified revision to the private production Worker
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: boxscast-cloudflare
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/check.yml
+    with:
+      app: web
+
+  staging:
+    needs: check
+    runs-on: ubuntu-24.04
+    environment: web-staging
+    timeout-minutes: 20
+    env:
+      BOXSCAST_WEB_STAGE: staging
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Validate the private staging Worker
+        run: |
+          vp -C apps/web run --no-cache build
+          vpx scripts/ci/worker.ts web
+          vpx scripts/ci/assets.ts
+      - name: Deploy only to staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WEB_API_TOKEN }}
+        run: |
+          vpx scripts/ci/live.ts web before
+          vp -C apps/web run --no-cache deploy
+          vpx scripts/ci/live.ts web after
+      - name: Verify this revision through the isolated native backend
+        run: vpx scripts/ci/smoke.ts staging
+
+  production:
+    if: inputs.promote
+    needs: staging
+    runs-on: ubuntu-24.04
+    environment: web-production
+    timeout-minutes: 20
+    env:
+      BOXSCAST_WEB_STAGE: production
+      BOXSCAST_WEBSITE: ${{ vars.BOXSCAST_WEBSITE }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Validate the private production Worker and retain the previous assets
+        run: |
+          vp -C apps/web run --no-cache build
+          vpx scripts/ci/worker.ts web
+          vpx scripts/ci/assets.ts
+      - name: Deploy the tested revision without changing routing
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WEB_API_TOKEN }}
+        run: |
+          vpx scripts/ci/live.ts web before
+          vp -C apps/web run --no-cache deploy
+          vpx scripts/ci/live.ts web after
+      - name: Verify the new website and the current public routing
+        run: |
+          vpx scripts/ci/smoke.ts preview
+          vpx scripts/ci/smoke.ts public

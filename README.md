@@ -105,7 +105,13 @@ spicetify apply
 
 ## Development
 
-[Brand assets](brand/README.md) · [Architecture](docs/boxscast-v1.md) · [Testing](docs/compatibility.md) · [Cloudflare costs](docs/cloudflare-cost.md) · [V1 release checklist](docs/boxscast-release.md)
+The Bun workspace contains the [Spicetify extension](apps/extension/), [TanStack Start website](apps/web/), [native Void Worker](apps/backend/) and [shared contracts](packages/shared/). Use Node 26.12.1, Bun 1.4.5 and Vite+ from the repository root.
+
+1. Run `vp install --frozen-lockfile`. This generates the Worker types and website route tree.
+2. Set a [local recovery key](docs/compatibility.md#local-worker) once. Run `vp run dev:start` to build the local extension and serve the dashboard, overlay and room service at `http://127.0.0.1:5173`. Use `vp run dev` for the V1 fallback.
+3. Stop the server before running the [regression checks](docs/compatibility.md#reproduce-locally). The [upgrade test](docs/compatibility.md#upgrade-and-rollback) checks the released extension and original OBS URL across both websites.
+
+[Brand assets](brand/README.md) · [Architecture](docs/boxscast-v1.md) · [Testing](docs/compatibility.md) · [Deployment and rollback](docs/deployment.md) · [Cloudflare costs](docs/cloudflare-cost.md) · [V1 release checklist](docs/boxscast-release.md)
 
 ## License
 

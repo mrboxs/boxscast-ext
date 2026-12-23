@@ -1,0 +1,23 @@
+{
+	"name": "@boxscast/backend",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "vp build",
+		"codegen": "vpx ../../scripts/link-backend-env.ts && void prepare",
+		"deploy": "void deploy --platform cloudflare",
+		"dev": "vp dev",
+		"dev:start": "vp dev --mode start",
+		"typecheck": "tsc -p tsconfig.json"
+	},
+	"dependencies": {
+		"@boxscast/shared": "workspace:*",
+		"zod": "^4.6.7"
+	},
+	"devDependencies": {
+		"typescript": "~7.1.2",
+		"vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
+		"vite-plus": "1.11.1",
+		"void": "1.15.1"
+	}
+}

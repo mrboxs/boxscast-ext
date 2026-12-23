@@ -1,8 +1,11 @@
 import { expect, it } from 'vite-plus/test'
-import { artworkId } from '../extension/artwork'
-import { playback } from '../shared/protocol'
-import { coverPalette } from '../src/components/overlay/palette'
-import { accentColors, lightSwatch } from '../src/components/overlay/accents'
+import { artworkId } from '../apps/extension/src/artwork'
+import { playback } from '@boxscast/shared/protocol'
+import { coverPalette } from '../apps/web/src/features/overlay/lib/palette'
+import {
+	accentColors,
+	lightSwatch,
+} from '../apps/web/src/features/overlay/lib/accents'
 
 const id = 'ab67616d0000b273b46f74097655d7f353caab14'
 it('extracts only Spotify cover IDs, including album fallbacks', () => {

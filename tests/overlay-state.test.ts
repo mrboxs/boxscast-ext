@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vite-plus/test'
-import { defaults, type Appearance } from '../shared/appearance'
-import { createOverlayState } from '../src/overlay-state'
+import { defaults, type Appearance } from '@boxscast/shared/appearance'
+import { createOverlayState } from '../apps/web/src/features/overlay/lib/overlay-state'
 
 const track = {
 	id: 'song',

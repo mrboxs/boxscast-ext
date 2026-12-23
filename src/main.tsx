@@ -1,18 +1,26 @@
+// V1 entry for the unbound Worker and standalone SPA until cutover.
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-
 import '@/index.css'
-import App from '@/App'
 import { ThemeProvider } from '@/components/theme-provider'
+import { Landing } from './Landing'
+import { LazyDashboard } from '../apps/web/src/features/dashboard/lazy-dashboard'
+import { LegacyViewer } from './LegacyViewer'
+import { startPairing } from '../apps/web/src/features/dashboard/dashboard-session'
+
+function legacyPage() {
+	const { pathname } = location
+	if (pathname === '/dashboard' || pathname.startsWith('/dashboard/')) {
+		return <LazyDashboard pairing={startPairing()} />
+	}
+	if (pathname.startsWith('/overlay/')) {
+		return <LegacyViewer />
+	}
+	return <Landing />
+}
 
 createRoot(document.getElementById('root')!).render(
 	<StrictMode>
-		<ThemeProvider
-			defaultTheme="system"
-			disableTransitionOnChange
-			storageKey="theme"
-		>
-			<App />
-		</ThemeProvider>
+		<ThemeProvider>{legacyPage()}</ThemeProvider>
 	</StrictMode>
 )

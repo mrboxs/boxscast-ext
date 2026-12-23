@@ -1,8 +1,8 @@
 import { getRoom } from 'void/ws/server'
-import sweep from '../crons/rooms'
+import sweep from '../apps/backend/crons/rooms'
 import { expect, it, vi } from 'vite-plus/test'
-import room from '../routes/rooms/[id].ws'
-import { retentionMs } from '../server/retention'
+import room from '../apps/backend/routes/rooms/[id].ws'
+import { retentionMs } from '../apps/backend/server/retention'
 
 vi.mock('void/ws/server', () => ({ getRoom: vi.fn() }))
 

@@ -1,0 +1,86 @@
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main, dev, feat/tanstack-start-monorepo]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      app:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Select affected consumers
+        id: scope
+        env:
+          APP: ${{ inputs.app }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: vpx scripts/ci/changes.ts
+      - name: Check documentation
+        run: |
+          vp fmt --check '*.md' 'docs/**/*.md' 'brand/*.md' 'marketplace/*.md'
+          vpx scripts/ci/docs.ts
+      - name: Check source and unit tests
+        if: steps.scope.outputs.code == 'true'
+        run: |
+          vp check
+          vp run typecheck
+          vp test
+      - name: Check hosted and local bundles
+        if: steps.scope.outputs.extension == 'true'
+        run: |
+          vp run build:extension
+          vp run test:bundle
+          vp run build:extension:local
+          vpx tests/bundle.ts --local
+      - name: Build the native Worker and V1 assets
+        if: steps.scope.outputs.backend == 'true' || steps.scope.outputs.web == 'true'
+        run: |
+          vp run build:backend
+          vpx scripts/ci/worker.ts backend
+      - name: Exercise room integration on the unbound Worker
+        if: steps.scope.outputs.backend == 'true'
+        run: vp run test:workers backend
+      - name: Build Start and verify its private Worker
+        if: steps.scope.outputs.web == 'true'
+        run: |
+          vp run build:web
+          vpx scripts/ci/worker.ts web
+      - name: Install Chrome for Testing matching the visual baseline
+        if: steps.scope.outputs.web == 'true'
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSLO --retry 3 https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/linux64/chrome-linux64.zip
+          echo '6b10f4a9d82f26bff4c2ad4884f3ff955245de7cd8c9ec0745eee485fdd2f4eb  chrome-linux64.zip' | sha256sum --check
+          sudo unzip -q chrome-linux64.zip -d /opt/boxscast-ci
+          # Ubuntu 24.04 restricts the user namespaces Chrome needs for its sandbox.
+          sudo apparmor_parser --replace <<'PROFILE'
+          abi <abi/4.0>,
+          profile boxscast-chrome /opt/boxscast-ci/chrome-linux64/chrome flags=(unconfined) {
+            userns,
+          }
+          PROFILE
+          echo "CHROMIUM=/opt/boxscast-ci/chrome-linux64/chrome" >> "$GITHUB_ENV"
+      - name: Check rendering and browser journeys on V1 and Start
+        if: steps.scope.outputs.web == 'true'
+        run: |
+          vp run test:visual
+          vp run test:workers v1
+          vp run test:workers web
+      - name: Rehearse V1 upgrade and rollback with the released publisher
+        if: steps.scope.outputs.web == 'true' && steps.scope.outputs.backend == 'true' && steps.scope.outputs.extension == 'true'
+        run: vp run test:upgrade

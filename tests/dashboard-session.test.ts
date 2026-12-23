@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vite-plus/test'
-import { startPairing } from '../src/dashboard-session'
+import { startPairing } from '../apps/web/src/features/dashboard/dashboard-session'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -7,7 +7,8 @@ it('strips the pairing fragment before exchange and reloads using only the cooki
 	const id = crypto.randomUUID()
 	const pathname = '/dashboard/' + id
 	const grant = 'g'.repeat(72)
-	const location = { pathname, hash: '#' + grant }
+	const location = { pathname, search: '?view=theme', hash: '#' + grant }
+	const state = { __TSR_key: 'editor', __TSR_index: 1 }
 	const replaceState = vi.fn(() => {
 		location.hash = ''
 	})
@@ -16,10 +17,14 @@ it('strips the pairing fragment before exchange and reloads using only the cooki
 		return Promise.resolve(new Response('{}'))
 	})
 	vi.stubGlobal('location', location)
-	vi.stubGlobal('history', { replaceState })
+	vi.stubGlobal('history', { replaceState, state })
 	vi.stubGlobal('fetch', send)
 	expect(await startPairing()).toBe(id)
-	expect(replaceState).toHaveBeenCalledWith(null, '', pathname)
+	expect(replaceState).toHaveBeenCalledWith(
+		state,
+		'',
+		pathname + location.search
+	)
 	expect(await startPairing()).toBe(id)
 	expect(send).toHaveBeenCalledExactlyOnceWith(
 		'/api/editor/' + id,
