@@ -1,10 +1,10 @@
 # Boxscast migration to TanStack Start
 
-**24 December 2026 · [M12 monitoring](#m12--switch-production-to-start-and-monitor-the-rollout).** Production switched to TanStack Start at 02:27:29 WIB on [`97fef64`](https://github.com/mrboxs/boxscast-ext/commit/97fef6427b3c04875fccb8a92340329e73c8a11f). The native Worker still owns the public origin and room state. Keep V1 and its assets available for [rollback](deployment.md#rollback-decisions).
+**25 December 2026 · [M12 complete](#m12--switch-production-to-start-and-monitor-the-rollout).** Production switched to TanStack Start on 24 December at 02:27:29 WIB on [`97fef64`](https://github.com/mrboxs/boxscast-ext/commit/97fef6427b3c04875fccb8a92340329e73c8a11f). The [first full day on Start](cloudflare-cost.md#m12-production-comparison) ended on 25 December at 02:27:30 WIB with no unresolved rollout regression. The native Worker still owns the public origin and room state.
 
 The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands), [M2 shared contracts](compatibility.md#shared-contracts), [M3 extension isolation](compatibility.md#spicetify-extension) and [M4 backend isolation](compatibility.md#native-void-backend) are complete. The M5 two-Worker proof, [M6 website routes](compatibility.md#tanstack-start-integration-check), [M7 dashboard](compatibility.md#dashboard-editing) and [M8 OBS viewer](compatibility.md#obs-viewer) passed locally. The [M9 workflows](deployment.md) are in place. M10 passed the [local upgrade and rollback matrix](compatibility.md#upgrade-and-rollback).
 
-**Still pending.** Compare the [first full day on Start](cloudflare-cost.md#m12-production-comparison) with V1 and resolve any regressions. [M13](#m13--retire-the-v1-spa-and-clean-up-the-workspace) removes the old SPA only after M12 passes.
+**Still pending.** [M13](#m13--retire-the-v1-spa-and-clean-up-the-workspace) has not started. Keep V1 and its assets available for [rollback](deployment.md#rollback-decisions).
 
 Move every website route to TanStack Start in a Bun workspace managed with Vite+. Keep the [V1 room service](boxscast-v1.md), installed Spicetify extensions, paired browsers and OBS sources working throughout the migration. A user with a valid session and an existing OBS URL should be able to refresh both after deployment and keep streaming.
 
@@ -412,7 +412,9 @@ Production snapshots, the live comparison and any change to public routing belon
 - [x] [Promote the verified website](deployment.md#m12-production-cutover). Check HTML, scripts, styles, streaming and revision through preview while the public origin still serves V1.
 - [x] Follow the [backend routing procedure](deployment.md#backend-release-and-routing). Select `start` in the protected backend environment and at dispatch. Verify the public revision before updating the website environment to match.
 - [x] [Reopen the original bookmark and refresh the existing Browser Source](compatibility.md#m12-production-continuity). Verify playback, editing, reconnects and assets in already-open tabs without reinstalling the extension, pairing again or changing the OBS URL.
-- [ ] Keep V1 available for **at least 24 hours after cutover**. Compare [rollout metrics](cloudflare-cost.md#rollout-monitoring) with V1, including HTTP 4xx and 5xx responses, pairing and session failures, WebSocket reconnects, missing assets, Durable Object errors, Worker CPU, requests, scheduled cleanup and cost.
+- [x] Keep V1 available for **at least 24 hours after cutover**. Compare [rollout metrics](cloudflare-cost.md#m12-production-comparison) with V1, including HTTP 4xx and 5xx responses, pairing and session failures, WebSocket reconnects, missing assets, Durable Object errors, Worker CPU, requests, scheduled cleanup and cost.
+
+**Result.** [Both Worker versions](deployment.md#m12-production-cutover) stayed at 100% throughout the window. All 48 assets matched and all 96 cleanup slots succeeded. Neither Worker reported invocation errors or HTTP 5xx. Room disconnects increased, with the same five-minute peak per room as V1. The original editor and OBS source reconnected successfully.
 
 **Exit when** the public checks pass, the observation period is complete and no rollout regression remains unresolved. If continuity breaks, follow the [rollback procedure](#rollback), verify the original room and repeat the observation period after the next cutover.
 
@@ -508,8 +510,8 @@ Reserve at least 24 hours of elapsed time for M12 monitoring. Review M13 as a se
 - [ ] TanStack Start owns every website route. The manual SPA router has been retired.
 - [x] Dashboard editing, conflicts, reconnects, all 13 themes and transparent OBS playback pass on the migrated site.
 - [x] Signed-in Spotify and Spicetify playback passes with native OBS. Staging demonstrates independent website deployment and both recovery paths.
-- [ ] Existing users keep their valid sessions, OBS URLs, saved appearance and installed extension without pairing or installing again.
+- [x] Existing users keep their valid sessions, OBS URLs, saved appearance and installed extension without pairing or installing again, verified in the [original production test room](compatibility.md#m12-production-continuity).
 - [x] The public origin, Durable Object namespace, migration history, recovery key, rate limits and scheduled cleanup remain intact.
-- [ ] At least 24 hours of production monitoring are complete and all rollout regressions are resolved.
+- [x] At least [24 hours of production monitoring](cloudflare-cost.md#m12-production-comparison) are complete and all rollout regressions are resolved.
 - [ ] Website and backend deployments, the extension release and Marketplace synchronization follow their intended triggers.
 - [ ] A clean checkout builds and passes the release checks without SPA source. The documented rollback procedure restores access to an existing room using the archived Worker and assets while preserving stored data.

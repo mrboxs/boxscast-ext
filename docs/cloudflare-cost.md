@@ -57,11 +57,33 @@ The [production switch](deployment.md#m12-production-cutover) occurred during th
 | V1 baseline       | 22 Dec 2026 19:27:29 | 23 Dec 2026 19:27:29 |
 | Start observation | 23 Dec 2026 19:27:30 | 24 Dec 2026 19:27:30 |
 
-**V1 baseline.** The native Worker reported 415 requests, 1,492,503 µs CPU and zero invocation errors. HTTP responses included ten 404s, one 426 and no 5xx. The private website handled 18 preview requests with 424,024 µs CPU and no errors. Analytics recorded 95 successful cleanup minutes and no failures. The missing minute was 23 December at 16:30 UTC. Successful room RPCs appeared in all 96 slots.
+**24 December 2026 · Final check.** The [public checks and asset verification](deployment.md#m12-production-cutover) passed. A second query of both windows after 19:40 UTC picked up delayed V1 data. The native Worker count rose from 415 to 419 and room disconnects from 66 to 69. The table uses the refreshed results for the same account and room namespace.
 
-The namespace recorded 71 HTTP invocations, 114 RPCs and 3,812 hibernation messages, or about 376 request equivalents. All 66 HTTP error records were disconnects. The namespace used 5.65 GB-s, read 702 rows and wrote 163. No CPU limit, memory limit or fatal internal errors appeared. Stored bytes had no sample.
+| Metric                                      |                       V1 |                    Start |
+| ------------------------------------------- | -----------------------: | -----------------------: |
+| Native Worker requests / errors             |                  419 / 0 |                  517 / 0 |
+| Native Worker CPU / mean per request        |   1,520,168 µs / 3.63 ms |   1,612,994 µs / 3.12 ms |
+| Website Worker requests / errors            |                   18 / 0 |                   27 / 0 |
+| Website Worker CPU / mean per request       |    424,024 µs / 23.56 ms |    475,695 µs / 17.62 ms |
+| HTTP 4xx / 5xx across both Workers          |                   11 / 0 |                    7 / 0 |
+| Native fetches with status 0                |                       84 |                       94 |
+| Successful cleanup slots                    |                  95 / 96 |                  96 / 96 |
+| Room HTTP invocations / RPCs                |                 75 / 114 |                 94 / 120 |
+| Incoming hibernation messages               |                    3,812 |                    3,675 |
+| Room disconnects (client / response stream) |                   66 / 3 |                   87 / 3 |
+| Durable Object CPU / duration               | 5,073,621 µs / 5.65 GB-s | 3,593,931 µs / 6.69 GB-s |
+| Rows read / written                         |                702 / 163 |                586 / 138 |
+| Estimated DO request equivalents            |                   379.60 |                   397.75 |
 
-**Start observation in progress.** The initial check through 19:31:21 UTC found no Worker errors or HTTP 5xx. Two 404s coincided with the missing-API probes. The 19:30 cleanup succeeded. This sample includes asset verification traffic. Wait for the full window and delayed analytics before comparing costs, reconnects and failure rates or closing M12.
+**Traffic and HTTP.** Native requests rose 23.4% and CPU per request fell 14.0%. The windows include verification traffic. The private website handled preview traffic during V1 and forwarded requests during Start, so adding both Workers would double-count some requests. V1 returned ten 404s and one 426. All seven Start 404s coincided by minute and count with the streamed 202 probes. This matches the deliberate missing-API checks, though the aggregates lack request paths. Neither window showed 401, 403 or 429 responses. Status 0 means no HTTP response was recorded.
+
+**Connections.** All Durable Object error records were disconnects. There were no exceptions, CPU or memory limit failures or fatal internal errors. Disconnects occurred in 61 distinct minutes on V1 and 83 on Start. The peak for one room was five in five minutes in both windows. These counts cannot identify individual reconnect attempts. The [production continuity test](compatibility.md#m12-production-continuity) confirmed reconnects, one pairing exchange and reuse of the editor session and OBS source.
+
+**Cleanup.** Neither window recorded a failed run. Only V1 lacked a sample at 16:30 UTC on 23 December. Successful room RPCs covered all 96 slots in both windows, but cannot confirm the missing V1 run.
+
+**Cost estimate.** Using HTTP + RPC + incoming messages / 20, Start used `94 + 120 + 3,675 / 20 = 397.75` request equivalents, up 4.8% from V1. Repeating each day 30 times gives 11,388 requests and 169.41 GB-s for V1 versus 11,932.5 requests and 200.69 GB-s for Start. Both fit the [Workers Paid model](#v1-baseline) at **$5/month** with no projected overage if Boxscast has the full account allowances.
+
+**Data limits.** Open sockets can delay reporting. Neither window returned a stored-byte sample. Streamer hours and account billing data were unavailable, so per-streamer usage and actual charges remain unverified.
 
 ## V1 first-day results
 
