@@ -21,13 +21,11 @@ assert(
 	'Provide the full, distinct commit IDs of the initial and second website builds'
 )
 const phases = [
-	['Pair on V1', undefined],
-	['Bind the staging website', original],
+	['Pair on the initial staging website', original],
 	['Deploy another staging website revision', release],
 	['Roll back the staging website', original],
-	['Remove WEBSITE to serve V1', undefined],
-	['Restore the recorded V1 Worker and assets', undefined],
-	['Restore the staging binding', original],
+	['Restore the previous staging backend', original],
+	['Restore the candidate staging backend', original],
 ] as const
 const browser = await chromium.launch({
 	executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium',
@@ -40,22 +38,18 @@ const terminal = createInterface({
 const client = roomClient(origin, spotifyOrigin)
 // Probe the deployment from a fresh process. A lagging edge must not cost
 // us the editor session or trigger another pairing attempt.
-async function verifySite(revision: string | undefined) {
+async function verifySite(revision: string) {
 	for (;;) {
 		try {
-			await promisify(execFile)(
-				'vpx',
-				['scripts/ci/smoke.ts', revision ? 'staging' : 'staging-v1'],
-				{
-					env: {
-						...process.env,
-						BOXSCAST_WEB_STAGE: 'staging',
-						GITHUB_SHA: revision,
-						GITHUB_OUTPUT: undefined,
-					},
-				}
-			)
-			process.stdout.write('Verified ' + (revision ?? 'V1') + '\n')
+			await promisify(execFile)('vpx', ['scripts/ci/smoke.ts', 'staging'], {
+				env: {
+					...process.env,
+					BOXSCAST_WEB_STAGE: 'staging',
+					GITHUB_SHA: revision,
+					GITHUB_OUTPUT: undefined,
+				},
+			})
+			process.stdout.write('Verified ' + revision + '\n')
 			return
 		} catch {
 			const answer = await terminal.question(
@@ -74,7 +68,7 @@ try {
 	const viewer = await browser.newPage({
 		viewport: { width: 480, height: 120 },
 	})
-	await verifySite(undefined)
+	await verifySite(original)
 	phase = 'create room'
 	const room = await client.create()
 	const bookmark = origin + '/dashboard/' + room.id

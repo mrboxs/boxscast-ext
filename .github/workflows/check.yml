@@ -3,7 +3,7 @@ name: Check
 on:
   pull_request:
   push:
-    branches: [main, dev, feat/tanstack-start-monorepo]
+    branches: [main, dev]
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -47,19 +47,16 @@ jobs:
           vp run test:bundle
           vp run build:extension:local
           vpx tests/bundle.ts --local
-      - name: Build the native Worker and V1 assets
+      - name: Build both Workers and verify their binding
         if: steps.scope.outputs.backend == 'true' || steps.scope.outputs.web == 'true'
         run: |
           vp run build:backend
           vpx scripts/ci/worker.ts backend
-      - name: Exercise room integration on the unbound Worker
-        if: steps.scope.outputs.backend == 'true'
-        run: vp run test:workers backend
-      - name: Build Start and verify its private Worker
-        if: steps.scope.outputs.web == 'true'
-        run: |
           vp run build:web
           vpx scripts/ci/worker.ts web
+      - name: Exercise room integration on the native Worker
+        if: steps.scope.outputs.backend == 'true'
+        run: vp run test:workers backend
       - name: Install Chrome for Testing matching the visual baseline
         if: steps.scope.outputs.web == 'true'
         working-directory: ${{ runner.temp }}
@@ -75,11 +72,10 @@ jobs:
           }
           PROFILE
           echo "CHROMIUM=/opt/boxscast-ci/chrome-linux64/chrome" >> "$GITHUB_ENV"
-      - name: Check rendering and browser journeys on V1 and Start
+      - name: Check Start rendering and browser journeys
         if: steps.scope.outputs.web == 'true'
         run: |
           vp run test:visual
-          vp run test:workers v1
           vp run test:workers web
       - name: Rehearse V1 upgrade and rollback with the released publisher
         if: steps.scope.outputs.web == 'true' && steps.scope.outputs.backend == 'true' && steps.scope.outputs.extension == 'true'

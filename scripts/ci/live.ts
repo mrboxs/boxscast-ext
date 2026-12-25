@@ -7,7 +7,6 @@ const {
 	CLOUDFLARE_API_TOKEN: token,
 	CLOUDFLARE_ACCOUNT_ID: account,
 	BOXSCAST_WEB_STAGE: stage,
-	BOXSCAST_WEBSITE: site,
 	ROOMS_NAMESPACE_ID: namespace,
 } = process.env
 assert(
@@ -19,9 +18,6 @@ const expectedVersion = process.argv.at(4)
 assert(phase === 'before' || phase === 'after')
 assert(app === 'web' || app === 'backend')
 const backend = app === 'backend'
-if (backend && phase === 'after') {
-	assert(site === 'start' || site === 'v1', 'Set the expected backend routing')
-}
 if (!backend) assert(stage === 'staging' || stage === 'production')
 const name = backend
 	? 'boxscast-ext'
@@ -132,10 +128,10 @@ if (backend) {
 		)
 	}
 	const website = bindings.find((b) => b.name === 'WEBSITE')
-	if (website) {
-		assert(website.type === 'service' && website.service === 'boxscast-web')
-	}
-	if (phase === 'after') assert.equal(Boolean(website), site === 'start')
+	assert(
+		website?.type === 'service' && website.service === 'boxscast-web',
+		'Expected the Start website binding'
+	)
 } else {
 	assert(
 		!bindings.some(

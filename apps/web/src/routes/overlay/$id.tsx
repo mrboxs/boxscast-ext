@@ -3,7 +3,7 @@ import {
 	trimPathRight,
 	useLocation,
 } from '@tanstack/react-router'
-import { OverlayPage } from '#/features/overlay/overlay-page'
+import { OverlayPage } from '@/features/overlay/overlay-page'
 
 export const Route = createFileRoute('/overlay/$id')({
 	ssr: false,

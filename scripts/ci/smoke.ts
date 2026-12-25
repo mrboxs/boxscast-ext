@@ -4,8 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { localServer } from '../local-origin.ts'
 import { deployed, origins, read, release } from './website.ts'
 
-const probe = process.argv[2]
-const target = probe === 'staging-v1' ? 'staging' : probe
+const target = process.argv[2]
 assert(
 	target === 'staging' ||
 		target === 'preview' ||
@@ -14,21 +13,15 @@ assert(
 )
 const origin = target === 'local' ? localServer().origin : origins[target]
 const {
-	BOXSCAST_WEBSITE: site,
 	BOXSCAST_WEB_STAGE: stage,
 	GITHUB_OUTPUT,
 	GITHUB_SHA,
 	WEB_REVISION,
 } = process.env
-if (target === 'public') assert(site === 'v1' || site === 'start')
-const start =
-	probe === 'staging' ||
-	probe === 'preview' ||
-	((probe === 'public' || probe === 'local') && site === 'start')
 // The backend job discovers the independently released website on preview.
 // Its public check must then see that exact revision.
 const expected =
-	!start || target === 'local' || (target === 'preview' && !stage)
+	target === 'local' || (target === 'preview' && !stage)
 		? undefined
 		: release.shape.revision.parse(
 				target === 'public' && !stage ? WEB_REVISION : GITHUB_SHA
@@ -37,17 +30,16 @@ const expected =
 async function smoke() {
 	const home = await (await read(origin + '/', 'text/html')).text()
 	assert.match(home, /<title>Boxscast · Now Playing<\/title>/)
-	// The original production SPA catches unknown GETs. Only a website-only
-	// promotion can still face it. Keep GET strict for every backend deployment.
-	const legacy = target === 'public' && stage === 'production' && site === 'v1'
 	const api = await fetch(origin + '/api/missing', {
-		method: legacy ? 'POST' : 'GET',
 		redirect: 'error',
 		signal: AbortSignal.timeout(15000),
 	})
 	assert.equal(api.status, 404)
-	assert(!api.headers.get('content-type')?.includes('html'))
-	const prefix = start ? '/start/assets/' : '/assets/'
+	assert(
+		!api.headers.get('content-type')?.includes('html'),
+		'API returned HTML'
+	)
+	const prefix = '/start/assets/'
 	for (const [suffix, type] of [
 		['.js', 'text/javascript'],
 		['.css', 'text/css'],
@@ -59,7 +51,6 @@ async function smoke() {
 		assert(asset, 'Missing ' + prefix + suffix)
 		await read(origin + asset, type)
 	}
-	if (!start) return
 	const url = origin + '/start/check?probe=deploy'
 	const response = await fetch(url, {
 		method: 'POST',

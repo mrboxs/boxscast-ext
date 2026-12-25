@@ -2,15 +2,13 @@
 import { defineConfig } from 'void/config'
 
 export default defineConfig({
-	routing: { notFound: 'single-page-application' },
+	routing: { notFound: 'none' },
 	cloudflare: {
 		name: 'boxscast-ext',
 		workers_dev: true,
 		preview_urls: true,
 		routes: [],
-		...(process.env.BOXSCAST_WEBSITE === 'start' && {
-			services: [{ binding: 'WEBSITE', service: 'boxscast-web' }],
-		}),
+		services: [{ binding: 'WEBSITE', service: 'boxscast-web' }],
 		ratelimits: [
 			{
 				name: 'SESSION_LIMIT',

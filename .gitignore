@@ -40,6 +40,6 @@ routeTree.gen.ts
 .vitest/
 
 # Retained client assets for V1 and Start releases
-/brand/web/assets/
+/apps/backend/public/assets/
 /brand/web/start/assets/
 /brand/web/start/release.json

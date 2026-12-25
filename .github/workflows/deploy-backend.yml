@@ -2,12 +2,6 @@ name: Deploy backend
 
 on:
   workflow_dispatch:
-    inputs:
-      website:
-        description: Confirm routing selected in the backend-production environment
-        type: choice
-        required: true
-        options: [v1, start]
 
 permissions:
   contents: read
@@ -29,32 +23,26 @@ jobs:
     environment: backend-production
     timeout-minutes: 20
     env:
-      BOXSCAST_WEBSITE: ${{ vars.BOXSCAST_WEBSITE }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_WORKERS_SUBDOMAIN: isntboxs
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Require explicit agreement on the website binding
-        env:
-          EXPECTED: ${{ inputs.website }}
-        run: test "$BOXSCAST_WEBSITE" = "$EXPECTED"
       - uses: ./.github/actions/setup
+      - name: Retain the last public V1 assets for open tabs
+        run: vpx scripts/ci/assets.ts backend
       - name: Validate the exact backend configuration
         run: |
           vp -C apps/backend run --no-cache codegen
           vp -C apps/backend run --no-cache build
-          vpx scripts/ci/worker.ts backend
+          vpx scripts/ci/worker.ts backend production
       - name: Check the candidate backend locally and Start through the preview binding
         id: preview
-        if: inputs.website == 'start'
         run: |
           vp -C apps/web run --no-cache build
           vp run test:workers web --smoke-only
           vpx scripts/ci/smoke.ts preview
-      - name: Retain the last public V1 assets for open tabs
-        run: vpx scripts/ci/assets.ts backend
       - name: Verify live room resources and deploy the backend
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

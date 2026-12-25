@@ -7,7 +7,7 @@ import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import { defineConfig, lazyPlugins } from 'vite-plus'
 import { voidPlugin } from 'void'
 import { localServer, secondaryPort } from '../../scripts/local-origin.ts'
-import { brandDir, licenseAliases } from '../../scripts/website-assets.ts'
+import { brandDir, licenseAliases } from './website-assets.ts'
 
 const { host } = localServer()
 const root = resolve(import.meta.dirname, '../..')
@@ -23,12 +23,11 @@ export default defineConfig(({ command, isPreview }) => ({
 		host,
 		port: secondaryPort(),
 		strictPort: true,
-		// The public V1 server already handles its own HMR upgrades at /.
+		// Keep Start HMR separate from Void's own WebSocket endpoint.
 		ws: { path: '/__start_hmr' },
 		fs: {
 			allow: [
 				import.meta.dirname,
-				resolve(root, 'src'),
 				brandDir,
 				resolve(root, 'brand/logos'),
 				resolve(root, 'PRIVACY.md'),

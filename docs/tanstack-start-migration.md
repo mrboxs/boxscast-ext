@@ -4,7 +4,7 @@
 
 The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands), [M2 shared contracts](compatibility.md#shared-contracts), [M3 extension isolation](compatibility.md#spicetify-extension) and [M4 backend isolation](compatibility.md#native-void-backend) are complete. The M5 two-Worker proof, [M6 website routes](compatibility.md#tanstack-start-integration-check), [M7 dashboard](compatibility.md#dashboard-editing) and [M8 OBS viewer](compatibility.md#obs-viewer) passed locally. The [M9 workflows](deployment.md) are in place. M10 passed the [local upgrade and rollback matrix](compatibility.md#upgrade-and-rollback).
 
-**Still pending.** [M13](#m13--retire-the-v1-spa-and-clean-up-the-workspace) has not started. Keep V1 and its assets available for [rollback](deployment.md#rollback-decisions).
+**[M13](#m13--retire-the-v1-spa-and-clean-up-the-workspace) in progress.** Start owns every website route in this branch. The [archived Worker](deployment.md#archived-v1-recovery) remains the V1 recovery path. The candidate still needs the [live staging rehearsal](deployment.md#staging-rehearsal).
 
 Move every website route to TanStack Start in a Bun workspace managed with Vite+. Keep the [V1 room service](boxscast-v1.md), installed Spicetify extensions, paired browsers and OBS sources working throughout the migration. A user with a valid session and an existing OBS URL should be able to refresh both after deployment and keep streaming.
 
@@ -50,80 +50,41 @@ boxscast-ext  (existing native Void Worker)
 
 The [extension stores credentials by origin](../apps/extension/src/session.ts). The [editor API](../apps/backend/routes/api/editor/%5Bid%5D.ts) checks the request origin, scopes its cookie to the room and builds OBS URLs from the origin. Keep these paths and the public hostname stable. Reserve API and room paths for the backend, including errors and ordinary HTTP requests to a WebSocket path. Keep each Worker's deployment checks local to that Worker.
 
-**Alternative if M5 fails.** Evaluate [TanStack Start SPA mode](https://tanstack.com/start/latest/docs/framework/react/guide/spa-mode) with prerendered public pages and [static assets served by the native Void app](https://void.cloud/guide/app-types#adding-a-backend-to-a-static-site). This keeps one Worker and gives up request-time Start SSR and server functions. Document how the SPA shell, deep links, assets and plain-text licenses work before adopting this alternative.
-
 ## Target repository layout
-
-This is the intended end state. Keep the current website available until its replacement and rollback path have passed testing.
 
 ```text
 boxscast-ext/
 ├── apps/
 │   ├── web/
-│   │   ├── public/                    # Favicons, touch icon and web manifest
 │   │   ├── src/
-│   │   │   ├── routes/
-│   │   │   │   ├── __root.tsx
-│   │   │   │   ├── index.tsx
-│   │   │   │   ├── dashboard/
-│   │   │   │   │   ├── index.tsx
-│   │   │   │   │   └── $id.tsx
-│   │   │   │   ├── overlay/$id.tsx
-│   │   │   │   ├── privacy.tsx
-│   │   │   │   └── licenses.ts
-│   │   │   ├── features/{dashboard,appearance,overlay}/
-│   │   │   ├── components/{ui,brand}/
-│   │   │   ├── providers/
-│   │   │   ├── hooks/
+│   │   │   ├── routes/                # Start documents, dashboard, overlay, licenses
+│   │   │   ├── features/              # Dashboard, appearance, overlay
+│   │   │   ├── components/            # UI SDK, theme provider, brand
 │   │   │   ├── lib/
+│   │   │   ├── licenses.ts
 │   │   │   ├── router.tsx
-│   │   │   ├── routeTree.gen.ts
 │   │   │   └── styles.css
 │   │   ├── components.json
-│   │   ├── tsr.config.json
-│   │   ├── package.json
-│   │   ├── tsconfig.json
+│   │   ├── website-assets.ts
 │   │   ├── vite.config.ts
-│   │   ├── void.config.ts
-│   │   └── void.lock.json
+│   │   └── void.config.ts
 │   ├── backend/
-│   │   ├── routes/
-│   │   │   ├── api/sessions.ts
-│   │   │   ├── api/editor/[id].ts
-│   │   │   └── rooms/[id].ws.ts
-│   │   ├── server/                    # Credentials, pairing, retention, config, viewer
+│   │   ├── routes/                    # Native API and WebSocket routes
+│   │   ├── middleware/website.ts       # Start service binding
+│   │   ├── server/
 │   │   ├── crons/
 │   │   ├── db/
 │   │   ├── env.ts
-│   │   ├── package.json
-│   │   ├── tsconfig.json
 │   │   ├── vite.config.ts
 │   │   ├── void.config.ts
-│   │   └── void.lock.json             # Preserve the existing backend resource history
-│   └── extension/
-│       ├── src/                       # Entry, artwork, modal, session and updates
-│       ├── globals.d.ts
-│       ├── package.json
-│       ├── tsconfig.json
-│       └── vite.config.ts
-├── packages/shared/
-│   ├── src/                           # Appearance, config, connection, playback, protocol, local
-│   ├── package.json
-│   └── tsconfig.json
-├── brand/
+│   │   └── void.lock.json             # Backend resource history
+│   └── extension/                      # Spicetify client and release build
+├── packages/shared/                   # Protocol, schemas and client helpers
+├── brand/web/                         # Start public directory
 ├── docs/
-├── marketplace/
 ├── scripts/
 ├── tests/
-├── .github/
-├── AGENTS.md
-├── CHANGELOG.md
-├── LICENSE
-├── PRIVACY.md
-├── README.md
-├── manifest.json
 ├── package.json
-├── tsconfig.json
 ├── vite.config.ts
 └── bun.lock
 ```
@@ -202,7 +163,7 @@ Start `vp run dev`, then run `vp run test:local` in a second terminal.
 - [x] Exclude generated files from formatting and linting. Ensure route and binding types are available before type checking a clean checkout.
 - [x] Make CI target workspaces explicitly. Check that no noninteractive build opens a package picker or depends on a developer's current directory.
 
-M1 keeps the full website and backend on the original Worker. The [workspace commands](compatibility.md#workspace-commands) provide a standalone SPA preview until the separate web Worker is proven in M5. The commands below describe the target architecture.
+M1 introduced workspaces while the original Worker still hosted the website. The [current workspace commands](compatibility.md#workspace-commands) now serve Start by default.
 
 | Command                                                   | Expected result                                                            |
 | --------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -273,7 +234,7 @@ The [local upgrade checks](compatibility.md#native-void-backend) reopened a room
 
 ### M6 — Move website routing and public pages
 
-The [Start file routes](../apps/web/src/routes/) use [selective SSR](https://tanstack.com/start/latest/docs/framework/react/guide/selective-ssr) for browser-dependent features. The [V1 entry](../src/main.tsx) retains its own dispatch for the unbound Worker. The two sites share the [landing page](../src/Landing.tsx), [dashboard](../apps/web/src/features/dashboard/dashboard-page.tsx) and [viewer](../apps/web/src/features/overlay/overlay-page.tsx) during the migration.
+The [Start file routes](../apps/web/src/routes/) use [selective SSR](https://tanstack.com/start/latest/docs/framework/react/guide/selective-ssr) for the [landing page](../apps/web/src/routes/index.tsx), [dashboard](../apps/web/src/features/dashboard/dashboard-page.tsx) and [viewer](../apps/web/src/features/overlay/overlay-page.tsx).
 
 | Public path      | Target under `apps/web/src/routes/` | Rendering and expected behavior                                             |
 | ---------------- | ----------------------------------- | --------------------------------------------------------------------------- |
@@ -285,15 +246,15 @@ The [Start file routes](../apps/web/src/routes/) use [selective SSR](https://tan
 | `/licenses`      | `licenses.ts`                       | Server route returning plain text and a working link to the bundled notices |
 
 - [x] Move head metadata, `HeadContent`, `Scripts`, stylesheet, icons, manifest and `no-referrer` policy to the root document. Preserve the existing landing page copy, branding and links.
-- [x] Make the [theme provider](../src/components/theme-provider.tsx) safe during SSR and hydration. Check storage access, theme changes, browser globals and artwork fallback URLs. Keep development tools and shared loading or error UI out of OBS.
+- [x] Make the [theme provider](../apps/web/src/components/theme-provider.tsx) safe during SSR and hydration. Check storage access, theme changes, browser globals and artwork fallback URLs. Keep development tools and shared loading or error UI out of OBS.
 - [x] Resolve license files through the appropriate workspace dependencies. Verify `/third-party-licenses.txt` against a production build.
 - [x] Test direct loads, reloads, history navigation, links, missing routes and missing assets. Check the response status and body as well as the page shown in a browser.
 
-**Local result.** The [route checks](../tests/start.ts) passed in development and the compiled preview. The [continuity check](../tests/continuity.ts) also passed with the existing editor and viewer. The V1 paths remain available through `vp run dev`.
+**Local result.** The [route checks](../tests/start.ts) passed in development and the compiled preview. The [continuity check](../tests/continuity.ts) also passed with the existing editor and viewer.
 
 ### M7 — Migrate the dashboard
 
-The [dashboard page](../apps/web/src/features/dashboard/dashboard-page.tsx) and [appearance controls](../apps/web/src/features/appearance/) now live in the web workspace. Both Start and V1 render the same editor. The [session hook](../apps/web/src/features/dashboard/hooks/use-dashboard-session.ts) starts pairing when the room route mounts. A failed [editor import](../apps/web/src/features/dashboard/lazy-dashboard.tsx) leaves that exchange running. The [connection hook](../apps/web/src/features/dashboard/hooks/use-dashboard-connection.ts) owns the socket, sync state and cleanup.
+The [dashboard page](../apps/web/src/features/dashboard/dashboard-page.tsx) and [appearance controls](../apps/web/src/features/appearance/) now live in the web workspace. During the migration Start and V1 rendered the same editor. The [session hook](../apps/web/src/features/dashboard/hooks/use-dashboard-session.ts) starts pairing when the room route mounts. A failed [editor import](../apps/web/src/features/dashboard/lazy-dashboard.tsx) leaves that exchange running. The [connection hook](../apps/web/src/features/dashboard/hooks/use-dashboard-connection.ts) owns the socket, sync state and cleanup.
 
 #### Sample and pairing
 
@@ -319,11 +280,11 @@ The [dashboard page](../apps/web/src/features/dashboard/dashboard-page.tsx) and 
 
 ### M8 — Migrate the OBS viewer
 
-The [Start route](../apps/web/src/routes/overlay/%24id.tsx) and [V1 entry](../src/LegacyViewer.tsx) pass the room and browser fragment to the same [overlay page](../apps/web/src/features/overlay/overlay-page.tsx). A change to either creates a fresh viewer. The [playback state](../apps/web/src/features/overlay/lib/overlay-state.ts) still owns visibility and expiry. OBS and the dashboard preview share [NowPlaying](../apps/web/src/features/overlay/components/now-playing.tsx), the three [theme families](../apps/web/src/features/overlay/themes/) and the [public cover fallback](../brand/web/record-cover.svg) at `/record-cover.svg`.
+The [Start route](../apps/web/src/routes/overlay/%24id.tsx) passes the room and browser fragment to the [overlay page](../apps/web/src/features/overlay/overlay-page.tsx). A change to either creates a fresh viewer. The [playback state](../apps/web/src/features/overlay/lib/overlay-state.ts) still owns visibility and expiry. OBS and the dashboard preview share [NowPlaying](../apps/web/src/features/overlay/components/now-playing.tsx), the three [theme families](../apps/web/src/features/overlay/themes/) and the [public cover fallback](../brand/web/record-cover.svg) at `/record-cover.svg`.
 
 - [x] Preserve `/overlay/{roomId}#{viewerToken}`. Read the viewer token in the browser and leave it in the fragment for refresh. Keep it out of query strings, server data and logs.
 - [x] Keep one active viewer socket per mounted source. Dispose of the previous connection and timers when the room or token changes. Clear playback on disconnect.
-- [x] Keep the 480 × 120 surface transparent from the first frame, including invalid or revoked links. Retain [Boxscast's transparent body](../src/index.css). The scaffold's opaque body background would cover the OBS scene.
+- [x] Keep the 480 × 120 surface transparent from the first frame, including invalid or revoked links. Retain [Boxscast's transparent body](../apps/web/src/styles.css). The scaffold's opaque body background would cover the OBS scene.
 - [x] Exclude dashboard backgrounds, development panels, spinners and visible error screens from the source. Verify transparency during startup, reconnect, idle, hide and exit transitions.
 - [x] Check cover loading and fallback, animated vinyl, elapsed and remaining time, progress, track changes, seeks, pause and resume, reduced motion and accent modes. Preserve the pause age through a seek, appearance change and OBS refresh. Test 5, 10 and 30 seconds and **Never**.
 - [x] Update [visual test](../tests/visual.tsx) imports and built asset paths. Compare all 13 designs with the [existing visual baseline](../tests/overlay-themes.png) and verify live rendering in native OBS.
@@ -422,12 +383,15 @@ Production snapshots, the live comparison and any change to public routing belon
 
 Start only after M12 passes. Keep the public native Worker, room protocol, installed extension compatibility and stored data intact.
 
-- [ ] Prove on an isolated origin that the archived V1 Worker and matching assets can restore a known room without rebuilding the SPA from the current checkout. Document how to restore that version once the `v1` routing option is gone.
-- [ ] Move shared UI, styles, brand components and license helpers still used by Start out of root `src/`. Update imports, aliases and workspace ownership before deleting legacy files.
-- [ ] Update the [visual suite](../tests/visual.tsx) to compare Start with the pinned 13-theme baseline. Keep [upgrade and rollback coverage](../tests/upgrade.ts) using archived or pinned V1 builds. Verify the replacement tests before removing the old build tasks.
-- [ ] Remove the [SPA entry](../apps/backend/index.html), [manual router](../src/main.tsx), [standalone V1 build](../apps/web/vite.v1.ts), [V1 build configuration](../scripts/v1-website.ts) and obsolete fallback routes. Account for old `/assets/` requests from open tabs before retiring those files.
-- [ ] Make Start the default for integrated development, preview and deployment. Update CI, smoke checks and routing options together. Keep `/api` and `/rooms` on native Void, including errors and WebSocket upgrades.
-- [ ] Remove duplicate styles and confirmed unused dependencies. Refresh the README, architecture, testing, deployment, rollback and workspace guidance. Repeat the [release checks](#release-checks) from a clean frozen install and verify the final layout on staging.
+- [x] Restore the [archived M0 Worker and assets](deployment.md#archived-v1-recovery) on loopback. The original room, cookie, appearance, publisher and viewer URL must survive both upgrade and rollback.
+- [x] Move UI, styles, brand components and license helpers to [the web workspace](../apps/web/src/). Use one web-local `@/` alias and one shadcn configuration.
+- [x] Compare the compiled Start CSS and fonts with the [pinned 13-theme image](../tests/overlay-themes.png). Test the [upgrade matrix](../tests/upgrade.ts) independently of current SPA source.
+- [x] Remove the old HTML entry, manual router, duplicate privacy and license routes, standalone Vite configuration and unused dependencies. Retain [verified fingerprinted assets](deployment.md#backend-release-and-routing) for tabs opened before M12.
+- [x] Require Start in development, preview, CI and deployment. Keep `/api` and `/rooms` native, including errors and WebSocket upgrades.
+- [x] Repeat the local [release checks](#release-checks) from a clean frozen install.
+- [ ] Verify the final layout on [live staging](deployment.md#staging-rehearsal), including rollback and restoration of the candidate.
+
+**Local result.** A frozen install without generated files passed both bundle checks, Worker contracts, native rooms, browser journeys, 13 visual comparisons and the pinned upgrade matrix. The separately extracted M0 archive restored the same room. A loopback rehearsal with the staging configuration passed both Worker checks and the Start smoke test. Live staging remains open.
 
 **Exit when** Start serves every website route, no current build or deployment depends on the old SPA source, and the released extension, existing sessions and OBS URLs still work. Recovery from a known-good version must remain reproducible.
 
@@ -470,7 +434,7 @@ Use a dedicated test room created on the baseline build. Keep its original brows
 
 ## Rollback
 
-Through M12, the backend can serve V1 by restoring the `v1` routing choice. After M13 removes that option, restoring V1 requires the archived compatible Worker and its matching assets. A Start-only regression can still be handled by restoring the previous Start release.
+Restoring V1 requires the [archived compatible Worker and its matching assets](deployment.md#archived-v1-recovery). A Start-only regression can still be handled by restoring the previous Start release.
 
 | Symptom                                                | Action                                                                            |
 | ------------------------------------------------------ | --------------------------------------------------------------------------------- |
@@ -507,11 +471,11 @@ Reserve at least 24 hours of elapsed time for M12 monitoring. Review M13 as a se
 ## Definition of done
 
 - [x] One Bun workspace and lockfile support independent builds and repository-wide Vite+ checks.
-- [ ] TanStack Start owns every website route. The manual SPA router has been retired.
+- [x] TanStack Start owns every website route. The manual SPA router has been retired.
 - [x] Dashboard editing, conflicts, reconnects, all 13 themes and transparent OBS playback pass on the migrated site.
 - [x] Signed-in Spotify and Spicetify playback passes with native OBS. Staging demonstrates independent website deployment and both recovery paths.
 - [x] Existing users keep their valid sessions, OBS URLs, saved appearance and installed extension without pairing or installing again, verified in the [original production test room](compatibility.md#m12-production-continuity).
 - [x] The public origin, Durable Object namespace, migration history, recovery key, rate limits and scheduled cleanup remain intact.
 - [x] At least [24 hours of production monitoring](cloudflare-cost.md#m12-production-comparison) are complete and all rollout regressions are resolved.
 - [ ] Website and backend deployments, the extension release and Marketplace synchronization follow their intended triggers.
-- [ ] A clean checkout builds and passes the release checks without SPA source. The documented rollback procedure restores access to an existing room using the archived Worker and assets while preserving stored data.
+- [x] A clean checkout builds and passes the release checks without SPA source. The documented rollback procedure restores access to an existing room using the archived Worker and assets while preserving stored data.
