@@ -48,6 +48,19 @@ Run [BoxscastRollout](../scripts/rollout.graphql) with the same variables for ea
 
 **Pre-V1 baseline** for the 24 hours ending 16 December 2026 at 18:45 UTC. The Worker recorded 109 requests, 214,234 µs CPU and no errors. Durable Objects recorded 539 raw invocations, four client disconnects, one response stream disconnect, 102 rows read and three written. No CPU, memory or fatal internal errors were reported. Stored bytes had no sample.
 
+## M13 production monitoring
+
+The [M13 release](deployment.md#m13-production-release) changed the website first, then the backend. The comparison uses the last full day sampled before the release and the first full day after both Workers activated. Times are UTC and end times are exclusive.
+
+| Window          | Start (UTC)          | End (UTC)            |
+| --------------- | -------------------- | -------------------- |
+| M12 baseline    | 24 Dec 2026 10:26:00 | 25 Dec 2026 10:26:00 |
+| M13 observation | 25 Dec 2026 10:34:19 | 26 Dec 2026 10:34:19 |
+
+**Initial checks only.** The M12 baseline recorded 96 successful cleanup slots. From 10:34:19 to 10:35:31 UTC on 25 December, neither Worker reported invocation errors or HTTP 5xx. The sample ended before the first scheduled cleanup at 10:45 UTC. The missing API probe deliberately returns 404.
+
+The [M13 checklist](tanstack-start-migration.md#m13--retire-the-v1-spa-and-clean-up-the-workspace) stays open until the full window is available. Recheck both active versions, asset digests and all 96 cleanup slots. Compare HTTP outcomes, reconnects, Durable Object activity, CPU and request costs with the M12 baseline after analytics has settled.
+
 ## M12 production comparison
 
 The [production switch](deployment.md#m12-production-cutover) occurred during the second beginning at 19:27:29 UTC on 23 December 2026. The two 24-hour windows exclude that second. End times are exclusive.

@@ -54,6 +54,8 @@ vpx scripts/ci/worker.ts backend staging
 
 For the preview backend, use `preview` and another new directory. Before the first deployment, confirm the account, Worker name, migration and rate limits. For a **new** test backend only, pipe an independently generated 32-byte hexadecimal key to `void secret put BOXSCAST_RECOVERY_KEY_V1` from its `apps/backend` directory. Never replace an existing key. Preserve each target's lockfile and version history privately. For subsequent changes export the candidate again into a fresh directory, restore only that target’s saved lockfile, repeat codegen, build and the matching contract check, then run `vp -C apps/backend run --no-cache deploy` from that snapshot's root. Verify the live version, room namespace and schedule after every switch.
 
+For a fresh backend snapshot, set `CLOUDFLARE_WORKERS_SUBDOMAIN=isntboxs` for the deployment. Void uses the account subdomain to verify readiness before activation. If an upload stops at this step, inspect `void project status` and confirm which version is live before retrying.
+
 For a private web bootstrap, inspect `void project status` even if the CLI reports it cannot determine a readiness URL. The first version may already be live. Verify routes, domains, public access settings and schedules before retrying. Keep the website private and check its revision through the intended service binding.
 
 ### Staging rehearsal
@@ -80,6 +82,21 @@ The staging and preview backends had independent recovery keys, SQLite room name
 - **Staging deployment.** [Deploy website](../.github/workflows/deploy-web.yml) ran with `promote=false`. The [first attempt](https://github.com/mrboxs/boxscast-ext/actions/runs/51401258609/attempts/1) activated the Worker, but the smoke check still saw `5683d63`. A read-only check through the staging backend then returned `21a7a2c`. The [second attempt](https://github.com/mrboxs/boxscast-ext/actions/runs/51401258609/attempts/2) passed and skipped the production job. A separate check through the same binding matched all 29 asset SHA-256 digests against the release manifest.
 - **Backend access.** Cloudflare rejected the single-Worker scope. The replacement token used the existing account-wide `Workers Scripts Write` permission with a 90-day lifetime. It passed the read-only checks for the active V1 version, room namespace, recovery binding, rate limits and cleanup schedule. After verifying the secret in `backend-production`, we removed the repository secret and disabled the old token.
 - **Public website.** The public smoke check passed on V1. The backend deployment workflow did not run.
+
+#### M13 staging rehearsal
+
+On 25 December 2026, the staging backend deployed from an isolated snapshot of [`a39d1b4`](https://github.com/mrboxs/boxscast-ext/commit/a39d1b4a8f1653635a39755c69b814f157d5eaf8) with the existing staging lock. The first upload stopped before activation. After confirming the previous version was still live, we supplied the account subdomain and verified the new backend at 100%. The [staging website workflow](https://github.com/mrboxs/boxscast-ext/actions/runs/51769368060) ran with `promote=false`.
+
+| Phase                           | Website   | Backend                  |
+| ------------------------------- | --------- | ------------------------ |
+| 1. Pair on the original website | `97fef64` | M13                      |
+| 2. Deploy the website           | `a39d1b4` | M13                      |
+| 3. Roll back the website        | `97fef64` | M13                      |
+| 4. Roll back the backend        | `97fef64` | Previous staging version |
+| 5. Restore the backend          | `97fef64` | M13                      |
+| 6. Restore the website          | `a39d1b4` | M13                      |
+
+The rehearsal added the final website restoration to the five phases in [the interactive test](../tests/staging.ts). One room, one paired browser and one 480 × 120 OBS Browser Source passed all six phases. Each phase verified the revision, saved theme, a new edit and playback after refreshing the same viewer URL. The restored manifest and all 29 asset digests matched the clean build. Production stayed on M12 throughout the rehearsal.
 
 ## Before cutover
 
@@ -136,9 +153,18 @@ The M0 and release lockfiles have the same `void-ws-v1` migration. Cloudflare re
 
 **24 December 2026 · 19:40 UTC.** Deployment history confirmed that both Workers served their original cutover versions at 100% throughout the [first 24 hours](cloudflare-cost.md#m12-production-comparison). Neither had an intervening deployment. The final check confirmed Start routing, the website binding and the public revision. All 29 Start assets and 19 V1 assets still matched their original hashes. The [original editor session and OBS source](compatibility.md#m12-production-continuity) survived the switch. V1 remains available for rollback.
 
+### M13 production release
+
+On 25 December 2026, both deployments used `main` at `a39d1b4` from [PR #38](https://github.com/mrboxs/boxscast-ext/pull/38). The release record preserves the previous M12 Worker versions and their asset digests. Times below are UTC.
+
+1. **10:31:18 · [Website](https://github.com/mrboxs/boxscast-ext/actions/runs/51770451935).** The workflow repeated staging before production approval. Preview and the public origin served the M13 revision through the existing backend. The 29 current assets matched staging.
+2. **10:34:18 · [Backend](https://github.com/mrboxs/boxscast-ext/actions/runs/51771063816).** The native Worker activated with the same `WEBSITE` binding. Both Workers served one version each at 100%. The SQLite namespace, `void-ws-v1` migration, recovery binding, rate limits and 15-minute schedule matched the baseline.
+
+The public origin passed SHA-256 checks for 29 current Start assets, 14 additional files for open M12 tabs and 19 pinned V1 files. The retired `/assets/v1.json` returned 404. The landing page, dashboard, privacy page, license files, streamed POST and missing API checks passed. See [editor and OBS continuity](compatibility.md#m13-production-continuity) and [M13 monitoring](cloudflare-cost.md#m13-production-monitoring).
+
 ## Rollback decisions
 
-Pause concurrent releases while diagnosing a failure. Before a public switch, a failed preview, split deployment or unexpected binding, migration or namespace blocks promotion. Leave V1 serving traffic. After a switch, use the smallest recovery that restores the affected path.
+Pause concurrent releases while diagnosing a failure. Before a public switch, a failed preview, split deployment or unexpected binding, migration or namespace blocks promotion. Keep the last verified version serving traffic. After a switch, use the smallest recovery that restores the affected path.
 
 | Signal                                                                                                             | Action                                                                                                                                                                           |
 | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -192,3 +218,5 @@ Use this only if the last working Start versions cannot restore service. The pro
 ## Extension distribution
 
 Only a matching stable version tag runs [Release extension](../.github/workflows/release.yml). It rejects origin overrides, tests the hosted bundle and verifies its checksum. [Marketplace sync](../.github/workflows/marketplace.yml) still runs after publication, on selected distribution file changes on `main` or by manual dispatch. See the [release checklist](boxscast-release.md).
+
+For M13, pushes to [main](https://github.com/mrboxs/boxscast-ext/actions/runs/51767259585) and [dev](https://github.com/mrboxs/boxscast-ext/actions/runs/51767743497) ran checks only. The [Worker releases](#m13-production-release) required manual dispatch. Neither published an extension or triggered Marketplace synchronization. The [v1.0.0 release](https://github.com/mrboxs/boxscast-ext/actions/runs/49890383747) and [last Marketplace sync](https://github.com/mrboxs/boxscast-ext/actions/runs/49896326700) remained unchanged.

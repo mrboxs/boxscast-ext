@@ -1,10 +1,10 @@
 # Boxscast migration to TanStack Start
 
-**25 December 2026 · [M12 complete](#m12--switch-production-to-start-and-monitor-the-rollout).** Production switched to TanStack Start on 24 December at 02:27:29 WIB on [`97fef64`](https://github.com/mrboxs/boxscast-ext/commit/97fef6427b3c04875fccb8a92340329e73c8a11f). The [first full day on Start](cloudflare-cost.md#m12-production-comparison) ended on 25 December at 02:27:30 WIB with no unresolved rollout regression. The native Worker still owns the public origin and room state.
+**25 December 2026 · [M13 deployed](#m13--retire-the-v1-spa-and-clean-up-the-workspace).** Both production Workers serve [`a39d1b4`](https://github.com/mrboxs/boxscast-ext/commit/a39d1b4a8f1653635a39755c69b814f157d5eaf8). TanStack Start serves every website route. The native Void Worker still owns the public origin, API and room state. The [24-hour M13 observation](cloudflare-cost.md#m13-production-monitoring) runs through 26 December at 17:34:19 WIB.
 
 The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands), [M2 shared contracts](compatibility.md#shared-contracts), [M3 extension isolation](compatibility.md#spicetify-extension) and [M4 backend isolation](compatibility.md#native-void-backend) are complete. The M5 two-Worker proof, [M6 website routes](compatibility.md#tanstack-start-integration-check), [M7 dashboard](compatibility.md#dashboard-editing) and [M8 OBS viewer](compatibility.md#obs-viewer) passed locally. The [M9 workflows](deployment.md) are in place. M10 passed the [local upgrade and rollback matrix](compatibility.md#upgrade-and-rollback).
 
-**[M13](#m13--retire-the-v1-spa-and-clean-up-the-workspace) in progress.** Start owns every website route in this branch. The [archived Worker](deployment.md#archived-v1-recovery) remains the V1 recovery path. The candidate still needs the [live staging rehearsal](deployment.md#staging-rehearsal).
+M11 verified [desktop and staging compatibility](#m11--verify-desktop-playback-and-cloudflare-staging). M12 switched production to Start on [`97fef64`](https://github.com/mrboxs/boxscast-ext/commit/97fef6427b3c04875fccb8a92340329e73c8a11f). The [first full day on Start](cloudflare-cost.md#m12-production-comparison) ended on 25 December at 02:27:30 WIB with no unresolved rollout regression. M13 removed the SPA source. Restoring V1 now requires the [archived Worker and assets](deployment.md#archived-v1-recovery).
 
 Move every website route to TanStack Start in a Bun workspace managed with Vite+. Keep the [V1 room service](boxscast-v1.md), installed Spicetify extensions, paired browsers and OBS sources working throughout the migration. A user with a valid session and an existing OBS URL should be able to refresh both after deployment and keep streaming.
 
@@ -389,9 +389,14 @@ Start only after M12 passes. Keep the public native Worker, room protocol, insta
 - [x] Remove the old HTML entry, manual router, duplicate privacy and license routes, standalone Vite configuration and unused dependencies. Retain [verified fingerprinted assets](deployment.md#backend-release-and-routing) for tabs opened before M12.
 - [x] Require Start in development, preview, CI and deployment. Keep `/api` and `/rooms` native, including errors and WebSocket upgrades.
 - [x] Repeat the local [release checks](#release-checks) from a clean frozen install.
-- [ ] Verify the final layout on [live staging](deployment.md#staging-rehearsal), including rollback and restoration of the candidate.
+- [x] Verify the final layout on [live staging](deployment.md#m13-staging-rehearsal), including independent rollback and restoration of both Workers.
+- [x] [Deploy the website and backend](deployment.md#m13-production-release) from the same revision. Verify the preview and public origins, retained assets, room namespace, migration, bindings and cleanup schedule.
+- [x] Verify [production continuity](compatibility.md#m13-production-continuity) across both deployments with the original editor bookmark, an open tab and the same OBS source.
+- [ ] Review the [full M13 observation window](cloudflare-cost.md#m13-production-monitoring), including all 96 cleanup slots, and investigate any regressions.
 
-**Local result.** A frozen install without generated files passed both bundle checks, Worker contracts, native rooms, browser journeys, 13 visual comparisons and the pinned upgrade matrix. The separately extracted M0 archive restored the same room. A loopback rehearsal with the staging configuration passed both Worker checks and the Start smoke test. Live staging remains open.
+**Local result.** A frozen install without generated files passed both bundle checks, Worker contracts, native rooms, browser journeys, 13 visual comparisons and the pinned upgrade matrix. The separately extracted M0 archive restored the same room. A loopback rehearsal with the staging configuration passed both Worker checks and the Start smoke test.
+
+**Live result.** All six staging phases passed. In production, the website activated at 17:31:18 WIB and the backend at 17:34:18 WIB. The public origin served all 62 verified assets. The editor and OBS checks passed before the release, between deployments and after both Workers reached 100% traffic.
 
 **Exit when** Start serves every website route, no current build or deployment depends on the old SPA source, and the released extension, existing sessions and OBS URLs still work. Recovery from a known-good version must remain reproducible.
 
@@ -476,6 +481,6 @@ Reserve at least 24 hours of elapsed time for M12 monitoring. Review M13 as a se
 - [x] Signed-in Spotify and Spicetify playback passes with native OBS. Staging demonstrates independent website deployment and both recovery paths.
 - [x] Existing users keep their valid sessions, OBS URLs, saved appearance and installed extension without pairing or installing again, verified in the [original production test room](compatibility.md#m12-production-continuity).
 - [x] The public origin, Durable Object namespace, migration history, recovery key, rate limits and scheduled cleanup remain intact.
-- [x] At least [24 hours of production monitoring](cloudflare-cost.md#m12-production-comparison) are complete and all rollout regressions are resolved.
-- [ ] Website and backend deployments, the extension release and Marketplace synchronization follow their intended triggers.
+- [x] The [first 24 hours after the M12 switch](cloudflare-cost.md#m12-production-comparison) passed with no unresolved rollout regressions.
+- [x] Website and backend deployments, the extension release and Marketplace synchronization follow their [intended triggers](deployment.md#extension-distribution).
 - [x] A clean checkout builds and passes the release checks without SPA source. The documented rollback procedure restores access to an existing room using the archived Worker and assets while preserving stored data.

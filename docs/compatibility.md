@@ -177,6 +177,20 @@ Use the [V1 desktop acceptance checklist](boxscast-release.md#release-3--desktop
 
 ## Desktop coverage
 
+### M13 production continuity
+
+On 25 December 2026, a synthetic publisher sent numbered playback updates to a dedicated production room. This check covered the [M13 release](deployment.md#m13-production-release). The [M12 test](#m12-production-continuity) covers signed-in Spotify and the released Spicetify extension.
+
+The editor paired once on M12. A second tab stayed open while the first reopened the same bookmark after each deployment. The saved theme persisted, and both tabs showed each new save. Chromium and a native 480 × 120 OBS Browser Source displayed the corresponding update after refresh.
+
+| Website | Backend | Saved theme | Viewer     |
+| ------- | ------- | ----------- | ---------- |
+| M12     | M12     | Paper       | Playback 1 |
+| M13     | M12     | Midnight    | Playback 2 |
+| M13     | M13     | Paper       | Playback 3 |
+
+The isolated OBS instance restarted once before the website deployment and recovered the same source. It stayed open through both activations with browser hardware acceleration disabled. The viewer URL stayed identical, playback survived a cache-bypassing refresh, and the overlay cleared when the publisher disconnected.
+
 ### M12 production continuity
 
 **24 December 2026 · Linux · [production cutover](deployment.md#m12-production-cutover)**. A temporary copy of Spotify Desktop with Spicetify 2.46.7 used the signed-in profile and the released v1.0.0 extension. Its installed bytes matched the [Marketplace checksum](m0-compatibility-baseline.md). The browser and OBS Studio 33.0.3 used separate private test profiles. OBS ran a 480 × 120 Browser Source over a solid color with streaming and recording off.
