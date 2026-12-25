@@ -1,10 +1,10 @@
 # Boxscast migration to TanStack Start
 
-**24 December 2026 · [M11 complete](#m11--verify-desktop-playback-and-cloudflare-staging).** The migration reached `main` at `21a7a2c`. GitHub Actions deployed that revision to [Cloudflare staging](deployment.md#github-actions-staging-verification). Production still serves V1.
+**25 December 2026 · [M12 complete](#m12--switch-production-to-start-and-monitor-the-rollout).** Production switched to TanStack Start on 24 December at 02:27:29 WIB on [`97fef64`](https://github.com/mrboxs/boxscast-ext/commit/97fef6427b3c04875fccb8a92340329e73c8a11f). The [first full day on Start](cloudflare-cost.md#m12-production-comparison) ended on 25 December at 02:27:30 WIB with no unresolved rollout regression. The native Worker still owns the public origin and room state.
 
 The [M0 baseline](m0-compatibility-baseline.md), [M1 workspace setup](compatibility.md#workspace-commands), [M2 shared contracts](compatibility.md#shared-contracts), [M3 extension isolation](compatibility.md#spicetify-extension) and [M4 backend isolation](compatibility.md#native-void-backend) are complete. The M5 two-Worker proof, [M6 website routes](compatibility.md#tanstack-start-integration-check), [M7 dashboard](compatibility.md#dashboard-editing) and [M8 OBS viewer](compatibility.md#obs-viewer) passed locally. The [M9 workflows](deployment.md) are in place. M10 passed the [local upgrade and rollback matrix](compatibility.md#upgrade-and-rollback).
 
-**Still pending.** [M12](#m12--switch-production-to-start-and-monitor-the-rollout) covers production cutover and at least 24 hours of monitoring. [M13](#m13--retire-the-v1-spa-and-clean-up-the-workspace) removes the old SPA only after those checks pass.
+**Still pending.** [M13](#m13--retire-the-v1-spa-and-clean-up-the-workspace) has not started. Keep V1 and its assets available for [rollback](deployment.md#rollback-decisions).
 
 Move every website route to TanStack Start in a Bun workspace managed with Vite+. Keep the [V1 room service](boxscast-v1.md), installed Spicetify extensions, paired browsers and OBS sources working throughout the migration. A user with a valid session and an existing OBS URL should be able to refresh both after deployment and keep streaming.
 
@@ -347,7 +347,7 @@ The [Start route](../apps/web/src/routes/overlay/%24id.tsx) and [V1 entry](../sr
 - [x] Use the pinned runtime, frozen lockfile and explicit working directories. Run each app's prepare and build steps with its own configuration. Disable caching for deployments and keep local extension artifacts out of releases.
 - [x] Keep the recovery key on the backend. Check [generated configuration and migrations](../scripts/ci/worker.ts) and [live deployment metadata](../scripts/ci/live.ts) before deployment.
 - [x] Verify the website workflow on [Cloudflare staging](deployment.md#github-actions-staging-verification) with promotion disabled.
-- [ ] Verify the production deployment workflows during [M12](#m12--switch-production-to-start-and-monitor-the-rollout).
+- [x] Verify both [production deployment workflows](deployment.md#m12-production-cutover) during M12.
 - [x] Test the website through a service binding in isolation locally. [Void can activate a Worker without a public URL without an automatic readiness check](https://void.cloud/integrations/cloudflare). Verify the candidate before the public entry point uses it.
 
 | Change                   | Validation                         | Delivery                                |
@@ -401,18 +401,20 @@ Keep public routing on `v1` throughout M11. Use dedicated test rooms and record 
 - [x] Separate backend and private website metrics in [BoxscastUsage](../scripts/usage.graphql). Test the [offline comparison](cloudflare-cost.md#rollout-monitoring) with synthetic responses, including missing samples and partial results.
 - [x] Reproduce the [stale staging revision](deployment.md#github-actions-staging-verification) in [automated tests](../tests/rollout.test.ts). Bound the wait for propagation, reject persistent mismatches and document [verification without another upload](deployment.md#recheck-a-deployment-without-publishing-again).
 - [x] Document [rollback criteria](deployment.md#rollback-decisions) and [recovery without GitHub Actions](deployment.md#emergency-recovery-without-github-actions) for each production Worker.
-- [ ] Review the follow-up through `dev` and `main` and confirm Check passes on the release commit. Keep public routing on V1.
+- [x] Merge [PR #36](https://github.com/mrboxs/boxscast-ext/pull/36) to `main`, fast-forward `dev` and verify Check on [main](https://github.com/mrboxs/boxscast-ext/actions/runs/51414290485) and [dev](https://github.com/mrboxs/boxscast-ext/actions/runs/51414505348) at `97fef64`. Public routing stayed on V1 throughout M11.
 
 Production snapshots, the live comparison and any change to public routing belong to M12.
 
 ### M12 — Switch production to Start and monitor the rollout
 
-- [ ] After M11 passes, record the known-good production Worker versions, matching assets and routing choice privately. Verify the live `RoomsIdWs` namespace, SQLite migration history, recovery key binding, rate limits and 15-minute cleanup schedule against the [baseline](m0-compatibility-baseline.md).
-- [ ] With public routing still on V1, use the installed V1 extension to pair a private production test room. Save a theme, bookmark the dashboard and keep the original OBS scene for comparison.
-- [ ] [Promote the verified website](deployment.md#website-release-and-rollback). Check its revision, HTML, assets and streamed responses through the isolated preview backend. Confirm the public origin still serves V1.
-- [ ] Follow the [backend routing procedure](deployment.md#backend-release-and-routing). Set `BOXSCAST_WEBSITE=start` in the protected backend environment and select `start` at dispatch. Verify the public revision before updating the website environment to match.
-- [ ] Reopen the original bookmark and refresh the existing Browser Source. Verify playback, editing, reconnects and assets in already-open tabs without reinstalling the extension, pairing again or changing the OBS URL.
-- [ ] Keep V1 available for **at least 24 hours after cutover**. Compare [rollout metrics](cloudflare-cost.md#rollout-monitoring) with V1, including HTTP 4xx and 5xx responses, pairing and session failures, WebSocket reconnects, missing assets, Durable Object errors, Worker CPU, requests, scheduled cleanup and cost.
+- [x] Record both active versions, their assets and the V1 routing choice privately. Verify the live `RoomsIdWs` namespace, SQLite export, migration history, recovery key binding, rate limits and 15-minute schedule against [M0](m0-compatibility-baseline.md).
+- [x] Pair a private production room on V1 from signed-in Spotify using the released extension. Save Paper and retain the dashboard bookmark and the original OBS scene.
+- [x] [Promote the verified website](deployment.md#m12-production-cutover). Check HTML, scripts, styles, streaming and revision through preview while the public origin still serves V1.
+- [x] Follow the [backend routing procedure](deployment.md#backend-release-and-routing). Select `start` in the protected backend environment and at dispatch. Verify the public revision before updating the website environment to match.
+- [x] [Reopen the original bookmark and refresh the existing Browser Source](compatibility.md#m12-production-continuity). Verify playback, editing, reconnects and assets in already-open tabs without reinstalling the extension, pairing again or changing the OBS URL.
+- [x] Keep V1 available for **at least 24 hours after cutover**. Compare [rollout metrics](cloudflare-cost.md#m12-production-comparison) with V1, including HTTP 4xx and 5xx responses, pairing and session failures, WebSocket reconnects, missing assets, Durable Object errors, Worker CPU, requests, scheduled cleanup and cost.
+
+**Result.** [Both Worker versions](deployment.md#m12-production-cutover) stayed at 100% throughout the window. All 48 assets matched and all 96 cleanup slots succeeded. Neither Worker reported invocation errors or HTTP 5xx. Room disconnects increased, with the same five-minute peak per room as V1. The original editor and OBS source reconnected successfully.
 
 **Exit when** the public checks pass, the observation period is complete and no rollout regression remains unresolved. If continuity breaks, follow the [rollback procedure](#rollback), verify the original room and repeat the observation period after the next cutover.
 
@@ -508,8 +510,8 @@ Reserve at least 24 hours of elapsed time for M12 monitoring. Review M13 as a se
 - [ ] TanStack Start owns every website route. The manual SPA router has been retired.
 - [x] Dashboard editing, conflicts, reconnects, all 13 themes and transparent OBS playback pass on the migrated site.
 - [x] Signed-in Spotify and Spicetify playback passes with native OBS. Staging demonstrates independent website deployment and both recovery paths.
-- [ ] Existing users keep their valid sessions, OBS URLs, saved appearance and installed extension without pairing or installing again.
-- [ ] The public origin, Durable Object namespace, migration history, recovery key, rate limits and scheduled cleanup remain intact.
-- [ ] At least 24 hours of production monitoring are complete and all rollout regressions are resolved.
+- [x] Existing users keep their valid sessions, OBS URLs, saved appearance and installed extension without pairing or installing again, verified in the [original production test room](compatibility.md#m12-production-continuity).
+- [x] The public origin, Durable Object namespace, migration history, recovery key, rate limits and scheduled cleanup remain intact.
+- [x] At least [24 hours of production monitoring](cloudflare-cost.md#m12-production-comparison) are complete and all rollout regressions are resolved.
 - [ ] Website and backend deployments, the extension release and Marketplace synchronization follow their intended triggers.
 - [ ] A clean checkout builds and passes the release checks without SPA source. The documented rollback procedure restores access to an existing room using the archived Worker and assets while preserving stored data.

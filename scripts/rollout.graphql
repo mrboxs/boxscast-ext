@@ -1,0 +1,66 @@
+query BoxscastRollout(
+	$account: String!
+	$namespace: String!
+	$start: Time!
+	$end: Time!
+) {
+	viewer {
+		accounts(filter: { accountTag: $account }) {
+			responses: workersInvocationsAdaptive(
+				filter: {
+					scriptName_in: ["boxscast-ext", "boxscast-web"]
+					eventType: "fetch"
+					datetime_geq: $start
+					datetime_lt: $end
+				}
+				limit: 1000
+			) {
+				dimensions {
+					scriptName
+					httpResponseStatus
+					status
+				}
+				sum {
+					requests
+					errors
+				}
+			}
+			cleanup: workersInvocationsAdaptive(
+				filter: {
+					scriptName: "boxscast-ext"
+					eventType: "cron"
+					datetime_geq: $start
+					datetime_lt: $end
+				}
+				limit: 500
+			) {
+				dimensions {
+					datetimeMinute
+					status
+				}
+				sum {
+					requests
+					errors
+				}
+			}
+			roomRpc: durableObjectsInvocationsAdaptiveGroups(
+				filter: {
+					namespaceId: $namespace
+					type: "jsrpc"
+					datetime_geq: $start
+					datetime_lt: $end
+				}
+				limit: 2000
+			) {
+				dimensions {
+					datetimeMinute
+					status
+				}
+				sum {
+					requests
+					errors
+				}
+			}
+		}
+	}
+}

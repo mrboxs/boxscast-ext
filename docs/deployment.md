@@ -129,6 +129,18 @@ The [build check](../scripts/ci/worker.ts) verifies the SQLite export, `void-ws-
 
 Recheck a dedicated room through the public origin. Follow [rollout monitoring](cloudflare-cost.md#rollout-monitoring) for at least 24 hours. Keep V1 and its assets available. Record UTC times, versions, routing, symptoms and verification results privately.
 
+### M12 production cutover
+
+Both protected production environments now select `BOXSCAST_WEBSITE=start`. The release ran from `main` at `97fef64`. Times below are UTC on 23 December 2026 (24 December in Jakarta).
+
+1. **Before deployment.** The active V1 backend matched the version recorded in M0 and M11. Both Workers had one version at 100%. The private rollback record includes the active version IDs, V1 routing, the backend namespace, the previous website revision and the two verified asset sets. The V1 archive matched its [M0 checksum](m0-compatibility-baseline.md).
+2. **19:23:17 · [Deploy website](https://github.com/mrboxs/boxscast-ext/actions/runs/51416322658).** Staging passed before production approval. The private website activated at `97fef64`. Preview served the expected revision, HTML, JS, CSS, streamed POST and API fallback. All 29 fingerprinted assets matched the manifest. The public origin still served V1 on the unchanged backend.
+3. **19:27:29 · [Deploy backend](https://github.com/mrboxs/boxscast-ext/actions/runs/51418322571).** The approved `start` dispatch bound the existing `boxscast-ext` Worker to `boxscast-web`. The public smoke check matched the preview revision before the website environment changed to `start`. The active website version stayed fixed. All 29 Start files and 19 retained V1 files passed SHA-256 checks through the public origin.
+
+The M0 and release lockfiles have the same `void-ws-v1` migration. Cloudflare reported the same SQLite `RoomsIdWs` class and namespace before and after. The recovery secret binding, both rate limits, public origin and cleanup schedule matched the baseline. The private Worker had no public routes, domains or recovery secret. The first scheduled cleanup after activation succeeded at 19:30 UTC.
+
+**24 December 2026 · 19:40 UTC.** Deployment history confirmed that both Workers served their original cutover versions at 100% throughout the [first 24 hours](cloudflare-cost.md#m12-production-comparison). Neither had an intervening deployment. The final check confirmed Start routing, the website binding and the public revision. All 29 Start assets and 19 V1 assets still matched their original hashes. The [original editor session and OBS source](compatibility.md#m12-production-continuity) survived the switch. V1 remains available for rollback.
+
 ## Rollback decisions
 
 Pause concurrent releases while diagnosing a failure. Before a public switch, a failed preview, split deployment or unexpected binding, migration or namespace blocks promotion. Leave V1 serving traffic. After a switch, use the smallest recovery that restores the affected path.
