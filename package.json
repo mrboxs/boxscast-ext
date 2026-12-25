@@ -28,7 +28,7 @@
 		"test:upgrade": "vpx tests/upgrade.ts",
 		"test:visual": "vpx tests/visual.tsx",
 		"test:workers": "vpx scripts/preview-start.ts --check",
-		"typecheck": "vp run codegen && tsc -b"
+		"typecheck": "vp run codegen && tsc -b packages/shared apps/backend apps/web apps/extension ."
 	},
 	"dependencies": {
 		"@boxscast/shared": "workspace:*",

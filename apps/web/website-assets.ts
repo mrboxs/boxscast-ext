@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { findPackageJSON } from 'node:module'
 import { dirname, resolve } from 'node:path'
 
