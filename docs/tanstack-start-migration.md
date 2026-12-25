@@ -250,7 +250,7 @@ The [Start file routes](../apps/web/src/routes/) use [selective SSR](https://tan
 - [x] Resolve license files through the appropriate workspace dependencies. Verify `/third-party-licenses.txt` against a production build.
 - [x] Test direct loads, reloads, history navigation, links, missing routes and missing assets. Check the response status and body as well as the page shown in a browser.
 
-**Local result.** The [route checks](../tests/start.ts) passed in development and the compiled preview. The [continuity check](../tests/continuity.ts) also passed with the existing editor and viewer. The V1 paths remain available through `vp run dev`.
+**Local result.** The [route checks](../tests/start.ts) passed in development and the compiled preview. The [continuity check](../tests/continuity.ts) also passed with the existing editor and viewer.
 
 ### M7 — Migrate the dashboard
 

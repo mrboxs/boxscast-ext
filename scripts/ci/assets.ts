@@ -10,6 +10,7 @@ const hash = (data: Uint8Array) =>
 // Deploy rebuilds copy the public directory. Pin the bytes before copying
 // so a missing file, unexpected HTML or hash collision blocks promotion.
 async function retain(
+	origin: string,
 	prefix: string,
 	directory: string,
 	previous: Record<string, string>,
@@ -21,7 +22,7 @@ async function retain(
 			assert.equal(current[name], digest, name)
 			continue
 		}
-		const response = await read(origins.public + prefix + name)
+		const response = await read(origin + prefix + name)
 		const data = new Uint8Array(await response.arrayBuffer())
 		assert.equal(hash(data), digest, name)
 		writeFileSync(directory + name, data, { flag: 'wx' })
@@ -31,6 +32,7 @@ async function retain(
 if (process.argv[2] === 'backend') {
 	// Only the last public V1 chunks are needed by already-open tabs.
 	await retain(
+		origins.public,
 		'/assets/',
 		'apps/backend/public/assets/',
 		release.shape.assets.parse(baseline)
@@ -45,10 +47,22 @@ if (process.argv[2] === 'backend') {
 	const current = release.parse({ stage, revision, assets })
 	assert(Object.keys(assets).some((name) => name.endsWith('.js')))
 	if (stage === 'production') {
+		let origin = origins.public
+		if (process.env.REPAIR_BEHIND_V1 === 'true') {
+			const home = await (await read(origins.public + '/', 'text/html')).text()
+			const entry = /src="\/assets\/(index-[\w-]+\.js)"/.exec(home)?.[1]
+			assert(
+				entry && Object.hasOwn(baseline, entry),
+				'Expected the archived V1 entry'
+			)
+			// Preview stays bound to Start during a V1 rollback.
+			origin = origins.preview
+		}
 		await retain(
+			origin,
 			prefix,
 			'brand/web' + prefix,
-			(await deployed(origins.public)).assets,
+			(await deployed(origin)).assets,
 			assets
 		)
 	}

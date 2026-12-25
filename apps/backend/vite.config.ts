@@ -13,7 +13,7 @@ const { host, port } = localServer()
 function startDevProxy(): Plugin {
 	let proxy: HttpProxy.ProxyServer
 	// Forward Start's pages, assets and HMR, leaving native routes on Void.
-	const websitePath = /^\/(?!(?:api|rooms|assets)(?:[/?]|$))/
+	const websitePath = /^\/(?!(?:api|rooms|assets|__void)(?:[/?]|$))/
 	return {
 		name: 'boxscast:start-dev',
 		apply: (_, env) => env.command === 'serve' && !env.isPreview,

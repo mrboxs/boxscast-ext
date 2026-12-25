@@ -8,6 +8,7 @@ declare module 'void' {
 
 export default defineMiddleware(async (c, next) => {
 	const { path, method } = c.req
+	if (import.meta.env.DEV && path.startsWith('/__void/')) return next()
 	const api = path === '/api' || path.startsWith('/api/')
 	const rooms = path === '/rooms' || path.startsWith('/rooms/')
 	// The API accepts only POST. Keep reserved paths on the native Worker.
