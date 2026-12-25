@@ -1,4 +1,4 @@
-import project from '../LICENSE?raw'
+import project from '../../../LICENSE?raw'
 import inter from '@notices/@fontsource-variable/inter/LICENSE?raw'
 import jersey from '@notices/@fontsource/jersey-10/LICENSE?raw'
 import tailwind from '@notices/tailwindcss/LICENSE?raw'

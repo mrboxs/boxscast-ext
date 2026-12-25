@@ -7,17 +7,16 @@ import {
 } from 'vite-plus'
 import { voidPlugin } from 'void'
 import { localServer, secondaryPort } from '../../scripts/local-origin.ts'
-import { repoRoot, website } from '../../scripts/v1-website.ts'
 
 const { host, port } = localServer()
 
 function startDevProxy(): Plugin {
 	let proxy: HttpProxy.ProxyServer
 	// Forward Start's pages, assets and HMR, leaving native routes on Void.
-	const websitePath = /^\/(?!(?:api|rooms)(?:[/?]|$))/
+	const websitePath = /^\/(?!(?:api|rooms|assets)(?:[/?]|$))/
 	return {
 		name: 'boxscast:start-dev',
-		apply: (_, env) => env.command === 'serve' && env.mode === 'start',
+		apply: (_, env) => env.command === 'serve' && !env.isPreview,
 		enforce: 'pre',
 		config: () => ({
 			server: {
@@ -44,14 +43,12 @@ function startDevProxy(): Plugin {
 }
 
 export default defineConfig({
-	...website,
 	server: { host, port, strictPort: true },
 	plugins: [
-		...website.plugins,
 		startDevProxy(),
 		lazyPlugins(() => [
 			voidPlugin({
-				persistTo: resolve(repoRoot, '.void'),
+				persistTo: resolve(import.meta.dirname, '../../.void'),
 				remoteBindings: false,
 			}),
 		]),

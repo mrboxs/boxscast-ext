@@ -15,19 +15,18 @@ vpx tests/bundle.ts --local
 vpx scripts/ci/worker.ts backend
 vpx scripts/ci/worker.ts web
 vp run test:workers backend
-vp run test:workers v1
 vp run test:workers web
 vp run test:visual
 vp run test:upgrade
 ```
 
-The build regenerates types and runs TypeScript across the workspace. The bundle tests simulate Spicetify and WebSocket events. The Worker checks inspect the generated deployment configuration, then run the real compiled handlers in Miniflare. Both `test:workers v1` and `test:workers web` run the [same browser checks](../tests/continuity.ts) for pairing, saved appearance, the original dashboard bookmark and OBS playback. The first uses the unbound V1 Worker and the second uses Start through the service binding.
+The build regenerates types and runs TypeScript across the workspace. The bundle tests simulate Spicetify and WebSocket events. The Worker checks inspect the generated deployment configuration, then run the real compiled handlers in Miniflare. Both Worker suites use the built-in `WEBSITE` binding. The backend suite exercises the room protocol. The web suite adds SSR, hydration, [browser continuity](../tests/continuity.ts), two-tab editing and OBS tests.
 
-The visual test compares all 13 themes with the same PNG baseline twice, using the built Start and V1 styles and fonts. Run the [desktop checks](#desktop-checks) separately.
+The visual test compares all 13 themes rendered with the compiled Start styles and fonts against the [pinned PNG](../tests/overlay-themes.png). A mismatch leaves the candidate under `dist/overlay-themes.png`. Run the [desktop checks](#desktop-checks) separately.
 
 ### Upgrade and rollback
 
-Run `vp run build` with the default V1 backend routing and hosted extension origin. Then run `vp run test:upgrade`. Use a full clone containing the original [M0 commit](m0-compatibility-baseline.md) at `82962f9` and Marketplace commit `0a18920`. The [test](../tests/upgrade.ts) exports the old source into a temporary directory, installs its frozen dependencies and builds it there. Allow about 1 GiB of temporary space for that second build. To reuse a trusted M0 build, pass the **extracted directory** containing `.cloudflare/output/v1` as the argument. Verify the archive against the M0 SHA-256 before extracting it.
+Run `vp run build` with the hosted extension origin. Then run `vp run test:upgrade`. Use a full clone containing the original [M0 commit](m0-compatibility-baseline.md) at `82962f9` and Marketplace commit `0a18920`. The [test](../tests/upgrade.ts) exports the old source into a temporary directory, installs its frozen dependencies and builds it there. Allow about 1 GiB of temporary space for that second build. To reuse a trusted M0 build, pass the **extracted directory** containing `.cloudflare/output/v1` as the argument. Verify the archive against the M0 SHA-256 before extracting it.
 
 The test starts a loopback server with fresh storage and a random key. It checks the released JavaScript against its published checksum. A [Chromium profile](../tests/publisher.ts) supplies the Spicetify menu and player, maps the hosted bundle's network calls to the local Worker and blocks external update requests. The extension retains its hosted storage keys. The original editor profile, bookmark and OBS URL survive each transition.
 
@@ -38,7 +37,7 @@ The test starts a loopback server with fresh storage and a random key. It checks
 | Start on the relocated backend | Check the original bookmark, publisher, saved theme and OBS URL through the real website binding.                  |
 | Rebuilt extension              | Reopen the same room from browser storage, pair a fresh editor and confirm a new save in a viewer without cookies. |
 | Legacy publisher               | In a second room, play legacy events and upgrade twice. Migrate once and retain the newer dashboard settings.      |
-| Website rollback               | Remove the binding, use the released publisher and save another change in the fallback SPA.                        |
+| Website rollback               | Bind the archived website in the harness, retain the new backend and save another change.                          |
 | Worker rollback                | Restore M0 with its own assets and verify it can still read and edit the same room.                                |
 
 The harness compares the Worker name, bindings, exports and schedule across builds. Each visit checks the exact copied viewer URL, fresh playback and saved appearance. No production secret, live Worker or developer room is needed. For a staging rehearsal, use [the deployment procedure](deployment.md#before-cutover) with separate resources.
@@ -47,37 +46,36 @@ The harness compares the Worker name, bindings, exports and schedule across buil
 
 Use Bun 1.4.5 and the root lockfile. Installation runs `void prepare` for both Workers and `tsr generate` for the website before the first check. To regenerate missing types and check all TypeScript projects without building, run `vp run typecheck`. From a workspace directory, use `vp run -w <task>` to run a root task.
 
-| Root command                                              | Current behavior                                                                                                   |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `vp run dev`                                              | Build the local extension and serve the full V1 system on one loopback origin. Use this for pairing and OBS tests. |
-| `vp run dev:backend`                                      | Start the existing Void Worker and its website without repacking the extension.                                    |
-| `vp run dev:web`                                          | Serve the isolated Start site at `/` on port 5174 (5175 if V1 uses 5174). No room service.                         |
-| `vp run build`                                            | Type-check the workspaces and build the hosted extension and both Workers.                                         |
-| `vp run build:backend`                                    | Build the deployable V1 Worker and its client assets under `apps/backend/dist/{ssr,client}`.                       |
-| `vp run build:web`                                        | Build the private Start Worker and its assets under `apps/web/dist/{server,client}`.                               |
-| `vp run dev:start` / `vp run preview:start`               | Serve the Start website and native API together with HMR or the compiled service binding.                          |
-| `vp run dev:v1` / `vp run build:v1`                       | Serve the standalone V1 SPA or build it under `dist/web`.                                                          |
-| `vp run build:extension` / `vp run build:extension:local` | Produce the hosted or loopback bundle in `dist/extension` or `dist/extension-local`.                               |
+| Root command                                              | Current behavior                                                                                              |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `vp run dev`                                              | Build the local extension and serve Start, APIs, WebSockets and HMR on one loopback origin.                   |
+| `vp run dev:backend`                                      | Run only the native Worker and its proxy. Use with `dev:web` in another terminal to skip extension packaging. |
+| `vp run dev:web`                                          | Run Start on port 5174 (5175 when the native Worker uses 5174).                                               |
+| `vp run build`                                            | Type-check all workspaces and build the hosted extension and both Workers.                                    |
+| `vp run build:backend`                                    | Build the native Worker and regenerate its types.                                                             |
+| `vp run build:web`                                        | Build the private Start Worker, browser assets and licenses.                                                  |
+| `vp run preview`                                          | Serve both compiled Workers with disposable room storage.                                                     |
+| `vp run build:extension` / `vp run build:extension:local` | Produce the hosted or loopback bundle in `dist/extension` or `dist/extension-local`.                          |
 
-The workspace manifests and TypeScript projects live in `apps/{web,backend,extension}` and `packages/shared`. The V1 React source still resolves dependencies from the repository root, so [Bun uses hoisting](../bunfig.toml).
+The workspace manifests and TypeScript projects live in `apps/{web,backend,extension}` and `packages/shared`. The website owns its React components, styles and [license aliases](../apps/web/website-assets.ts). [Bun hoists](../bunfig.toml) shared tooling and the React runtime used by the visual tests.
 
 ### Native Void backend
 
-[The backend workspace](../apps/backend/package.json) owns the V1 Worker. Run Void commands such as `vpx void info --json` from `apps/backend`. From the repository root, run `vp -C apps/backend run codegen` to regenerate types in `apps/backend/.void`. The [manual backend workflow](../.github/workflows/deploy-backend.yml) targets this workspace. See [deployment and rollback](deployment.md).
+[The backend workspace](../apps/backend/package.json) owns the public API and room Worker. Run Void commands such as `vpx void info --json` from `apps/backend`. From the repository root, run `vp -C apps/backend run codegen` to regenerate types in `apps/backend/.void`. The [manual backend workflow](../.github/workflows/deploy-backend.yml) targets this workspace. See [deployment and rollback](deployment.md).
 
-The [Worker](../apps/backend/vite.config.ts) and [standalone V1 preview](../apps/web/vite.v1.ts) use the same [V1 HTML entry](../apps/backend/index.html) and [SPA configuration](../scripts/v1-website.ts). The standalone SPA needs the native Worker for API requests, WebSockets, privacy and licenses. Keep the local key and port in the repository's ignored `.env`. Void persists local rooms under the existing root `.void/v3` directory. Keep that directory when switching versions.
+The [dev proxy](../apps/backend/vite.config.ts) keeps native paths on Void and forwards website requests to Start. Only the backend reads the local recovery key. Production retains the [pinned assets](../scripts/ci/m0-assets.json) for tabs opened before the switch.
 
 To test an upgrade without a browser, run `vpx tests/rooms.ts --restart` from the candidate checkout against the original local Worker. At the prompt, stop the server and start the candidate with the same key, storage and loopback port. Press Enter when it is ready. The test uses the original editor cookie to fetch a new ticket, checks the saved configuration and recovers the original OBS URL before testing revocation. Use disposable local rooms. Passing an explicit origin skips the loopback-only checks, including limit tests.
 
 ### TanStack Start integration check
 
-The [Start routes](../apps/web/src/routes/) use the same public paths as V1. The [middleware](../apps/backend/middleware/website.ts) reserves `/api` and `/rooms` for native Void, including errors and upgrades. With `WEBSITE` bound, it forwards website requests and response streams to Start. Without the binding the native Worker serves the [legacy SPA](../src/main.tsx), privacy and license routes. The default build still serves V1. The manual deployment requires an explicit routing choice.
+The [Start routes](../apps/web/src/routes/) use the same public paths as V1. The [middleware](../apps/backend/middleware/website.ts) reserves `/api` and `/rooms` for native Void, including errors and upgrades. The required `WEBSITE` binding forwards pages, assets and response streams to Start. A missing binding blocks release.
 
-1. Set the [local key](#local-worker) and run `vp run dev:start`. Wait for both servers. Open `http://127.0.0.1:5173/` and use the same origin for the local extension. Set `VITE_BOXSCAST_LOCAL_PORT` before starting to override 5173. Only the native server needs the recovery key. The [Vite proxy](../apps/backend/vite.config.ts) forwards pages, assets and the `/__start_hmr` socket to the internal Start server.
-2. Stop development, run `vp run build` and then `vp run preview:start`. The [preview](../scripts/preview-start.ts) reads both Cloudflare builds into Miniflare and binds `WEBSITE` to `boxscast-web`. It uses disposable rooms, a random key and no external Worker registry. Rebuild before previewing changed code.
+1. Set the [local key](#local-worker) and run `vp run dev`. Wait for both servers. Open `http://127.0.0.1:5173/` and use the same origin for the local extension. Set `VITE_BOXSCAST_LOCAL_PORT` before starting to override 5173. Only the native server needs the recovery key. The [Vite proxy](../apps/backend/vite.config.ts) forwards pages, assets and the `/__start_hmr` socket to the internal Start server.
+2. Stop development, run `vp run build` and then `vp run preview`. The [preview](../scripts/preview-start.ts) reads both Cloudflare builds into Miniflare and binds `WEBSITE` to `boxscast-web`. It uses disposable rooms, a random key and no external Worker registry. Rebuild before previewing changed code.
 3. In another terminal run `vp run test:start` against each mode. This [Chromium check](../tests/start.ts) covers server HTML, assets, hydration, theme storage, client navigation, reloads, history, license notices, transparent OBS output and a streamed POST to `/start/check`. Run `vpx tests/continuity.ts` for pairing, editor cookies and playback. Run the [dashboard](#dashboard-editing) and [viewer](#obs-viewer) checks before `vpx tests/rooms.ts`. The room suite exercises rate limits, so run it last.
 
-The landing page and privacy policy render on the server. Open **Preview themes** to check the client-only sample at `/dashboard`. It needs no room. The Start and V1 entries share the [dashboard](../apps/web/src/features/dashboard/) and [appearance controls](../apps/web/src/features/appearance/). Open **Licenses** for plain text. In the compiled preview, follow the final URL and check for TanStack Start in the bundled notices. Development shows the build command instead.
+The landing page and privacy policy render on the server. Open **Preview themes** to check the client-only sample at `/dashboard`. It needs no room. Start owns the [dashboard](../apps/web/src/features/dashboard/) and [appearance controls](../apps/web/src/features/appearance/). Open **Licenses** for plain text. In the compiled preview, follow the final URL and check for TanStack Start in the bundled notices. Development shows the build command instead.
 
 Using the compiled website as a Void auxiliary Worker returned HTML 404s for its JS. Running Start in front of native Void also redirected a rejected room upgrade. The native server therefore owns the public port. Development exercises Start's Vite server while the compiled preview exercises an actual Worker service binding.
 
@@ -129,13 +127,13 @@ Install [Vite+](https://viteplus.dev/) and run `vp install` from the repository 
 
 ### Dashboard editing
 
-Run `vpx tests/dashboard.ts` against the local V1 Worker, Start development server or compiled two-Worker preview. Use the same `VITE_BOXSCAST_LOCAL_PORT` as the server and an installed Chromium as in the [continuity check](#browser-continuity-across-a-worker-change). The test creates a disposable room, pairs two browser profiles and opens a second tab. It closes the publisher, drops a save on the way to the Worker and checks reconnect, retry and both conflict choices.
+Run `vpx tests/dashboard.ts` against the integrated dev server or compiled two-Worker preview. Use the same `VITE_BOXSCAST_LOCAL_PORT` as the server and an installed Chromium as in the [continuity check](#browser-continuity-across-a-worker-change). The test creates a disposable room, pairs two browser profiles and opens a second tab. It closes the publisher, drops a save on the way to the Worker and checks reconnect, retry and both conflict choices.
 
 The test also exercises clipboard failures and fallback, reset confirmation and cooldown, single-browser logout and revocation across browsers. It uses an in-memory clipboard and rotates only the disposable room’s OBS URL.
 
 ### OBS viewer
 
-Run `vpx tests/overlay.ts` on the same loopback port as the V1 Worker, Start development server or two-Worker preview. The [viewer check](../tests/overlay.ts) uses Chromium with reduced motion and a disposable room. It blocks cover requests to test the fallback, checks a paused seek across reload, removes the token while connected, revokes the original link and opens its replacement. It compares invalid, revoked and idle frames with a transparent 480 × 120 frame.
+Run `vpx tests/overlay.ts` on the same loopback port as the integrated dev server or two-Worker preview. The [viewer check](../tests/overlay.ts) uses Chromium with reduced motion and a disposable room. It blocks cover requests to test the fallback, checks a paused seek across reload, removes the token while connected, revokes the original link and opens its replacement. It compares invalid, revoked and idle frames with a transparent 480 × 120 frame.
 
 For a native comparison, save the Browser Source in a private OBS scene over a solid color. Use a persistent local room, recovery key and origin across the [Worker change](#browser-continuity-across-a-worker-change). Reopen the same scene without editing the source URL. Verify the background shows through the corners during playback and fills the entire scene when the viewer is idle.
 
@@ -158,14 +156,14 @@ For a disposable desktop rehearsal, pick a free loopback port and use the same `
 
 ```sh
 export VITE_BOXSCAST_LOCAL_PORT=5487
-BOXSCAST_WEBSITE=v1 vp run build:backend
+vp run build:backend
 vp run build:web
 vp run build:extension:local
 vpx tests/bundle.ts --local
 vp run preview:desktop
 ```
 
-Install the local bundle as described in [Local Worker](#local-worker). Confirm the **Local** badge before connecting. The preview starts on Start. Enter `offline` to disconnect the room service while the website stays up, `start` to reconnect or `v1` to serve the fallback. Keep this terminal open throughout the test. Switching routes keeps the Miniflare instance and random test key. Enter `quit` to discard the test state. Use the [persistent setup](#local-worker) to test across backend process restarts.
+Install the local bundle as described in [Local Worker](#local-worker). Confirm the **Local** badge before connecting. The preview starts on Start. Enter `offline` to disconnect the room service while the website stays up, `start` to reconnect. Keep this terminal open throughout the test. Reconnecting keeps the Miniflare instance and random test key. Enter `quit` to discard the test state. Use the [persistent setup](#local-worker) to test across backend process restarts.
 
 Follow the [OBS setup](../README.md#connect-obs) with a private test scene and dedicated room. Resetting its URL revokes existing sources. Keep credentials and private links out of reports. Record OS, Spotify, Spicetify, OBS and obs-browser versions.
 

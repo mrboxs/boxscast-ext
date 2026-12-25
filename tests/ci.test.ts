@@ -14,11 +14,7 @@ it('checks only the consumers of a scoped change', () => {
 	const backend = { ...docs, code: true, backend: true }
 	expect(affected(['docs/compatibility.md', 'docs/images/x.png'])).toEqual(docs)
 	expect(affected(['apps/web/src/router.tsx', 'README.md'])).toEqual(web)
-	expect(affected(['src/main.tsx'])).toEqual(web)
-	expect(affected(['apps/backend/index.html'])).toEqual({
-		...web,
-		backend: true,
-	})
+	expect(affected(['apps/web/src/components/BrandLogo.tsx'])).toEqual(web)
 	expect(affected(['PRIVACY.md'])).toEqual(web)
 	expect(affected(['brand/logos/symbol-white.svg'])).toEqual({
 		...web,
@@ -40,7 +36,9 @@ it('checks only the consumers of a scoped change', () => {
 		code: true,
 		extension: true,
 	})
-	expect(affected(['apps/backend/env.ts', 'src/Landing.tsx'])).toEqual({
+	expect(
+		affected(['apps/backend/env.ts', 'apps/web/src/routes/index.tsx'])
+	).toEqual({
 		...web,
 		backend: true,
 	})
@@ -108,6 +106,7 @@ it('restricts retained assets to fingerprinted client files in a single director
 
 const namespace = 'a'.repeat(32)
 const bindings = [
+	{ name: 'WEBSITE', type: 'service', service: 'boxscast-web' },
 	{ type: 'secret_text', name: 'BOXSCAST_RECOVERY_KEY_V1' },
 	{
 		type: 'durable_object_namespace',
@@ -128,44 +127,6 @@ afterEach(() => {
 	vi.restoreAllMocks()
 	vi.resetModules()
 })
-
-it.each([
-	['staging-v1', 'staging', 'GET'],
-	['public', undefined, 'GET'],
-	['public', 'production', 'POST'],
-] as const)(
-	'probes %s from the %s job with %s',
-	async (target, stage, method) => {
-		vi.stubEnv('BOXSCAST_WEBSITE', 'v1')
-		vi.stubEnv('BOXSCAST_WEB_STAGE', stage)
-		vi.spyOn(process, 'argv', 'get').mockReturnValue([
-			'node',
-			'smoke.ts',
-			target,
-		])
-		const requests: Array<string> = []
-		vi.stubGlobal('fetch', (url: string, options: RequestInit) => {
-			const { pathname } = new URL(url)
-			if (pathname === '/api/missing') {
-				requests.push(options.method ?? 'GET')
-				return Promise.resolve(new Response('Not found', { status: 404 }))
-			}
-			if (pathname === '/') {
-				const home =
-					'<title>Boxscast · Now Playing</title><script src="/assets/app.js"></script><link href="/assets/app.css">'
-				return Promise.resolve(
-					new Response(home, { headers: { 'Content-Type': 'text/html' } })
-				)
-			}
-			const type = pathname.endsWith('.js') ? 'text/javascript' : 'text/css'
-			return Promise.resolve(
-				new Response('', { headers: { 'Content-Type': type } })
-			)
-		})
-		await import('../scripts/ci/smoke')
-		expect(requests).toEqual([method])
-	}
-)
 
 const activeVersion = crypto.randomUUID()
 
@@ -235,11 +196,10 @@ function simulate(
 	return import('../scripts/ci/live')
 }
 
-it('accepts the original room deployment', async () => {
+it('accepts the bound room deployment', async () => {
 	await simulate('backend', bindings)
 })
-it('verifies the recorded backend version and V1 routing after recovery', async () => {
-	vi.stubEnv('BOXSCAST_WEBSITE', 'v1')
+it('verifies the recorded backend version with Start after recovery', async () => {
 	await simulate('backend', bindings, { expectedVersion: activeVersion })
 })
 it('rejects the wrong active website version even at 100% traffic', async () => {
@@ -247,12 +207,16 @@ it('rejects the wrong active website version even at 100% traffic', async () => 
 		simulate('web', [], { expectedVersion: crypto.randomUUID() })
 	).rejects.toThrow('Unexpected active version')
 })
-it('never infers V1 recovery from an invalid routing choice', async () => {
-	vi.stubEnv('BOXSCAST_WEBSITE', 'invalid')
-	await expect(
-		simulate('backend', bindings, { expectedVersion: activeVersion })
-	).rejects.toThrow('Set the expected backend routing')
-})
+it.each([undefined, 'boxscast-web-staging'])(
+	'rejects a production backend with website target %s',
+	async (service) => {
+		const resources = bindings.filter((b) => b.name !== 'WEBSITE')
+		if (service) resources.push({ name: 'WEBSITE', type: 'service', service })
+		await expect(
+			simulate('backend', resources, { expectedVersion: activeVersion })
+		).rejects.toThrow('Expected the Start website binding')
+	}
+)
 it('blocks deployment without the original room namespace', async () => {
 	await expect(
 		simulate(
@@ -262,9 +226,12 @@ it('blocks deployment without the original room namespace', async () => {
 	).rejects.toThrow('Unexpected room namespace')
 })
 it('blocks deployment without the recovery binding', async () => {
-	await expect(simulate('backend', bindings.slice(1))).rejects.toThrow(
-		'Missing recovery secret'
-	)
+	await expect(
+		simulate(
+			'backend',
+			bindings.filter((b) => b.name !== 'BOXSCAST_RECOVERY_KEY_V1')
+		)
+	).rejects.toThrow('Missing recovery secret')
 })
 it('rejects a different cleanup schedule', async () => {
 	await expect(
@@ -272,9 +239,12 @@ it('rejects a different cleanup schedule', async () => {
 	).rejects.toThrow()
 })
 it('blocks a website with a recovery secret', async () => {
-	await expect(simulate('web', bindings.slice(0, 1))).rejects.toThrow(
-		'Unexpected private website binding'
-	)
+	await expect(
+		simulate(
+			'web',
+			bindings.filter((b) => b.name === 'BOXSCAST_RECOVERY_KEY_V1')
+		)
+	).rejects.toThrow('Unexpected private website binding')
 })
 it.each(['route', 'domain'] as const)(
 	'rejects a private Worker with a public %s',

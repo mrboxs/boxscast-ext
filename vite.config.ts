@@ -1,5 +1,4 @@
 import { defineConfig } from 'vite-plus'
-import { website } from './scripts/v1-website.ts'
 
 const ignorePatterns = [
 	'**/node_modules/**',
@@ -33,8 +32,7 @@ const lintJsPlugins = [
 ]
 
 export default defineConfig({
-	resolve: website.resolve,
-	plugins: website.plugins,
+	resolve: { tsconfigPaths: true },
 	defaultPackage: {
 		dev: './apps/backend',
 		build: './apps/backend',

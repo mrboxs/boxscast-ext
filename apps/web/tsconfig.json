@@ -5,9 +5,8 @@
 		"jsx": "react-jsx",
 		"types": ["vite/client", "void/env", "@tanstack/react-start"],
 		"paths": {
-			"#/*": ["./src/*"],
-			"@/*": ["../../src/*"]
+			"@/*": ["./src/*"]
 		}
 	},
-	"include": ["src", "../../src"]
+	"include": ["src"]
 }

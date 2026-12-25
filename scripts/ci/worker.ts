@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, relative, sep } from 'node:path'
 import { readBuildOutput } from '@cloudflare/build-output-utils'
 import { parseVoidConfig, rehearsalTargets } from './rehearsal-targets.ts'
+import baseline from './m0-assets.json' with { type: 'json' }
 import lock from '../../apps/backend/void.lock.json' with { type: 'json' }
 
 const app = process.argv[2]
@@ -9,9 +12,13 @@ const target = process.argv.at(3)
 assert(app === 'web' || app === 'backend')
 assert(
 	target === undefined ||
-		(app === 'backend' && (target === 'staging' || target === 'preview'))
+		(app === 'backend' &&
+			(target === 'staging' || target === 'preview' || target === 'production'))
 )
-const rehearsal = target === undefined ? undefined : rehearsalTargets[target]
+const rehearsal =
+	target === 'staging' || target === 'preview'
+		? rehearsalTargets[target]
+		: undefined
 const dir = 'apps/' + app
 const generated = parseVoidConfig(
 	readFileSync(dir + '/.void-wrangler.jsonc', 'utf8')
@@ -41,18 +48,39 @@ if (app === 'web') {
 	assert.deepEqual(config.env ?? {}, {})
 	assert.deepEqual(config.exports ?? {}, {})
 } else {
-	const site = process.env.BOXSCAST_WEBSITE ?? 'v1'
-	assert(site === 'v1' || site === 'start')
+	// The native Worker must never ship a second website.
+	const expected =
+		target === 'production'
+			? Object.keys(baseline).map((name) => 'assets/' + name)
+			: []
+	const files = readdirSync(assetsDir, { recursive: true, withFileTypes: true })
+		.filter((file) => file.isFile())
+		.map((file) =>
+			relative(assetsDir, join(file.parentPath, file.name)).split(sep).join('/')
+		)
+		.filter((file) => file !== '.vite/manifest.json')
+	assert.deepEqual(files.toSorted(), expected.toSorted())
+	if (target === 'production') {
+		for (const [name, digest] of Object.entries(baseline)) {
+			const data: Uint8Array = readFileSync(join(assetsDir, 'assets', name))
+			assert.equal(
+				createHash('sha256').update(data).digest('hex'),
+				digest,
+				name
+			)
+		}
+	}
+	assert.equal(config.assets?.notFoundHandling, 'none')
+	assert.deepEqual(config.assets.runWorkerFirst, ['/**'])
 	const name = rehearsal?.name ?? 'boxscast-ext'
 	const service = rehearsal?.service ?? 'boxscast-web'
 	assert.equal(config.name, name)
 	assert.equal(lock.resolved.name, name)
 	assert.equal(lock.resolved.workers_dev, true)
 	assert.equal(lock.resolved.preview_urls, !rehearsal)
-	assert.deepEqual(
-		Reflect.get(lock.resolved, 'services'),
-		site === 'start' ? [{ binding: 'WEBSITE', service }] : undefined
-	)
+	assert.deepEqual(Reflect.get(lock.resolved, 'services'), [
+		{ binding: 'WEBSITE', service },
+	])
 	assert.deepEqual(generated, lock.resolved)
 	assert.deepEqual(parseVoidConfig(lock.text), lock.resolved)
 	assert.deepEqual(lock.resolved.migrations, [
@@ -71,9 +99,7 @@ if (app === 'web') {
 			config.env?.__VOID_VERSION_METADATA && {
 				__VOID_VERSION_METADATA: { type: 'version-metadata' },
 			}),
-		...(site === 'start' && {
-			WEBSITE: { type: 'worker', worker: service },
-		}),
+		WEBSITE: { type: 'worker', worker: service },
 		BOXSCAST_RECOVERY_KEY_V1: { type: 'secret' },
 		RoomsIdWs: {
 			type: 'durable-object',

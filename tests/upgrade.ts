@@ -3,7 +3,12 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { mkdtempDisposableSync, readFileSync } from 'node:fs'
+import {
+	mkdtempDisposableSync,
+	mkdirSync,
+	readFileSync,
+	writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { chromium, type BrowserContext, type Page } from 'playwright-core'
@@ -11,6 +16,7 @@ import { Miniflare, type WorkerOptions } from 'miniflare'
 import { defaults } from '@boxscast/shared/appearance'
 import { localServer } from '../scripts/local-origin'
 import { localBackend, worker } from '../scripts/preview-worker'
+import assets from '../scripts/ci/m0-assets.json' with { type: 'json' }
 import { copyUrl } from './editor-client'
 import { publish, seedLegacyProfile } from './publisher'
 import { roomClient, spotifyOrigin } from './room-client'
@@ -37,15 +43,25 @@ using temp = process.argv[2]
 	: mkdtempDisposableSync(resolve(tmpdir(), 'boxscast-m0-'))
 const directory = temp ? buildBaseline(temp.path) : resolve(process.argv[2])
 const original = await worker('M0', directory)
+// An archived release must contain the matching JS, CSS and fonts.
+using retained = mkdtempDisposableSync(resolve(tmpdir(), 'boxscast-assets-'))
+mkdirSync(resolve(retained.path, 'assets'))
+for (const [file, digest] of Object.entries(assets)) {
+	const bytes = readFileSync(resolve(directory, 'dist/client/assets', file))
+	assert.equal(createHash('sha256').update(bytes).digest('hex'), digest, file)
+	writeFileSync(resolve(retained.path, 'assets', file), bytes)
+}
 const backend = await worker('backend')
+// Reproduce the production asset retention step without contacting production.
+assert(backend.assets)
+backend.assets.directory = retained.path
 const web = await worker('web')
 assert.equal(backend.name, original.name)
 assert.deepEqual(backend.exports, original.exports)
-assert.deepEqual(
-	backend.env,
-	original.env,
-	'Build the backend with V1 routing before this test'
-)
+assert.deepEqual(backend.env, {
+	...original.env,
+	WEBSITE: { type: 'worker', worker: web.name },
+})
 assert.deepEqual(backend.triggers, original.triggers)
 const released = execFileSync(
 	'git',
@@ -61,7 +77,7 @@ const { host, port, origin } = localServer()
 const key = randomBytes(32).toString('hex')
 const options = { host, port, cf: false, enableDevRegistry: false } as const
 const baseline = localBackend(original, key)
-const relocated = localBackend(backend, key, web.name)
+const relocated = localBackend(backend, key)
 
 // M0 predates the WEBSITE binding. Route only this combination through a
 // test Worker, leaving the actual M0 service, storage and request URL intact.
@@ -261,10 +277,39 @@ try {
 		rebuilt,
 		true
 	)
+	for (const [file, digest] of Object.entries(assets)) {
+		const response = await fetch(origin + '/assets/' + file)
+		assert.equal(response.status, 200, file)
+		assert.equal(
+			createHash('sha256')
+				.update(new Uint8Array(await response.arrayBuffer()))
+				.digest('hex'),
+			digest,
+			file
+		)
+	}
 	await legacyUpgrade()
+	// Serve the original website on a separate binding while the current
+	// backend still owns the room. Do not schedule the archived cron twice.
+	const oldSite = {
+		config: {
+			...original,
+			name: 'archived-website',
+			env: {
+				ASSETS: { type: 'assets' as const },
+				// M0 validates its environment even when serving HTML.
+				BOXSCAST_RECOVERY_KEY_V1: {
+					type: 'text' as const,
+					value: randomBytes(32).toString('hex'),
+				},
+			},
+			triggers: [],
+			exports: {},
+		},
+	}
 	await visit(
-		'V1 website rollback',
-		[localBackend(backend, key)],
+		'Archived V1 website rollback',
+		[localBackend(backend, key, oldSite.config.name), oldSite],
 		false,
 		'Clear'
 	)

@@ -11,6 +11,6 @@
 		"apps/*/void.config.ts",
 		"scripts/preview-start.ts",
 		"scripts/ci/*.ts",
-		"apps/*/vite*.ts"
+		"apps/*/vite.config.ts"
 	]
 }

@@ -35,6 +35,7 @@ rmSync(archive)
 const selected = rehearsalTargets[target]
 const config = {
 	name: selected.name,
+	services: [{ binding: 'WEBSITE', service: selected.service }],
 	workers_dev: true,
 	preview_urls: false,
 	routes: [],
@@ -46,17 +47,10 @@ const config = {
 writeFileSync(
 	join(dir, 'apps/backend/void.config.ts'),
 	`import { defineConfig } from 'void/config'
-const site = process.env.BOXSCAST_WEBSITE
-if (site !== 'start' && site !== 'v1') throw new Error('Select start or v1')
 export default defineConfig({
 	routing: ${JSON.stringify(native.routing)},
 	worker: ${JSON.stringify(native.worker)},
-	cloudflare: {
-		...${JSON.stringify(config)},
-		...(site === 'start' && {
-			services: [{ binding: 'WEBSITE', service: '${selected.service}' }],
-		}),
-	},
+	cloudflare: ${JSON.stringify(config)},
 })
 `,
 	{ flag: 'wx' }

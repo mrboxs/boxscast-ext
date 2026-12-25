@@ -1,6 +1,6 @@
 # Deploying Boxscast
 
-[Check](../.github/workflows/check.yml) runs for pull requests, pushes to `main`, `dev` and the migration branch, and manual runs. Merging the monorepo never deploys a Worker. Both deployment workflows require a manual dispatch on `main`. They share a concurrency group so that a website promotion cannot overlap a routing change. Check the selected revision before approving a production job.
+[Check](../.github/workflows/check.yml) runs for pull requests, pushes to `main` and `dev`, and manual runs. Merging the monorepo never deploys a Worker. Both deployment workflows require a manual dispatch on `main`. They share a concurrency group so that a website promotion cannot overlap a routing change. Check the selected revision before approving a production job.
 
 ## Validation
 
@@ -8,26 +8,26 @@
 
 | Change    | Additional checks                                                                                                                                    |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Website   | Build both Workers, compare 13 themes, check pairing and OBS on V1 and Start, and exercise Start navigation and editing through the binding          |
-| Backend   | Check the compiled Worker, migration history and room integration without a website binding                                                          |
+| Website   | Build both Workers, compare 13 themes, check pairing and OBS, and exercise Start navigation and editing through the binding                          |
+| Backend   | Build both Workers, check the required website binding, migration history and native room integration                                                |
 | Extension | Build and simulate hosted and loopback bundles separately                                                                                            |
 | All three | Rebuild M0 in isolation and exercise the [upgrade and rollback matrix](compatibility.md#upgrade-and-rollback) with the published and rebuilt bundles |
 
-To repeat the Worker checks locally, run `vp install --frozen-lockfile`, `vp run build:backend`, `vp run test:workers backend`, `vp run test:workers v1`, `vp run build:web`, `vp run test:visual` and `vp run test:workers web`. The tests start and stop Miniflare with disposable rooms and a random backend key. Set `CHROMIUM` to the Chrome for Testing executable used in Check for comparable pixels. See [compatibility checks](compatibility.md) for individual tests.
+To repeat the Worker checks locally, run `vp install --frozen-lockfile`, `vp run build:backend`, `vp run build:web`, `vp run test:workers backend`, `vp run test:visual` and `vp run test:workers web`. The tests start and stop Miniflare with disposable rooms and a random backend key. Set `CHROMIUM` to the Chrome for Testing executable used in Check for comparable pixels. See [compatibility checks](compatibility.md) for individual tests.
 
 ## One-time setup before deployment
 
 Use protected GitHub environments restricted to `main`. Require review for production. Set `CLOUDFLARE_ACCOUNT_ID` to the account in the [backend lockfile](../apps/backend/void.lock.json). The [setup action](../.github/actions/setup/action.yml) installs Node 26.12.1, Bun 1.4.5 and the frozen workspace. Only the Cloudflare steps receive tokens. Use separate tokens for each environment. The current tokens have [account-wide Workers access](https://developers.cloudflare.com/workers/authorization/workers/). Each can deploy other Workers in that account. Protect the workflows and the target branch accordingly. Keep the recovery key in the existing backend Worker. Never add its value to GitHub or the website.
 
-| Environment          | Secret                     | Variables and target                                                                                                                                |
-| -------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `web-staging`        | `CLOUDFLARE_WEB_API_TOKEN` | Private `boxscast-web-staging`                                                                                                                      |
-| `web-production`     | `CLOUDFLARE_WEB_API_TOKEN` | Private `boxscast-web`. Set `BOXSCAST_WEBSITE` to the currently public site, initially `v1`.                                                        |
-| `backend-production` | `CLOUDFLARE_API_TOKEN`     | Existing `boxscast-ext`. Set `ROOMS_NAMESPACE_ID` from the verified live `RoomsIdWs` binding and `BOXSCAST_WEBSITE` to the approved routing choice. |
+| Environment          | Secret                     | Variables and target                                                                          |
+| -------------------- | -------------------------- | --------------------------------------------------------------------------------------------- |
+| `web-staging`        | `CLOUDFLARE_WEB_API_TOKEN` | Private `boxscast-web-staging`                                                                |
+| `web-production`     | `CLOUDFLARE_WEB_API_TOKEN` | Private `boxscast-web`.                                                                       |
+| `backend-production` | `CLOUDFLARE_API_TOKEN`     | Existing `boxscast-ext`. Set `ROOMS_NAMESPACE_ID` from the verified live `RoomsIdWs` binding. |
 
 Keep deployment secrets in their respective environments. The repository-level `CLOUDFLARE_API_TOKEN` was retired during [M11](#github-actions-staging-verification). When rotating the backend token, run the [read-only checks](../scripts/ci/live.ts) with the replacement and verify the environment secret was updated before disabling the previous token.
 
-The [live checks](../scripts/ci/live.ts) expect existing Workers. Bootstrap private website targets in isolation before the first workflow run. Use each target's own clean checkout, set `BOXSCAST_WEB_STAGE` explicitly to `staging` or `production` and follow [Void's initial deployment procedure](https://void.cloud/integrations/cloudflare). Keep public routing on V1 throughout bootstrap. Disable workers.dev and preview URLs on both web targets and verify that neither has routes, custom domains, schedules or inherited secrets.
+The [live checks](../scripts/ci/live.ts) expect existing Workers. Bootstrap private website targets in isolation before the first workflow run. Use each target's own clean checkout, set `BOXSCAST_WEB_STAGE` explicitly to `staging` or `production` and follow [Void's initial deployment procedure](https://void.cloud/integrations/cloudflare). Keep the public Worker unchanged during bootstrap. Disable workers.dev and preview URLs on both web targets and verify that neither has routes, custom domains, schedules or inherited secrets.
 
 Provision two isolated native test backends with separate test resources, keys and room namespaces. Do not reuse the production backend lockfile for these backends. Configure each [service binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/http/) in its own environment. Check both [test origins](../scripts/ci/website.ts) through their native backends before rollout.
 
@@ -43,7 +43,6 @@ Run the [snapshot helper](../scripts/ci/rehearsal.ts) from the repository root. 
 ```sh
 vpx scripts/ci/rehearsal.ts staging "$HOME/boxscast-staging"
 cd "$HOME/boxscast-staging"
-export BOXSCAST_WEBSITE=v1
 bun install --frozen-lockfile --ignore-scripts
 export PATH="$PWD/node_modules/.bin:$PATH"
 (cd apps/backend && void connect --platform cloudflare)
@@ -53,16 +52,16 @@ vp -C apps/backend run --no-cache build
 vpx scripts/ci/worker.ts backend staging
 ```
 
-For the preview backend, use `preview`, another new directory and `BOXSCAST_WEBSITE=start`. Before the first deployment, confirm the account, Worker name, migration and rate limits. For a **new** test backend only, pipe an independently generated 32-byte hexadecimal key to `void secret put BOXSCAST_RECOVERY_KEY_V1` from its `apps/backend` directory. Never replace an existing key. Preserve each target's lockfile and version history privately. For subsequent changes use the same directory, repeat codegen, build and the matching contract check, then run `vp -C apps/backend run --no-cache deploy` from that snapshot's root. Verify the live version, room namespace and schedule after every switch.
+For the preview backend, use `preview` and another new directory. Before the first deployment, confirm the account, Worker name, migration and rate limits. For a **new** test backend only, pipe an independently generated 32-byte hexadecimal key to `void secret put BOXSCAST_RECOVERY_KEY_V1` from its `apps/backend` directory. Never replace an existing key. Preserve each target's lockfile and version history privately. For subsequent changes export the candidate again into a fresh directory, restore only that target’s saved lockfile, repeat codegen, build and the matching contract check, then run `vp -C apps/backend run --no-cache deploy` from that snapshot's root. Verify the live version, room namespace and schedule after every switch.
 
 For a private web bootstrap, inspect `void project status` even if the CLI reports it cannot determine a readiness URL. The first version may already be live. Verify routes, domains, public access settings and schedules before retrying. Keep the website private and check its revision through the intended service binding.
 
 ### Staging rehearsal
 
-Start with the staging backend serving its own V1 assets. Run `vpx tests/staging.ts <initial-web-sha> <second-web-sha>` from the main checkout in a private terminal. Supply two distinct full commit IDs from the website release manifests. This [interactive test](../tests/staging.ts) creates a disposable staging room and uses the real editor and viewer. It never deploys, changes production or reads deployment credentials.
+Start with the candidate staging backend bound to the initial private Start website. Run `vpx tests/staging.ts <initial-web-sha> <second-web-sha>` from the main checkout in a private terminal. Supply two distinct full commit IDs from the website release manifests. This [interactive test](../tests/staging.ts) creates a disposable staging room and uses the real editor and viewer. It never deploys, changes production or reads deployment credentials.
 
 1. Load the temporary private source file's URL into a dedicated 480 × 120 OBS Browser Source. Keep the scene and test process open. Confirm the current playback number before pressing Enter.
-2. Follow the prompts in order. Bind the initial Start build, change only the private staging website, then restore its initial version. Remove the binding to serve V1, restore the previous compatible native Worker and assets, and finally restore the initial staging binding.
+2. Deploy the second private staging website and verify its revision. Restore the initial website version, then restore the previous compatible staging backend and finally the candidate backend. Both native versions must bind the staging website and use the same room namespace.
 3. Use `void project rollback <version>` in the corresponding isolated application directory for a recorded version. Verify that the expected Worker alone changed, with one version at 100%. Check the live room namespace, recovery binding, rate limits and cleanup schedule against the private record.
 4. The test runs the [smoke check](../scripts/ci/smoke.ts) before reconnecting. If an edge still serves the previous release, verify the deployment and type `retry` to repeat the read-only checks. Every phase must reuse the bookmark and exact viewer URL, restore the last theme, accept a new save and render new playback. Refresh OBS each time. Delete the private test scene after the last phase.
 
@@ -85,15 +84,15 @@ The staging and preview backends had independent recovery keys, SQLite room name
 ## Before cutover
 
 1. Run the full [Check workflow](../.github/workflows/check.yml) and confirm the [local upgrade rehearsal](compatibility.md#upgrade-and-rollback) passed. Keep the last good Worker versions, their matching asset sets and the routing choice in a private release record.
-2. Repeat the upgrade on an isolated staging origin. Pair a test browser on V1, save a theme and keep a private OBS scene. Preserve that origin, its test namespace and key while changing versions. Confirm the Start revision through the binding. Reopen the bookmark, edit the saved theme and reload the original Browser Source.
-3. Exercise both recovery paths on staging. Remove the binding to restore V1 on the relocated backend, then restore the previous compatible Worker with its assets. After each switch, verify the same cookie, copied OBS URL, playback and a new save. Confirm the SQLite namespace, migration history and cleanup trigger still match the staging record.
+2. Run the [staging rehearsal](#staging-rehearsal) using the same browser, OBS scene, staging namespace and key. Check the expected revision, saved theme and playback after each change.
+3. Rehearse the [archived V1 recovery](#archived-v1-recovery) on loopback. Confirm the SQLite namespace, migration history and cleanup trigger still match the release record before deploying.
 4. Stop on any mismatch. Record only versions, checks and results. Keep cookies, grants, room links and keys out of logs. Complete [native desktop checks](compatibility.md#desktop-checks) before production cutover.
 
 ## Website release and rollback
 
 1. Run [Deploy website](../.github/workflows/deploy-web.yml) on `main`. The default stops after staging. A private Worker can activate without a readiness request. The job therefore checks the website through the staging backend, including HTML, JavaScript, CSS, the reserved API path, a streamed POST with its original URL, and the revision manifest.
-2. For a release, enable `promote`. The same run must pass staging before the production job. Verify the staging origin and record the last working version and commit before approving. The workflow rebuilds the same commit in the production workspace. Once Start is public, it retains one generation of fingerprinted assets, validating their SHA-256 digests before copying. Void rebuilds at deploy time. The web job never deploys the backend.
-3. Confirm the new revision through the preview backend and verify the current public routing at `https://boxscast-ext.isntboxs.workers.dev`. Before cutover this public check expects V1. The original Worker serves SPA HTML for unknown GETs. The website job checks that a POST to the missing API route returns a non-HTML 404 while production is still on V1. Both backend routing modes and the Start website checks require a non-HTML 404 for GET. After cutover it expects the deployed Start revision. If verification fails after activation, pause and [check the live revision](#recheck-a-deployment-without-publishing-again).
+2. For a release, enable `promote`. The same run must pass staging before the production job. Verify the staging origin and record the last working version and commit before approving. The workflow rebuilds the same commit in the production workspace. It retains one generation of fingerprinted assets, validating their SHA-256 digests before copying. Void rebuilds at deploy time. The web job never deploys the backend.
+3. Confirm the same Start revision through the preview backend and `https://boxscast-ext.isntboxs.workers.dev`. Both must return a non-HTML 404 for GET on a missing API path. If verification fails after activation, pause and [check the live revision](#recheck-a-deployment-without-publishing-again).
 4. To roll back, revert the website change on `main` and repeat the website workflow. This preserves the departing build's assets for open tabs. For urgent recovery, follow the [rollback decisions](#rollback-decisions).
 
 ### Recheck a deployment without publishing again
@@ -108,30 +107,26 @@ BOXSCAST_WEB_STAGE=staging GITHUB_SHA="$WEB_SHA" vpx scripts/ci/smoke.ts staging
 # Isolated preview binding to the private production website
 BOXSCAST_WEB_STAGE=production GITHUB_SHA="$WEB_SHA" vpx scripts/ci/smoke.ts preview
 # Public Start after a backend switch, using the revision verified on preview
-BOXSCAST_WEBSITE=start WEB_REVISION="$WEB_SHA" vpx scripts/ci/smoke.ts public
-# Relocated backend serving V1
-BOXSCAST_WEBSITE=v1 vpx scripts/ci/smoke.ts public
-# Original V1 Worker with the legacy missing-API POST check
-BOXSCAST_WEB_STAGE=production BOXSCAST_WEBSITE=v1 vpx scripts/ci/smoke.ts public
+WEB_REVISION="$WEB_SHA" vpx scripts/ci/smoke.ts public
 ```
 
 Keep `BOXSCAST_WEB_STAGE` unset for backend probes. A successful manual check helps diagnose propagation. The production job still requires a passing staging job.
 
 ## Backend release and routing
 
-The backend workflow retains the last public V1 assets for open tabs. The first release verifies the original files against [M0 SHA-256 digests](../scripts/ci/m0-assets.json). Later releases read `/assets/v1.json` through the public backend. A V1 release records its own files, while a Start release carries forward the last public V1 manifest. Use a clean checkout so retained files in `brand/web/assets/` stay out of the candidate build and the private website.
+Run [Deploy backend](../.github/workflows/deploy-backend.yml) on `main` after validating staging. The backend always binds `WEBSITE` to `boxscast-web`. The workflow checks this locally and verifies the live binding before and after deployment. It reads the independently deployed website revision through preview and requires the public origin to serve that revision. Neither deployment workflow reads the historical `BOXSCAST_WEBSITE` variables.
 
-Run [Deploy backend](../.github/workflows/deploy-backend.yml) on `main`. The routing input must agree with the protected backend environment. Keep `v1` until the isolated release and rollback rehearsal passes. To switch, approve `start` in the backend environment and select it at dispatch. The job checks Start through the preview binding before deploying the native Worker. After verifying the public revision, update the web environment to match. Use the same sequence with `v1` to restore the SPA.
+Open tabs from before M12 may still load lazy chunks. The [asset step](../scripts/ci/assets.ts) fetches the 19 pinned files from the public `/assets/` path, validates each [M0 SHA-256 digest](../scripts/ci/m0-assets.json) and places them in the clean runner's ignored `apps/backend/public/assets/` before building. The production check (`vpx scripts/ci/worker.ts backend production`) checks the packaged files against the same digests. A missing file or mismatch stops the release. The current backend has no SPA entry or fallback. Keep the verified archive for recovery. Retire the files separately once old tabs no longer need them.
 
 The [build check](../scripts/ci/worker.ts) verifies the SQLite export, `void-ws-v1` migration, rate limits, recovery binding and cleanup schedule. The live check reads the [active version](https://developers.cloudflare.com/api/workers/legacy/scripts/versions/methods/get/) and [cron triggers](https://developers.cloudflare.com/api/workers/scripts/schedules/methods/get/) before and after deployment. Stop on unexpected resource changes or a split deployment. Verify live migration history and ownership against the [baseline](m0-compatibility-baseline.md) before approval. Restore the recorded compatible backend version if needed. Never recreate storage, rotate the recovery key or force an atomic migration as a recovery shortcut.
 
 ## After cutover
 
-Recheck a dedicated room through the public origin. Follow [rollout monitoring](cloudflare-cost.md#rollout-monitoring) for at least 24 hours. Keep V1 and its assets available. Record UTC times, versions, routing, symptoms and verification results privately.
+Recheck a dedicated room through the public origin. Follow [rollout monitoring](cloudflare-cost.md#rollout-monitoring) for at least 24 hours. Keep both previous Worker versions and their assets available. Record UTC times, versions, routing, symptoms and verification results privately.
 
 ### M12 production cutover
 
-Both protected production environments now select `BOXSCAST_WEBSITE=start`. The release ran from `main` at `97fef64`. Times below are UTC on 23 December 2026 (24 December in Jakarta).
+At cutover both protected production environments selected `BOXSCAST_WEBSITE=start`. The release ran from `main` at `97fef64`. Times below are UTC on 23 December 2026 (24 December in Jakarta).
 
 1. **Before deployment.** The active V1 backend matched the version recorded in M0 and M11. Both Workers had one version at 100%. The private rollback record includes the active version IDs, V1 routing, the backend namespace, the previous website revision and the two verified asset sets. The V1 archive matched its [M0 checksum](m0-compatibility-baseline.md).
 2. **19:23:17 · [Deploy website](https://github.com/mrboxs/boxscast-ext/actions/runs/51416322658).** Staging passed before production approval. The private website activated at `97fef64`. Preview served the expected revision, HTML, JS, CSS, streamed POST and API fallback. All 29 fingerprinted assets matched the manifest. The public origin still served V1 on the unchanged backend.
@@ -145,13 +140,13 @@ The M0 and release lockfiles have the same `void-ws-v1` migration. Cloudflare re
 
 Pause concurrent releases while diagnosing a failure. Before a public switch, a failed preview, split deployment or unexpected binding, migration or namespace blocks promotion. Leave V1 serving traffic. After a switch, use the smallest recovery that restores the affected path.
 
-| Signal                                                                                                             | Action                                                                                                                                                                                        |
-| ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Healthy site with a stale SHA only                                                                                 | [Recheck propagation](#recheck-a-deployment-without-publishing-again). Hold further changes until the binding and revision agree.                                                             |
-| Isolated 4xx, disconnect or traffic spike                                                                          | Compare with V1 at similar volume. Check the existing room and investigate repeated failures, rising 5xx, Worker or Durable Object errors, or missed cleanup.                                 |
-| Broken assets or hydration, failed dashboard saves, lost bookmark session, blank or opaque OBS with valid playback | On a confirmed public regression, restore the last working website immediately. If there is no verified Start predecessor, restore V1 through [Deploy backend](#backend-release-and-routing). |
-| Website unreachable, or rollback build cannot retrieve the live assets                                             | Restore the recorded compatible V1 backend version directly if workflow recovery cannot run.                                                                                                  |
-| API, room upgrades, playback or reconnects fail on the native backend                                              | Restore the last compatible backend and its matching assets. Stop if resource identity or migration history differs and reconcile before changing versions.                                   |
+| Signal                                                                                                             | Action                                                                                                                                                                           |
+| ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Healthy site with a stale SHA only                                                                                 | [Recheck propagation](#recheck-a-deployment-without-publishing-again). Hold further changes until the binding and revision agree.                                                |
+| Isolated 4xx, disconnect or traffic spike                                                                          | Compare with V1 at similar volume. Check the existing room and investigate repeated failures, rising 5xx, Worker or Durable Object errors, or missed cleanup.                    |
+| Broken assets or hydration, failed dashboard saves, lost bookmark session, blank or opaque OBS with valid playback | On a confirmed public regression, restore the last working website immediately. If there is no verified Start predecessor, follow [archived V1 recovery](#archived-v1-recovery). |
+| Website unreachable, or rollback build cannot retrieve the live assets                                             | Restore the recorded compatible V1 backend version directly if workflow recovery cannot run.                                                                                     |
+| API, room upgrades, playback or reconnects fail on the native backend                                              | Restore the last compatible backend and its matching assets. Stop if resource identity or migration history differs and reconcile before changing versions.                      |
 
 Do not wait for the 24-hour report to recover a broken session or public outage. Keep the distributed extension, room storage, recovery key and viewer URLs intact.
 
@@ -174,15 +169,24 @@ Do not wait for the 24-hour report to recover a broken session or public outage.
 
 3. Check routes, custom domains and the 15-minute backend schedule explicitly. Void can retain current triggers if a version lacks a complete trigger snapshot. Verify that the website remains private. Run the [live checks](../scripts/ci/live.ts) from the root with the matching operator credentials, `CLOUDFLARE_ACCOUNT_ID` and the verified `ROOMS_NAMESPACE_ID`. Keep tokens out of shell history and the release record.
 
-   Set `BOXSCAST_WEBSITE` to the restored routing choice (`v1` or `start`). Use the target version ID for the restored Worker and the previously active ID for the untouched Worker. Each check requires the specified version to serve 100% of traffic.
+   For a Start deployment, use the target version ID for the restored Worker and the previous ID for the untouched Worker. Both checks require 100% traffic. For a pre-Start backend use the [archive procedure](#archived-v1-recovery) instead.
 
    ```sh
    BOXSCAST_WEB_STAGE=production vpx scripts/ci/live.ts web after "${WEB_VERSION_ID:?}"
-   BOXSCAST_WEBSITE="${BOXSCAST_WEBSITE:?}" vpx scripts/ci/live.ts backend after "${BACKEND_VERSION_ID:?}"
+   vpx scripts/ci/live.ts backend after "${BACKEND_VERSION_ID:?}"
    ```
 
 4. Run the matching [smoke checks](#recheck-a-deployment-without-publishing-again). Verify Start through preview when restoring the web Worker. Recheck the public site, already-open tabs, the original editor cookie, a new save and playback after refreshing the unchanged OBS source. Confirm cleanup runs again.
-5. Once GitHub is available, reconcile `BOXSCAST_WEBSITE` in `backend-production` and `web-production` with verified live routing. Reconcile the release commit on `main` before resuming deployments. Record the recovery result. Start a fresh 24-hour observation period after the next successful switch.
+5. Once GitHub is available, reconcile the release commit on `main` with the active versions before resuming deployments. Record the recovery result. Start a fresh 24-hour observation period after the next successful switch.
+
+### Archived V1 recovery
+
+Use this only if the last working Start versions cannot restore service. The production recovery target is the original pre-M12 `boxscast-ext` version with its own assets, recorded privately. The M0 archive is also a reproducible local rehearsal. Removing the service binding from today's Worker cannot restore the SPA.
+
+1. For a rehearsal, verify the [M0 archive checksum](m0-compatibility-baseline.md), extract it into a new private directory and run `vp run test:upgrade /path/to/extracted-directory` after `vp run build`. The test validates the 19 files and reuses the original room, cookie, key and OBS link through both rollbacks.
+2. For a real incident, stop releases. Use the [emergency procedure](#emergency-recovery-without-github-actions) to verify the recorded backend version, attached assets, unchanged migrations, SQLite namespace, secret binding and rate limits. Restore that exact native version and its assets together. Leave the private website unchanged. Stop if the version or its resources are unavailable or incompatible. Never upload a local test configuration to production.
+3. Confirm the restored version has 100% traffic, no website service binding, and the original public routes and cron. Verify the V1 HTML entry, all pinned files, a non-HTML 404 on a POST to `/api/missing`, editor saves and playback from the original OBS URL. The current Start smoke checks intentionally reject this state.
+4. To resume Start, verify the private site through preview, restore the recorded compatible Start backend version with its service binding, then repeat the live checks, public smoke and continuity test before resuming normal releases.
 
 ## Extension distribution
 

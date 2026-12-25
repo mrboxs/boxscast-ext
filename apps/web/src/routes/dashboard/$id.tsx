@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useDashboardSession } from '#/features/dashboard/hooks/use-dashboard-session'
-import { LazyDashboard } from '#/features/dashboard/lazy-dashboard'
+import { useDashboardSession } from '@/features/dashboard/hooks/use-dashboard-session'
+import { LazyDashboard } from '@/features/dashboard/lazy-dashboard'
 
 export const Route = createFileRoute('/dashboard/$id')({
 	ssr: false,

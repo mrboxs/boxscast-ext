@@ -58,7 +58,6 @@ jobs:
     timeout-minutes: 20
     env:
       BOXSCAST_WEB_STAGE: production
-      BOXSCAST_WEBSITE: ${{ vars.BOXSCAST_WEBSITE }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v6

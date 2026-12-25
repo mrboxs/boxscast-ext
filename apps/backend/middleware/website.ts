@@ -1,9 +1,8 @@
 import { defineMiddleware } from 'void'
 
-// V1 stays available when deployment omits the Start service binding.
 declare module 'void' {
 	interface CloudBindings {
-		WEBSITE?: Fetcher
+		WEBSITE: Fetcher
 	}
 }
 
@@ -11,21 +10,15 @@ export default defineMiddleware(async (c, next) => {
 	const { path, method } = c.req
 	const api = path === '/api' || path.startsWith('/api/')
 	const rooms = path === '/rooms' || path.startsWith('/rooms/')
-	// The V1 API accepts only POST. Keep browser navigations to reserved
-	// paths out of the SPA fallback, including malformed room URLs.
+	// The API accepts only POST. Keep reserved paths on the native Worker.
 	if (method === 'GET' || method === 'HEAD') {
 		if (api || (rooms && !/^\/rooms\/[^/]+$/.test(path))) {
 			return c.text('Not Found', 404)
 		}
 	}
-	if (api || rooms || !c.env.WEBSITE) return next()
-	// Open V1 tabs can still request lazy chunks. Exclude the SPA fallback.
-	if (path.startsWith('/assets/')) {
-		const asset = await c.env.ASSETS.fetch(c.req.raw)
-		return asset.headers.get('content-type')?.startsWith('text/html')
-			? c.text('Not Found', 404)
-			: asset
-	}
+	if (api || rooms) return next()
+	// Serve only retained, fingerprinted chunks for tabs opened before M12.
+	if (path.startsWith('/assets/')) return c.env.ASSETS.fetch(c.req.raw)
 	let response: Response
 	try {
 		response = await c.env.WEBSITE.fetch(c.req.raw)

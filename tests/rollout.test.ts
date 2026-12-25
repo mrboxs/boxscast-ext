@@ -24,7 +24,6 @@ const previous = 'b'.repeat(40)
 function probe(target: string, revisions: Array<string>) {
 	vi.spyOn(process, 'argv', 'get').mockReturnValue(['node', 'smoke.ts', target])
 	vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-	vi.stubEnv('BOXSCAST_WEBSITE', 'start')
 	vi.stubEnv('BOXSCAST_WEB_STAGE', target === 'staging' ? 'staging' : undefined)
 	vi.stubEnv('GITHUB_OUTPUT', 'output')
 	vi.stubEnv('GITHUB_SHA', current)
@@ -123,6 +122,35 @@ it('requires a verified preview revision before checking the public backend', as
 	expect(appendFileSync).not.toHaveBeenCalled()
 })
 
+it.each(['website', 'api'])(
+	'rejects a legacy SPA response on the %s probe',
+	async (path) => {
+		probe('local', [])
+		const html = new Response(
+			'<title>Boxscast · Now Playing</title><script src="/assets/app.js"></script>',
+			{ headers: { 'Content-Type': 'text/html' } }
+		)
+		const fetchStart = globalThis.fetch
+		vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+			const pathname = new URL(url).pathname
+			if (pathname === '/api/missing') {
+				expect(init.method ?? 'GET').toBe('GET')
+				if (path === 'api') {
+					return new Response('Not found', {
+						status: 404,
+						headers: { 'Content-Type': 'text/html' },
+					})
+				}
+			}
+			if (path === 'website' && pathname === '/') return html
+			return fetchStart(url, init)
+		})
+		await expect(import('../scripts/ci/smoke')).rejects.toThrow(
+			path === 'website' ? 'Missing /start/assets/.js' : 'API returned HTML'
+		)
+		expect(appendFileSync).not.toHaveBeenCalled()
+	}
+)
 it('fails a broken local build immediately', async () => {
 	probe('local', [])
 	vi.stubGlobal('fetch', () => new Response(null, { status: 503 }))

@@ -1,5 +1,5 @@
-import light from '../../brand/logos/horizontal-light.svg'
-import dark from '../../brand/logos/horizontal-dark.svg'
+import light from '../../../../brand/logos/horizontal-light.svg'
+import dark from '../../../../brand/logos/horizontal-dark.svg'
 
 export function BrandLogo() {
 	return (
