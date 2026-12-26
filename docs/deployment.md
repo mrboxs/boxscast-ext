@@ -160,7 +160,9 @@ On 25 December 2026, both deployments used `main` at `a39d1b4` from [PR #38](htt
 1. **10:31:18 · [Website](https://github.com/mrboxs/boxscast-ext/actions/runs/51770451935).** The workflow repeated staging before production approval. Preview and the public origin served the M13 revision through the existing backend. The 29 current assets matched staging.
 2. **10:34:18 · [Backend](https://github.com/mrboxs/boxscast-ext/actions/runs/51771063816).** The native Worker activated with the same `WEBSITE` binding. Both Workers served one version each at 100%. The SQLite namespace, `void-ws-v1` migration, recovery binding, rate limits and 15-minute schedule matched the baseline.
 
-The public origin passed SHA-256 checks for 29 current Start assets, 14 additional files for open M12 tabs and 19 pinned V1 files. The retired `/assets/v1.json` returned 404. The landing page, dashboard, privacy page, license files, streamed POST and missing API checks passed. See [editor and OBS continuity](compatibility.md#m13-production-continuity) and [M13 monitoring](cloudflare-cost.md#m13-production-monitoring).
+The public origin passed SHA-256 checks for 29 current Start assets, 14 additional files for open M12 tabs and 19 pinned V1 files. The retired `/assets/v1.json` returned 404. The landing page, dashboard, privacy page, license files, streamed POST and missing API checks passed. The [editor and OBS continuity test](compatibility.md#m13-production-continuity) reused the same session and viewer URL through both deployments.
+
+**26 December 2026 · 12:19 UTC.** The [24-hour review](cloudflare-cost.md#m13-production-monitoring) confirmed that both versions stayed at 100% traffic without an intervening deployment. The final public and preview probes passed, all 62 asset digests matched again and the live checks confirmed the website binding, room namespace, rate limits and cleanup schedule. The scheduled invocation history confirmed all 96 cleanup runs.
 
 ## Rollback decisions
 
