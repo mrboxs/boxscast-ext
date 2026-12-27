@@ -40,13 +40,48 @@ The report shows requests, errors and CPU in microseconds for `boxscast-ext` and
 Run [BoxscastRollout](../scripts/rollout.graphql) with the same variables for each window. It groups HTTP responses by script, status code and invocation outcome. Count 4xx and 5xx separately. Leave code 0 out of both groups. The missing-API smoke probe deliberately produces a 404. Compare successful cleanup minutes with the 96 expected quarter-hour slots. A room RPC in a missing slot is supporting evidence only. If any result reaches its row limit, split the window at a minute boundary and rerun both halves.
 
 - Check [Worker metrics](https://developers.cloudflare.com/workers/observability/metrics-and-analytics/) for both scripts as soon as traffic changes. Review HTTP 4xx and 5xx responses, failed asset requests, pairing, editor sessions and WebSocket reconnects separately from invocation errors. Repeat the room checks on any anomaly. Follow the [rollback criteria](deployment.md#rollback-decisions) immediately if continuity breaks.
-- Compare CPU and errors per request at similar traffic volumes. Confirm the backend cleanup runs every 15 minutes. Investigate missed runs against the scheduled invocation history.
+- Compare CPU and errors per request at similar traffic volumes. If the aggregate cron count is short, check [Cron Events](https://developers.cloudflare.com/workers/configuration/cron-triggers/#view-past-events) or query `workersInvocationsScheduled` for the same Worker and time window. Match successful `*/15 * * * *` invocations by the UTC minute of `scheduledDatetime`. Seconds can vary within a slot. Check for missing or duplicate slots before counting the day as complete.
 - Review [Durable Object metrics](https://developers.cloudflare.com/durable-objects/observability/metrics-and-analytics/) by invocation type and status. Investigate CPU, memory and internal failures immediately. Separate client disconnects from exceptions. Track rows read and written, storage, duration and inbound messages. An empty series means no sample was returned.
 - Sum requests across statuses for each type. For the forecast, count each HTTP upgrade and RPC once and divide the raw `hibernation` message count by 20. The [20:1 billing ratio](https://developers.cloudflare.com/durable-objects/platform/pricing/#compute-billing) applies only to incoming WebSocket messages. Do not add the periodic message count again.
 - Cloudflare reports [WebSocket connection metrics](https://developers.cloudflare.com/durable-objects/observability/metrics-and-analytics/#websocket-metrics) only after the socket closes. The first day's estimate can omit upgrades for OBS sources that stay connected. Reconcile the estimate with Cloudflare's billable usage for the same period, accounting for other projects on the account.
 - Compare the first full day with the forecast at the observed streamer count and playback hours. Pause rollout if errors persist or usage exceeds the expected range. This is a manual check with no scheduled CI jobs.
 
 **Pre-V1 baseline** for the 24 hours ending 16 December 2026 at 18:45 UTC. The Worker recorded 109 requests, 214,234 µs CPU and no errors. Durable Objects recorded 539 raw invocations, four client disconnects, one response stream disconnect, 102 rows read and three written. No CPU, memory or fatal internal errors were reported. Stored bytes had no sample.
+
+## M13 production monitoring
+
+The [M13 release](deployment.md#m13-production-release) changed the website first, then the backend. The comparison uses the last full day sampled before the release and the first full day after both Workers activated. Times are UTC and end times are exclusive.
+
+| Window          | Start (UTC)          | End (UTC)            |
+| --------------- | -------------------- | -------------------- |
+| M12 baseline    | 24 Dec 2026 10:26:00 | 25 Dec 2026 10:26:00 |
+| M13 observation | 25 Dec 2026 10:34:19 | 26 Dec 2026 10:34:19 |
+
+**26 December 2026 · Final check.** Both production Workers stayed at 100% on `a39d1b4`. The public and preview checks passed and all 62 asset digests matched. Repeating the queries after the window closed added one backend request and one room disconnect to the M12 baseline. The table uses the refreshed counts. M13 totals were unchanged.
+
+| Metric                                      |                      M12 |                      M13 |
+| ------------------------------------------- | -----------------------: | -----------------------: |
+| Native Worker requests / errors             |                  528 / 0 |                1,539 / 0 |
+| Native Worker CPU / mean per request        |   1,381,503 µs / 2.62 ms |   2,251,090 µs / 1.46 ms |
+| Website Worker requests / errors            |                   27 / 0 |                   81 / 0 |
+| Website Worker CPU / mean per request       |    521,484 µs / 19.31 ms |  1,481,968 µs / 18.30 ms |
+| HTTP 4xx / 5xx across both Workers          |                    2 / 0 |                   11 / 0 |
+| Native fetches with status 0                |                       69 |                      222 |
+| Successful cleanup slots                    |                  96 / 96 |                  96 / 96 |
+| Room HTTP invocations / successful RPCs     |                 69 / 110 |                215 / 293 |
+| Incoming hibernation messages               |                    2,181 |                    2,672 |
+| Room disconnects (client / response stream) |                   64 / 3 |                   54 / 0 |
+| Durable Object CPU / duration               | 2,626,658 µs / 6.57 GB-s | 2,039,092 µs / 6.13 GB-s |
+| Rows read / written                         |                803 / 103 |              1,542 / 466 |
+| Estimated DO request equivalents            |                   288.05 |                   641.60 |
+
+**Cleanup.** Worker Analytics reported 95 successful runs and no failures. The scheduled invocation history confirmed 96 distinct successful slots, including the first at 10:45 UTC and the missing sample at 21:00:24 UTC on 25 December. The cause of the reporting discrepancy is unknown.
+
+**Traffic.** Both windows include verification traffic. All 4xx responses were 404s. Nine of the 11 M13 responses coincided with streamed POST probes. The other two occurred in the minute when the release checks also requested the missing API path and retired SPA manifest. Aggregate metrics cannot identify the paths. Status 0 includes successful connections and disconnects and is excluded from the HTTP error counts.
+
+**Rooms.** All RPCs succeeded. One room accounted for 162 HTTP invocations and 179 RPCs between 19:19 and 19:26 UTC on 25 December. Peak disconnects per room over five minutes rose from five to eight. The data cannot establish whether clients retried automatically. All Durable Object error records were disconnects, with no CPU limit, memory limit or fatal internal errors. The [editor and OBS checks](compatibility.md#m13-production-continuity) passed across both deployments.
+
+**Cost estimate.** M13 used `215 + 293 + 2,672 / 20 = 641.60` estimated DO request equivalents. Repeating that day for 30 days projects 19,248 requests and 183.79 GB-s, compared with 8,641.5 requests and 196.96 GB-s for M12. Both fit the [Workers Paid model](#v1-baseline) at **$5/month** if the full account allowances are available. Neither window returned a stored-byte sample. Actual charges and per-streamer usage remain unverified.
 
 ## M12 production comparison
 
